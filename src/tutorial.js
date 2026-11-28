@@ -19,7 +19,7 @@ const MARLOW = 'assets/art/story-marlow.webp'; // the river at Marlow, the summe
 const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
 const NATURAL = [TRENCH, LETTER, MARLOW, GARDEN]; // 4:3 scenes, shown whole
 // the letter read aloud: the recorded lines, by the start of their text
-const SPOKEN = { 'Dearest Mother': 'assets/story/letter-1.mp3', 'Do you remember': 'assets/story/letter-2.mp3', 'We go over': 'assets/story/letter-3.mp3', 'If anything': 'assets/story/letter-5.mp3' };
+const SPOKEN = { 'Dearest Mother': 'assets/story/letter-1.mp3', 'Do you remember': 'assets/story/letter-2.mp3', 'We go over': 'assets/story/letter-3.mp3', 'The guns have': 'assets/story/letter-4.mp3', 'If anything': 'assets/story/letter-5.mp3', 'Give my love': 'assets/story/letter-6.mp3' };
 const spokenFor = (text) => { const t = text.replace(/^\u201c/, ''); const k = Object.keys(SPOKEN).find((p) => t.startsWith(p)); return k ? SPOKEN[k] : null; };
 for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
