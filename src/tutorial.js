@@ -183,7 +183,7 @@ export function runTutorial(state, ctx) {
   window.addEventListener('keydown', onKey, true);
   /** One step of instruction: the battle holds until the player has done it. */
   const step = async (text, test, art = null) => {
-    show('', '', `${text}  (The battle waits for you.)`);
+    show('', '', text);
     showIllus(art && art.kind, art && (art.button ?? art.key));
     holding = true;
     await waitFor(test);
@@ -287,19 +287,11 @@ export function runTutorial(state, ctx) {
     for (const u of company) orderMove(state, [u], u.x + 7, u.y);
     follow = pair;
     await say(HALE, 'Walking pace, Will. Just as he said.');
-    // halting: once they are out in the open, stop them while the rest of the line comes up, then go on
+    // out in the open, walking on towards the shell hole
     await waitFor(() => !pair.order || (!pair.inTrench && !pair.climb && !pair.overTop));
-    if (!ui.selected.has(pair.id)) { ui.selected.clear(); ui.selected.add(pair.id); }
-    await say(LT, 'Halt. Let the line dress.');
-    glow('[data-cmd="halt"]');
-    await step(touch ? 'Press the glowing Halt button to stop them where they are.' : 'Press H (or the glowing Halt button) to stop them where they are.', () => !pair.order, { kind: 'key', key: 'H' });
     await say(ARCHER, 'Strange, sir. Not a shot from them.');
     await say(HIS_LETTER, '\u201cIf anything should happen, don\u2019t be sad for long. It was a lovely summer, all of it.\u201d', LETTER);
-    await say(LT, 'Forward. Steady.');
-    if (!ui.selected.has(pair.id)) { ui.selected.clear(); ui.selected.add(pair.id); }
-    state.marker = { ...out, label: 'Shell hole' };
-    await step(`${rclick} the shell hole again to go on.`, () => pair.order && pair.order.kind === 'move', { kind: 'mouse', button: 2 });
-    orderMove(state, [pair], out.x, out.y);
+    if (pair.order && pair.order.kind === 'move') { /* still on the way */ } else if (!near(pair, out, 1.2)) orderMove(state, [pair], out.x, out.y);
     await waitFor(() => !pair.order || near(pair, out, 1.2));
 
     // 3. the charge: select the section, press Charge, mark the target

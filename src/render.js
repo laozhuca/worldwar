@@ -1110,6 +1110,13 @@ export class Renderer {
       else if (o.kind === 'bunker') this.drawBunker(ctx, o.b, o.u, state.time, ui.selected.has(o.b.id));
       else if (o.u.deck) { ctx.save(); ctx.translate(0, -o.u.deck); this.drawUnit(ctx, o.u, ui.selected.has(o.u.id), state.time); ctx.restore(); } // up on a ship's deck
       else this.drawUnit(ctx, o.u, ui.selected.has(o.u.id), state.time);
+      // the unit the tutorial's chevron points at blinks with it: drawn again, added on top, in time with the bob
+      if (o.kind === 'unit' && !o.u.deck && state.marker && state.marker.unit === o.u.id) {
+        const glow = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 3.2);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.55 * glow;
+        this.drawUnit(ctx, o.u, false, state.time);
+        ctx.restore();
+      }
     }
 
     this.drawBarrageMarkers(ctx, state);
