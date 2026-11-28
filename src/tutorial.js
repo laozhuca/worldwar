@@ -13,11 +13,11 @@ const HIS_LETTER = 'Edward, to his mother'; // the letter, read over the scene
 
 // the speakers' portraits, and the pictures shown with the letter's lines
 const FACES = { [LT]: 'assets/art/story-lisle.webp', [HALE]: 'assets/art/story-hale.webp', [ARCHER]: 'assets/art/story-archer.webp' };
-const LETTER = 'assets/art/story-letter.webp'; // Lisle at his table in the dugout, writing the letter (a tall picture)
+const LETTER = 'assets/art/story-letter.webp'; // Lisle at his table in the dugout, writing the letter
 const TRENCH = 'assets/art/story-trench.webp'; // the opening scene: the front line before zero hour
 const MARLOW = 'assets/art/story-marlow.webp'; // the river at Marlow, the summer he was nine
 const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
-const NATURAL = [TRENCH, MARLOW, GARDEN]; // 4:3 scenes, shown whole
+const NATURAL = [TRENCH, LETTER, MARLOW, GARDEN]; // 4:3 scenes, shown whole
 for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
 /** The battlefield for the scene: our section in the front trench, a battery behind, the enemy waiting. */
