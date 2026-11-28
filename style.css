@@ -652,8 +652,8 @@ button.big.back { background: #2b3038; }
 @media (max-width: 700px), (max-height: 500px) { #story { top: 44px; padding: 8px 14px; } #story .line { font-size: 15px; } #story .hint { font-size: 13px; } }
 /* the tutorial controls only the section: no recruiting, building or saving */
 body.tutorial .group:has([data-recruit]), body.tutorial .group:has([data-build]), body.tutorial #gm-save, body.tutorial #gm-load { display: none; }
-/* the epitaph, over the poppy field */
-#overlay.plain-mode.epitaph-mode { background: linear-gradient(rgba(10, 8, 6, 0.55), rgba(10, 8, 6, 0.82)), #0b0c0e url('assets/art/defeat-poppies.webp') center / cover no-repeat; }
+/* the epitaph, over the telegram on her hall table */
+#overlay.plain-mode.epitaph-mode { background: linear-gradient(rgba(10, 8, 6, 0.55), rgba(10, 8, 6, 0.82)), #0b0c0e url('assets/art/story-telegram.webp') center 25% / cover no-repeat; }
 #overlay.plain-mode #epitaph-panel { max-width: min(720px, 94vw); }
 #overlay.plain-mode #epitaph-panel h1 { font-size: clamp(28px, 5vh, 44px); letter-spacing: 10px; }
 #overlay.plain-mode #epitaph-panel li { margin: 4px 0; }
