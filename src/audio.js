@@ -239,6 +239,31 @@ export class Sound {
     setTimeout(() => { s.el.pause(); s.g.disconnect(); }, 1200);
     if (!quiet && this.musicOn) this.playMusic();
   }
+  /**
+   * A line of voice-over (the tutorial's letter, read aloud) on the voices' channel, the music dipping under it.
+   * Returns { ended: Promise (resolves when the line has been spoken, or at once without sound), stop() }.
+   */
+  narrate(url) {
+    const c = this.ctx;
+    if (!c) return { ended: Promise.resolve(), stop() {} };
+    const buf = this.spokenBuffer(url);
+    let src = null, stopped = false, finish;
+    const ended = new Promise((res) => { finish = res; });
+    const duck = (on) => { const m = this.music; if (m && !this.sting && this.musicOn && !this.musicHeld) m.g.gain.setTargetAtTime(on ? MUSIC_LEVEL * 0.4 : MUSIC_LEVEL, c.currentTime, 0.4); };
+    buf.then((b) => {
+      if (stopped || !b) { finish(); return; }
+      src = c.createBufferSource(); src.buffer = b;
+      const g = c.createGain(); g.gain.value = 1;
+      src.connect(g); g.connect(this.voiceBus || this.master);
+      src.onended = () => { duck(false); finish(); };
+      duck(true);
+      src.start();
+    });
+    return { ended, stop: () => { stopped = true; if (src) { try { src.stop(); } catch {} } else finish(); } };
+  }
+  /** Fetch and decode voice-over lines ahead of time. */
+  preloadNarration(urls) { if (this.ctx) for (const u of urls) this.spokenBuffer(u); }
+  spokenBuffer(url) { const c = this.ctx; return ((this.spoken ||= {})[url] ||= fetch(url).then((r) => r.arrayBuffer()).then((a) => c.decodeAudioData(a)).catch(() => null)); }
   /** The track ends mid-phrase, so fade the last 3 s out and fade back in from the top. */
   tickMusic() {
     const m = this.music;

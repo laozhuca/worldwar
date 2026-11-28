@@ -18,6 +18,9 @@ const TRENCH = 'assets/art/story-trench.webp'; // the opening scene: the front l
 const MARLOW = 'assets/art/story-marlow.webp'; // the river at Marlow, the summer he was nine
 const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
 const NATURAL = [TRENCH, LETTER, MARLOW, GARDEN]; // 4:3 scenes, shown whole
+// the letter read aloud: the recorded lines, by the start of their text
+const SPOKEN = { 'Dearest Mother': 'assets/story/letter-1.mp3', 'Do you remember': 'assets/story/letter-2.mp3', 'We go over': 'assets/story/letter-3.mp3', 'If anything': 'assets/story/letter-5.mp3' };
+const spokenFor = (text) => { const t = text.replace(/^\u201c/, ''); const k = Object.keys(SPOKEN).find((p) => t.startsWith(p)); return k ? SPOKEN[k] : null; };
 for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
 /** The battlefield for the scene: our section in the front trench, a battery behind, the enemy waiting. */
@@ -64,6 +67,7 @@ export function createTutorialGame() {
  */
 export function runTutorial(state, ctx) {
   const { ui, renderer, sound } = ctx;
+  sound.preloadNarration(Object.values(SPOKEN)); // (the letter's recorded lines, ready before they are needed)
   for (const src of [TRENCH, LETTER, ...Object.values(FACES)]) new Image().src = src; // the scene's pictures, ready when needed
   const box = document.getElementById('story');
   const who = box.querySelector('.who'), line = box.querySelector('.line'), hint = box.querySelector('.hint'), pic = box.querySelector('.pic');
@@ -157,18 +161,21 @@ export function runTutorial(state, ctx) {
   // highlights: a ring on the map (a unit or a place) and a glow on a command button
   const glow = (sel) => { document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow')); if (sel) document.querySelectorAll(sel).forEach((e) => e.classList.add('tut-glow')); };
   const clear = () => { state.marker = null; glow(null); };
-  const stop = () => { window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
+  const stop = () => { if (speech && speech.voice) speech.voice.stop(); window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
   const waitFor = (test) => new Promise((resolve, reject) => { if (stopped) return reject(new Error('stopped')); waits.push({ test, resolve, reject }); });
   // one line of dialogue: shown for a time that suits its length; a click or Space moves on
+  // (a recorded line keeps the words up until it has been spoken, and a moment after)
   const say = (speaker, text, image = null) => {
     show(speaker, text, '', image);
     const until = clock + 2.2 + text.split(' ').length * 0.3;
+    const url = spokenFor(text), voice = url ? sound.narrate(url) : null;
     return new Promise((resolve, reject) => {
-      speech = { until, resolve };
-      waits.push({ test: () => speech === null || clock >= speech.until, resolve: () => { speech = null; resolve(); }, reject });
+      const sp = speech = { until, resolve, voice, speaking: !!voice };
+      if (voice) voice.ended.then(() => setTimeout(() => { sp.speaking = false; }, 700));
+      waits.push({ test: () => speech === null || (clock >= speech.until && !speech.speaking), resolve: () => { speech = null; resolve(); }, reject });
     });
   };
-  const skip = () => { if (speech) speech.until = 0; };
+  const skip = () => { if (speech) { speech.until = 0; speech.speaking = false; if (speech.voice) speech.voice.stop(); } };
   box.onclick = skip;
   duo.onclick = skip;
   // during the scene Space / Enter only move the dialogue on (not 'jump to the front')
