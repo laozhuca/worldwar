@@ -903,7 +903,8 @@ async function startTutorial() {
       tutorial = null;
       markTutorialDone();
       showPanel('epitaph-panel');
-      sound.playEnding('defeat');
+      // (the main theme plays on: no defeat music after the tutorial)
+      if (sound.musicOn) sound.playMusic();
       // the story rolls up from below the view until its last line rests near the middle
       const panel = document.getElementById('epitaph-panel'), roll = panel.querySelector('.roll'), text = panel.querySelector('.roll-text');
       panel.classList.remove('play');
