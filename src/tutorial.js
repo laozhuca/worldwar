@@ -13,13 +13,12 @@ const HIS_LETTER = 'Edward, to his mother'; // the letter, read over the scene
 
 // the speakers' portraits, and the pictures shown with the letter's lines
 const FACES = { [LT]: 'assets/art/story-lisle.webp', [HALE]: 'assets/art/story-hale.webp', [ARCHER]: 'assets/art/story-archer.webp' };
-const LETTER = 'assets/art/story-letter.webp'; // his letter, half written, by candlelight
+const LETTER = 'assets/art/story-letter.webp'; // his hands writing the letter, by candlelight
 const TRENCH = 'assets/art/story-trench.webp'; // the opening scene: the front line before zero hour
-const DUGOUT = 'assets/art/story-dugout.webp'; // Lisle at his table in the dugout (a tall picture)
 const MARLOW = 'assets/art/story-marlow.webp'; // the river at Marlow, the summer he was nine
 const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
 const NATURAL = [TRENCH, MARLOW, GARDEN]; // 4:3 scenes, shown whole
-for (const src of [...Object.values(FACES), LETTER, DUGOUT, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
+for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
 /** The battlefield for the scene: our section in the front trench, a battery behind, the enemy waiting. */
 export function createTutorialGame() {
@@ -146,7 +145,6 @@ export function runTutorial(state, ctx) {
     pic.classList.toggle('letter', src === LETTER);
     pic.classList.toggle('wide', NATURAL.includes(src));
     pic.classList.toggle('natural', NATURAL.includes(src)); // (a 4:3 picture: shown whole)
-    pic.classList.toggle('tall', src === DUGOUT);
     if (src && pic.getAttribute('src') !== src) pic.setAttribute('src', src);
     who.textContent = speaker || '';
     line.textContent = text || '';
@@ -200,7 +198,7 @@ export function runTutorial(state, ctx) {
     look(pair.x + 2, pair.y, 2.4);
     await after(1.2);
     await say('', 'The Somme. 1 July 1916, 07:20. Ten minutes to zero hour.', TRENCH);
-    await say(HIS_LETTER, '\u201cDearest Mother, it is very early. The larks have started, as they do at home.\u201d', DUGOUT);
+    await say(HIS_LETTER, '\u201cDearest Mother, it is very early. The larks have started, as they do at home.\u201d', LETTER);
     await say(HIS_LETTER, '\u201cDo you remember the river at Marlow, the summer I was nine? I keep thinking of the light on the water.\u201d', MARLOW);
     await say(HIS_LETTER, '\u201cWe go over this morning. The men are steady. They are better than I am, and kinder.\u201d', LETTER);
     await say(ARCHER, 'Ten minutes, sir.');
