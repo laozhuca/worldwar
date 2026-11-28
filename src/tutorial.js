@@ -13,7 +13,7 @@ const HIS_LETTER = 'Edward, to his mother'; // the letter, read over the scene
 
 // the speakers' portraits, and the pictures shown with the letter's lines
 const FACES = { [LT]: 'assets/art/story-lisle.webp', [HALE]: 'assets/art/story-hale.webp', [ARCHER]: 'assets/art/story-archer.webp' };
-const LETTER = 'assets/art/story-letter.webp'; // his hands writing the letter, by candlelight
+const LETTER = 'assets/art/story-letter.webp'; // Lisle at his table in the dugout, writing the letter (a tall picture)
 const TRENCH = 'assets/art/story-trench.webp'; // the opening scene: the front line before zero hour
 const MARLOW = 'assets/art/story-marlow.webp'; // the river at Marlow, the summer he was nine
 const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
