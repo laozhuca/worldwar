@@ -402,8 +402,191 @@ function trenchBehind(map, team, y, off) {
   return best;
 }
 
+/** The Christmas Truce: dusk on Christmas Day, the officers call the men back; the Saxons go back to their trench. */
+function callBack(state) {
+  const c = state.campaign;
+  if (c.phase === 'back' || c.homeAt !== undefined || c.brokenAt !== undefined) return;
+  c.phase = 'back';
+  for (const u of state.units) if (u.team === ENEMY && !u.dead && u.home) orderMove(state, [u], u.home.x, u.home.y);
+  pushMessage(state, 'Dusk. The officers are calling the men back to the trenches. Bring every man home.', 'warn');
+}
+
 // ------------------------------------------------------------------ the levels
 export const LEVELS = [
+  {
+    // A Christmas special, before the battles: no enemy commander and no fighting. The level moves the Saxons; the
+    // player keeps the peace (state.truce: no one takes aim, game.js) and goes out to meet them.
+    id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
+    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: 18.5,
+    quiet: true, noDifficulty: true, // (no trumpet at the start; no enemy commander to make harder or easier)
+    titles: { won: 'The Truce Held', lost: 'The Truce Is Broken' },
+    endArt: { won: 'assets/art/menu-truce-grey.webp', lost: 'assets/art/defeat-poppies.webp' },
+    works: 'light',
+    pictures: ['assets/art/menu-truce-grey.webp', 'assets/art/menu-truce-clear.webp', 'assets/art/menu-truce-grey.webp'],
+    opening: [
+      { who: 'Flanders, Christmas Eve 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/menu-truce-grey.webp', wide: true, hold: 3 },
+      { who: '', text: 'At home they said it would all be over by Christmas.', img: 'assets/art/menu-truce-grey.webp', wide: true },
+      { who: '', text: 'Tonight a hard frost has come down. For the first time in weeks the mud is frozen, and the guns are quiet.', img: 'assets/art/menu-truce-grey.webp', wide: true },
+    ],
+    history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. On Christmas Eve something happens that no general ordered. Keep the peace: no shot and no charge. On Christmas morning meet the Saxons in no man\'s land, bury the dead of both sides, and bring every man home to his trench before the war begins again.',
+    objectives: ['Do not charge, and do not set foot in the German trenches.', 'On Christmas morning, meet the Saxons at the three places marked in no man\'s land.', 'Bury the fallen, and join the match.', 'Bring every man back to our trenches before dawn on Boxing Day.'],
+    rules: ['A truce: no one on either side fires while it holds.', 'Breaking it ends the level: the war begins again at once.', 'There is nothing to recruit or build: just your men and the Saxons.'],
+    medals: ['Met the Saxons at all three places', 'Buried the fallen and played the match', 'Home before dark: every man back by 18:00 on Christmas Day'],
+    debrief: {
+      won: 'All along the line, men who had been killing each other a week before met in no man\'s land: they buried their dead together, swapped cigarettes, buttons and plum puddings, and in places kicked a ball about on the frozen ground. In some sectors the peace lasted into the new year. The generals saw to it that it never happened again, and the war went on for four more Christmases.',
+      lost: 'The truce broke before it could begin. In 1914 it held: up and down the line, British and German soldiers met in no man\'s land on Christmas Day, buried their dead together and exchanged gifts. It was never allowed to happen again.',
+    },
+    setup(state) {
+      const map = state.map, M = Math.floor(map.h / 2), d = teamDir(PLAYER);
+      const ours = frontLine(map, PLAYER), theirs = frontLine(map, ENEMY);
+      const row = (y) => { for (let k = 0; k < 12; k++) for (const r of [y + k, y - k]) if (ours[r] >= 0 && theirs[r] >= 0) return r; return y; };
+      const across = (y, f) => ({ x: ours[y] + 0.5 + (theirs[y] - ours[y]) * f, y: y + 0.5 });
+      state.ais = []; // (no commander: the Saxons keep the truce, moved by the level)
+      state.truce = true;
+      state.units = [];
+      state.dayLength = DAY_LENGTH * 1.4; // (Christmas Day, long enough to do it all)
+      // our battalion along the front trench, a machine gun at each end; the Saxons opposite
+      for (let dy = -13; dy <= 13; dy += 3.25) { const r = row(Math.round(M + dy)); spawnUnit(state, 'rifle', PLAYER, ours[r] + 0.5 - d * 0.2, r + 0.5); }
+      for (const dy of [-16, 16]) { const r = row(M + dy); spawnUnit(state, 'mg', PLAYER, ours[r] + 0.5 - d * 0.2, r + 0.5); }
+      for (let dy = -14; dy <= 14; dy += 3.5) { const r = row(Math.round(M + dy)); const u = spawnUnit(state, 'rifle', ENEMY, theirs[r] + 0.5 + d * 0.2, r + 0.5); u.home = { x: u.x, y: u.y }; }
+      for (const dy of [-17, 17]) { const r = row(M + dy); const u = spawnUnit(state, 'mg', ENEMY, theirs[r] + 0.5 + d * 0.2, r + 0.5); u.home = { x: u.x, y: u.y }; }
+      // the places out in no man's land: where the Saxons will come to meet us, the fallen of the autumn's fighting,
+      // and a flat stretch of frozen ground for a match
+      const meet = [-9, 0, 9].map((dy) => ({ kind: 'meet', ...across(row(M + dy), 0.5), label: 'Meet the Saxons' }));
+      const bury = [-5, 5, 12].map((dy) => ({ kind: 'bury', ...across(row(M + dy), 0.42), label: 'Bury the fallen' }));
+      const ball = { kind: 'ball', ...across(row(M + 2), 0.5), label: 'The match' };
+      state.campaign.tasks = [...meet, ...bury, ball].map((t) => ({ ...t, done: false, held: 0 }));
+      let sd = 1225; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (const t of bury) for (let k = 0; k < 4; k++) {
+        const uk = k % 2 === 0;
+        state.decals.push({ x: t.x + (rnd() - 0.5) * 1.6, y: t.y + (rnd() - 0.5) * 1.6, team: uk ? PLAYER : ENEMY, nation: uk ? 'uk' : 'germany', t: -1e4, v: Math.floor(rnd() * 3), dir: Math.floor(rnd() * 8), buried: false });
+      }
+      state.campaign.ours = ours; state.campaign.theirs = theirs;
+      state.campaign.phase = 'eve';
+      // nothing to buy, nothing to build: no convoys
+      state.resources[PLAYER] = { men: 0, ammo: 0, supplies: 0 };
+      state.resources[ENEMY] = { men: 0, ammo: 0, supplies: 0 };
+      state.playerIncome = 0;
+    },
+    events: [
+      { at: 19.25, run: (s) => { pushMessage(s, 'Lights along the German parapet: little Christmas trees, lit with candles.', 'side'); s.campaign.scene = { at: s.time, img: 'assets/art/menu-truce-grey.webp', who: 'Christmas Eve, 1914', text: 'Lights are coming up along the German parapet: little Christmas trees, lit with candles.' }; } },
+      { at: 20, run: (s) => pushMessage(s, 'Across no man\'s land the Saxons are singing: "Stille Nacht, heilige Nacht..."', 'side') },
+      { at: 20.75, run: (s) => pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side') },
+      { at: 21.5, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
+      { at: 22.25, run: (s) => {
+        pushMessage(s, 'The night passes quietly. Not a shot is fired.', 'side');
+        s.startHour += 8.25; // (the rest of the night passes: dawn on Christmas Day)
+      } },
+      { at: 31.25, run: (s) => {
+        // Christmas morning: the Saxons climb out unarmed to the three places, and wait
+        const c = s.campaign;
+        c.phase = 'meet';
+        const saxons = s.units.filter((u) => u.team === ENEMY && u.type === 'rifle' && !u.dead);
+        for (const t of c.tasks.filter((q) => q.kind === 'meet')) {
+          const u = saxons.filter((q) => !c.tasks.some((k) => k.saxon === q.id)).sort((a, b) => Math.abs(a.y - t.y) - Math.abs(b.y - t.y))[0];
+          if (!u) continue;
+          t.saxon = u.id;
+          orderMove(s, [u], t.x + teamDir(PLAYER) * 0.7, t.y);
+        }
+        pushMessage(s, 'Christmas morning. Saxons are climbing out of their trench, unarmed, waving. Send men out to meet them.', 'good');
+        c.scene = { at: s.time, img: 'assets/art/menu-truce-clear.webp', who: 'Christmas Day, 1914', text: 'Germans are climbing out of their trench, unarmed, waving their hands. Someone is holding up a little tree.' };
+      } },
+      { at: 40, run: (s) => callBack(s) }, // (dusk, whatever is left undone)
+      { at: 48, run: (s) => { if (s.campaign.homeAt === undefined) pushMessage(s, 'Midnight. The truce ends at dawn: every man must be back in our trenches before first light.', 'warn'); } },
+    ],
+    check(state) {
+      const c = state.campaign, ours = c.ours, theirs = c.theirs, d = teamDir(PLAYER);
+      const dt = Math.max(0, state.time - (c.lastT ?? state.time)); c.lastT = state.time;
+      const men = state.units.filter((u) => u.team === PLAYER && !u.dead);
+      // breaking the truce: a charge, a man in the German trenches, a man of either side killed
+      if (c.brokenAt === undefined && c.homeAt === undefined) {
+        const charge = men.some((u) => u.order && u.order.kind === 'charge');
+        const intoTheirs = men.some((u) => { const f = theirs[Math.floor(u.y)]; return f >= 0 && (u.x - (f + 0.5)) * d > -0.7; });
+        if (charge || intoTheirs || state.stats.lost[PLAYER] + state.stats.lost[ENEMY] > 0) {
+          c.brokenAt = state.time; state.truce = false;
+          c.brokenReason = charge ? 'Our men charged the Saxons.' : intoTheirs ? 'Our men went into the German trenches.' : 'Men were killed.';
+          pushMessage(state, 'A shot rings out. The truce is broken, and the war begins again.', 'loss');
+          c.scene = { at: state.time, img: 'assets/art/defeat-poppies.webp', who: 'Christmas, 1914', text: 'A shot rings out across no man\'s land. Men run for their trenches, and the war begins again.' };
+        }
+      }
+      if (c.brokenAt !== undefined) return state.time - c.brokenAt > 9 ? { result: 'lost', reason: c.brokenReason } : null;
+      // the tasks out in no man's land: one of our squads at the place (and, to meet them, the Saxons there too)
+      const active = c.phase === 'meet' ? 'meet' : c.phase === 'bury' ? 'bury' : c.phase === 'ball' ? 'ball' : null;
+      for (const t of c.tasks) {
+        if (t.done || t.kind !== active) continue;
+        const ourMan = men.some((u) => u.type === 'rifle' && Math.hypot(u.x - t.x, u.y - t.y) < 1.4);
+        const saxon = t.kind === 'bury' || state.units.some((u) => u.team === ENEMY && !u.dead && Math.hypot(u.x - t.x, u.y - t.y) < 2);
+        t.held = ourMan && saxon ? t.held + dt : Math.max(0, t.held - dt);
+        if (t.held < (t.kind === 'meet' ? 3 : t.kind === 'bury' ? 6 : 8)) continue;
+        t.done = true;
+        if (t.kind === 'meet') {
+          const n = c.tasks.filter((q) => q.kind === 'meet' && q.done).length;
+          pushMessage(state, ['Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.', 'They swap buttons and cap badges, and show each other photographs of home.', 'A Saxon sergeant gives our men a barrel of beer. Plum puddings go the other way.'][n - 1] || 'Handshakes in no man\'s land.', 'good');
+          if (n === 1) c.scene = { at: state.time, img: 'assets/art/menu-truce-clear.webp', who: 'No man\'s land, Christmas Day', text: 'Our men and the Saxons shake hands in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.' };
+        } else if (t.kind === 'bury') {
+          for (const b of state.decals) if (b.buried === false && Math.hypot(b.x - t.x, b.y - t.y) < 2) b.buried = true;
+          state.decals = state.decals.filter((b) => b.buried !== true);
+          const n = c.tasks.filter((q) => q.kind === 'bury' && q.done).length;
+          pushMessage(state, ['The fallen are buried, British and German side by side.', 'Crosses are made from ration-box wood. A German writes "For Fatherland and Freedom" on one of them.', 'A chaplain reads the 23rd Psalm, in English and then in German. The men stand bareheaded in the frost.'][n - 1] || 'The fallen are buried.', 'good');
+        } else {
+          c.played = true;
+          pushMessage(state, 'A ball appears from somewhere, and caps go down for goalposts. The Saxons win, 3-2.', 'good');
+          c.scene = { at: state.time, img: 'assets/art/menu-truce-grey.webp', who: 'No man\'s land, Christmas Day', text: 'A ball appears from somewhere, caps go down for goalposts, and on the frozen ground a match begins. The Saxons win, 3-2.' };
+        }
+      }
+      // the next part of the day once one is done
+      const all = (k) => c.tasks.filter((q) => q.kind === k).every((q) => q.done);
+      if (c.phase === 'meet' && all('meet')) {
+        c.phase = 'bury'; c.metAll = true;
+        pushMessage(state, 'Both sides agree to bury their dead, who have lain out in no man\'s land since the autumn.', 'side');
+        const saxons = state.units.filter((u) => u.team === ENEMY && !u.dead && u.type === 'rifle' && c.tasks.some((q) => q.saxon === u.id));
+        c.tasks.filter((q) => q.kind === 'bury').forEach((t, i) => { const u = saxons[i]; if (u) orderMove(state, [u], t.x + d * 1.1, t.y + 0.6); });
+      } else if (c.phase === 'bury' && all('bury')) {
+        c.phase = 'ball'; c.buried = true;
+        const t = c.tasks.find((q) => q.kind === 'ball'), u = state.units.find((q) => q.team === ENEMY && !q.dead && q.id === (c.tasks.find((k) => k.saxon)?.saxon));
+        if (u) orderMove(state, [u], t.x + d * 0.8, t.y);
+        pushMessage(state, 'Someone has a football. Send a squad out to the match.', 'side');
+      } else if (c.phase === 'ball' && c.played && c.playedAt === undefined) c.playedAt = clockHours(state);
+      if (c.playedAt !== undefined && clockHours(state) >= c.playedAt + 0.5 && c.phase !== 'back') {
+        // the rest of the day passes in talk and trading: on to dusk
+        const h = clockHours(state);
+        if (h < 40) { pushMessage(state, 'The afternoon passes in talk, trading and photographs. The light begins to go.', 'side'); state.startHour += 40 - h; }
+        callBack(state);
+      }
+      // home: every one of our men back in our trenches (the Saxons in theirs)
+      if (c.phase === 'back' && c.homeAt === undefined) {
+        const home = men.every((u) => { const f = ours[Math.floor(u.y)]; return f < 0 || (u.x - (f + 0.5)) * d < 0.6; });
+        if (home) {
+          c.homeAt = state.time; c.homeHour = clockHours(state);
+          for (const u of state.units) if (u.team === ENEMY && !u.dead && u.home) { u.x = u.home.x; u.y = u.home.y; u.order = null; u.path = null; } // (the Saxons home too)
+          pushMessage(state, 'Every man is back in the trench. "Merry Christmas, Tommy!" comes across the wire, and "Merry Christmas, Fritz!" goes back.', 'good');
+          c.scene = { at: state.time, img: 'assets/art/menu-truce-grey.webp', who: 'Christmas night, 1914', text: 'Every man is back in his trench. "Merry Christmas, Tommy!" comes across the wire, and "Merry Christmas, Fritz!" goes back. On Boxing Day the war begins again.' };
+        }
+      }
+      if (c.homeAt !== undefined) return state.time - c.homeAt > 9 ? { result: 'won', reason: 'The truce held, and every man came home to his trench.' } : null;
+      if (clockHours(state) >= 54) return { result: 'lost', reason: 'Dawn on Boxing Day found men still out in no man\'s land.' };
+      return null;
+    },
+    tracker(state) {
+      const c = state.campaign, h = clockHours(state), n = (k) => c.tasks.filter((q) => q.kind === k && q.done).length;
+      const out = { eve: `Christmas morning: in ${left(Math.max(0, 31.25 - h))}`, meet: `Meet the Saxons: ${n('meet')} / 3`, bury: `Bury the fallen: ${n('bury')} / 3`, ball: 'The match: send a squad out to the ball' }[c.phase];
+      const lines = ['Keep the truce'];
+      if (out) lines.push(out);
+      if (c.phase === 'back' || c.homeAt !== undefined) {
+        const d = teamDir(PLAYER), away = state.units.filter((u) => u.team === PLAYER && !u.dead && (() => { const f = c.ours[Math.floor(u.y)]; return f >= 0 && (u.x - (f + 0.5)) * d >= 0.6; })()).length;
+        lines.push(c.homeAt !== undefined ? 'Every man is home.' : `Bring every man home: ${away} squad${away === 1 ? '' : 's'} still out`, `The truce ends at dawn: in ${left(Math.max(0, 54 - h))}`);
+      }
+      return lines;
+    },
+    markers(state) {
+      const c = state.campaign;
+      return c.tasks.filter((t) => !t.done && t.kind === ({ meet: 'meet', bury: 'bury', ball: 'ball' })[c.phase]).map((t) => ({ x: t.x, y: t.y, label: t.label, strong: true }));
+    },
+    medalsEarned(state) {
+      const c = state.campaign, won = c.result === 'won';
+      return [won && !!c.metAll, won && !!c.buried && !!c.played, won && c.homeHour !== undefined && c.homeHour <= 42];
+    },
+  },
   {
     id: 'ypres', n: 1, title: 'The Sailors of Dixmude', place: 'Dixmude, Belgium', date: 'October 1914',
     designed: 'hard', // (the battle as designed is its Hard: Medium and Easy are a step and two easier)

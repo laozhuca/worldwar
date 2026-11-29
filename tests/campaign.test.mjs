@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { update, createGame } from '../src/game.js';
+import { update, createGame, orderMove } from '../src/game.js';
 import { PLAYER, ENEMY } from '../src/config.js';
 import { createLevelGame, stepCampaign, clockHours, levelById } from '../src/campaign.js';
 
@@ -509,4 +509,44 @@ test('Levels 1, 3 and 4 as designed are their Hard: Medium and Easy step down, w
     assert.ok(m.resources[PLAYER].ammo > h.resources[PLAYER].ammo, `${id}: better supplied on Medium`);
   }
   createGame();
+});
+
+test('The Christmas Truce: no one fires; meet, bury, play, and come home to win', () => {
+  const s = createLevelGame('truce');
+  const L = levelById('truce');
+  assert.ok(L.special && s.truce, 'a special, under a truce');
+  assert.equal(s.ais.length, 0, 'no enemy commander');
+  assert.equal(s.campaign.tasks.length, 7);
+  const ours = () => s.units.filter((u) => u.team === PLAYER && !u.dead && u.type === 'rifle');
+  const homes = new Map(ours().map((u) => [u.id, { x: u.x, y: u.y }]));
+  run(s, 60);
+  assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'not a man lost on Christmas Eve');
+  // the player: whenever a part of the day is marked, a squad to each place
+  const play = (seconds) => {
+    for (let t = 0; t < seconds && s.winner < 0; t += 0.1) {
+      if (Math.round(t * 10) % 20 === 0) {
+        const marks = (L.markers(s) || []), men = ours();
+        if (s.campaign.phase === 'back') { for (const u of men) { const h = homes.get(u.id); if (h && !u.order && Math.hypot(u.x - h.x, u.y - h.y) > 0.5) orderMove(s, [u], h.x, h.y); } }
+        else marks.forEach((m, i) => { const u = men[i]; if (u && Math.hypot(u.x - m.x, u.y - m.y) > 1 && !(u.order && Math.hypot(u.order.x - m.x, u.order.y - m.y) < 0.5)) orderMove(s, [u], m.x, m.y); });
+      }
+      update(s, 0.1); stepCampaign(s);
+    }
+  };
+  play(900);
+  assert.equal(s.campaign.result, 'won', `won (phase ${s.campaign.phase}, ${s.campaign.reason})`);
+  assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'not a shot fired');
+  assert.deepEqual(L.medalsEarned(s).slice(0, 2), [true, true], 'met them, buried the fallen and played');
+  assert.ok(!s.decals.some((b) => b.buried === false), 'the fallen buried');
+});
+
+test('The Christmas Truce: a charge breaks it and the war begins again', () => {
+  const s = createLevelGame('truce');
+  run(s, 5);
+  const u = s.units.find((q) => q.team === PLAYER && q.type === 'rifle');
+  const foe = s.units.find((q) => q.team === ENEMY);
+  orderMove(s, [u], foe.x, foe.y, 'charge');
+  run(s, 3);
+  assert.ok(s.campaign.brokenAt !== undefined && !s.truce, 'the truce is broken');
+  run(s, 12);
+  assert.equal(s.campaign.result, 'lost');
 });

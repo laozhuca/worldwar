@@ -488,7 +488,7 @@ function deliverSupplies(state) {
       gain[k] = Math.round((BASE_INCOME[k] * ramp + CAPTURE_BONUS[k] * captured + (WATER_BONUS[k] || 0) * held) * share);
       res[k] += gain[k];
     }
-    if (team === PLAYER) {
+    if (team === PLAYER && (gain.men || gain.ammo || gain.supplies)) { // (no convoy news when it brings nothing: the Christmas Truce)
       pushMessage(state, `Supply convoy arrived: +${gain.men} men, +${gain.ammo} ammo, +${gain.supplies} supplies`, 'supply');
       state.events.push({ type: 'supply' });
     }
@@ -903,6 +903,7 @@ export function mgCanSee(map, u, e) {
 }
 
 function findTargets(state, u, t) {
+  if (state.truce) { u.target = null; u.closest = null; return; } // (a truce: no one takes aim, no one closes to fight)
   let best = null, bestScore = Infinity, closest = null, cd = Infinity;
   for (const e of state.units) {
     if (e.dead || e.team === u.team) continue;

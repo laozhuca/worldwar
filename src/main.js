@@ -75,7 +75,8 @@ function chosenNations() {
 function announce(state) {
   if (state.messages.some((m) => m.kind === 'side')) return;
   // a new battle: the trumpet sounds (the samples load with the battle, so wait for them briefly)
-  if (sound.sampleLoad) Promise.race([sound.sampleLoad, new Promise((r) => setTimeout(r, 3000))]).then(() => sound.play('trumpet', 1));
+  const quiet = state.campaign && levelById(state.campaign.id) && levelById(state.campaign.id).quiet; // (no trumpet on Christmas Eve)
+  if (sound.sampleLoad && !quiet) Promise.race([sound.sampleLoad, new Promise((r) => setTimeout(r, 3000))]).then(() => sound.play('trumpet', 1));
   pushMessage(state, `You command the army of ${NATIONS[state.nations[0]].name}, starting at ${state.battlefield ? `Point ${state.start === 'east' ? 'B' : 'A'}` : state.start === 'east' ? 'the lower right' : 'the upper left'}, against ${NATIONS[state.nations[1]].name}.`, 'side');
 }
 /** The New Campaign screen: our army on the left, the enemy on the right, cycled with the arrows. */
@@ -378,7 +379,7 @@ function paintGameMenu() {
   for (const el of gm.querySelectorAll('.gm-vol')) { const v = sound[el.dataset.vol + 'Vol']; el.value = v; el.style.setProperty('--fill', `${v * 100}%`); el.nextElementSibling.textContent = `${Math.round(v * 100)}%`; el.classList.toggle('muted', sound.muted); }
   const mb = document.getElementById('gm-mute'); mb.textContent = sound.muted ? 'On' : 'Off'; mb.classList.toggle('off', !sound.muted);
   const L = app.state.campaign && levelById(app.state.campaign.id);
-  document.getElementById('gm-sub').textContent = app.state.tutorial ? 'Tutorial' : L ? `Campaign ${L.n} · ${L.title}` : app.state.battlefield ? battlefieldOf(app.state.battlefield).name : '';
+  document.getElementById('gm-sub').textContent = app.state.tutorial ? 'Tutorial' : L ? `${levelTag(L)} · ${L.title}` : app.state.battlefield ? battlefieldOf(app.state.battlefield).name : '';
 }
 /** In a battle the title and ☰ open the game menu (the battle waits while it is open); elsewhere, the main menu. */
 /** The film look's preview: a piece of the battlefield as it is on screen now (the middle of the view), framed. */
@@ -476,7 +477,7 @@ function battleLabels(s) {
   if (labelled === s) return;
   labelled = s;
   const L = s.campaign && levelById(s.campaign.id);
-  const name = s.tutorial ? 'Tutorial · 1 July 1916' : L ? `Campaign ${L.n} · ${L.title}` : s.battlefield ? battlefieldOf(s.battlefield).name : 'Skirmish';
+  const name = s.tutorial ? 'Tutorial · 1 July 1916' : L ? `${levelTag(L)} · ${L.title}` : s.battlefield ? battlefieldOf(s.battlefield).name : 'Skirmish';
   const t = document.getElementById('mm-title'); if (t) { t.textContent = name; t.title = L ? `${L.title} - ${L.place}, ${L.date}` : s.battlefield ? `${battlefieldOf(s.battlefield).name} - ${battlefieldOf(s.battlefield).place}` : name; }
   const d = (L ? s.campaign.difficulty : s.difficulty) || 'medium', D = d[0].toUpperCase() + d.slice(1);
   for (const el of document.querySelectorAll('#topbar .ai-ver')) { el.textContent = s.tutorial ? `AI ${AI_VERSION}` : `AI ${AI_VERSION} · ${D}`; el.className = 'ai-ver d-' + d; }
@@ -594,7 +595,7 @@ const summary = (info) => {
   const m = Math.floor(info.time / 60), sec = Math.floor(info.time % 60);
   const season = info.battlefield ? battlefieldOf(info.battlefield).name : info.season ? info.season[0].toUpperCase() + info.season.slice(1) : '';
   const when = new Date(info.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  if (info.level && levelById(info.level)) { const L = levelById(info.level), mm = Math.floor(info.time / 60); return { title: `Campaign ${L.n}: ${L.title} · ${mm}m in`, when: `saved ${new Date(info.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` }; }
+  if (info.level && levelById(info.level)) { const L = levelById(info.level), mm = Math.floor(info.time / 60); return { title: `${levelTag(L)}: ${L.title} · ${mm}m in`, when: `saved ${new Date(info.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` }; }
   const diff = info.difficulty ? ` · ${info.difficulty[0].toUpperCase()}${info.difficulty.slice(1)}` : '';
   return { title: `${a} vs ${e} · ${season}${diff} · ${m}m ${sec}s in`, when: `saved ${when}` };
 };
@@ -948,6 +949,8 @@ function showObjectives(s) {
   const [head, ...rest] = L.tracker(s);
   box.innerHTML = `<div class="ob-when">${dayTime(clockHours(s))}</div><div class="ob-head">${head}</div>` + rest.map((t) => `<div>${t}</div>`).join('');
 }
+/** A level's name in a label: "Campaign 2", or the Christmas special's. */
+const levelTag = (L) => (L.special ? 'Christmas special' : `Campaign ${L.n}`);
 const medalHtml = (names, got) => names.map((m, i) => `<li class="${got[i] ? 'got' : ''}"><b>${got[i] ? '★' : '☆'}</b> ${m}</li>`).join('');
 function showCampaign() {
   const p = loadProgress();
@@ -956,10 +959,10 @@ function showCampaign() {
   pro.innerHTML = `<span class="ln">·</span><span class="lt">Tutorial: 1 July 1916<small>The Somme</small></span><span class="lm">${p.tutorial ? '✓ Done' : 'Start here'}</span>`;
   pro.onclick = () => showBriefing('prologue');
   document.getElementById('level-list').replaceChildren(pro, ...LEVELS.map((L) => {
-    const open = L.n <= p.unlocked && !L.soon && p.tutorial, b = document.createElement('button');
-    b.className = 'level' + (open ? '' : ' locked');
+    const open = (L.special || L.n <= p.unlocked) && !L.soon && p.tutorial, b = document.createElement('button');
+    b.className = 'level' + (open ? '' : ' locked') + (L.special ? ' special' : '');
     const stars = p.medals[L.id] || 0;
-    b.innerHTML = `<span class="ln">${L.n}</span><span class="lt">${L.title}<small>${L.place} · ${L.date}</small></span><span class="lm">${L.soon ? 'Coming soon' : open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'Locked'}</span>`;
+    b.innerHTML = `<span class="ln">${L.special ? '✦' : L.n}</span><span class="lt">${L.title}<small>${L.place} · ${L.date}</small></span><span class="lm">${L.soon ? 'Coming soon' : open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'Locked'}</span>`;
     b.disabled = !open;
     b.onclick = () => showBriefing(L.id);
     return b;
@@ -971,8 +974,8 @@ function showBriefing(id) {
   const L = id === 'prologue' ? PROLOGUE : levelById(id), p = loadProgress();
   briefed = id;
   const P = document.getElementById('briefing-panel');
-  P.querySelector('.brief-num').textContent = L.n ? `Battle ${L.n} of ${LEVELS.length}` : 'Tutorial';
-  P.querySelector('.brief-diff').classList.toggle('hidden', id === 'prologue'); // (the tutorial is a scripted scene: no difficulty)
+  P.querySelector('.brief-num').textContent = L.special ? 'Christmas special' : L.n ? `Battle ${L.n} of ${LEVELS.filter((x) => !x.special).length}` : 'Tutorial';
+  P.querySelector('.brief-diff').classList.toggle('hidden', id === 'prologue' || !!L.noDifficulty); // (the tutorial is a scripted scene: no difficulty)
   P.querySelector('.brief-title').textContent = L.title;
   // the two armies of the battle, in 3D (fixed: a historical battle)
   [['mine', L.nations[0]], ['foe', L.nations[1]]].forEach(([k, n]) => {
@@ -1185,8 +1188,8 @@ function showDebrief(s) {
   if (!s.campaign.result) s.campaign.result = won ? 'won' : 'lost';
   const medals = recordResult(s);
   const P = document.getElementById('debrief-panel');
-  P.querySelector('.brief-num').textContent = `Battle ${L.n}: ${L.title}`;
-  P.querySelector('.debrief-title').textContent = won ? 'Victory' : 'Defeat';
+  P.querySelector('.brief-num').textContent = L.special ? `Christmas special: ${L.title}` : `Battle ${L.n}: ${L.title}`;
+  P.querySelector('.debrief-title').textContent = L.titles ? L.titles[won ? 'won' : 'lost'] : won ? 'Victory' : 'Defeat';
   P.querySelector('.debrief-reason').textContent = s.campaign.reason || '';
   P.querySelector('.debrief-history').textContent = won ? L.debrief.won : L.debrief.lost;
   P.querySelector('.debrief-stats').textContent = `${dayTime(clockHours(s))}. Our losses: ${s.stats.lost[PLAYER]} men. Enemy losses: ${s.stats.lost[1 - PLAYER]} men.`;
@@ -1196,7 +1199,7 @@ function showDebrief(s) {
   briefed = L.id;
   showPanel('debrief-panel');
   const side = NATIONS[s.nations[PLAYER]] ? NATIONS[s.nations[PLAYER]].alliance : 'entente';
-  document.getElementById('overlay').style.backgroundImage = `linear-gradient(rgba(10, 8, 6, 0.6), rgba(10, 8, 6, 0.85)), url('assets/art/${won ? `victory-${side}` : 'defeat-poppies'}.webp')`;
+  document.getElementById('overlay').style.backgroundImage = `linear-gradient(rgba(10, 8, 6, 0.6), rgba(10, 8, 6, 0.85)), url('${L.endArt ? L.endArt[won ? 'won' : 'lost'] : `assets/art/${won ? `victory-${side}` : 'defeat-poppies'}.webp`}')`;
   sound.playEnding(won ? 'victory' : 'defeat');
 }
 // first time: the Campaign entry is the tutorial; afterwards the campaign, with the tutorial as its prologue
