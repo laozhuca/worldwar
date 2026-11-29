@@ -101,7 +101,11 @@ export class UI {
     if (n) pushMessage(this.state, `${n} batter${n > 1 ? 'ies' : 'y'} opening fire`, 'info');
     else if (this.state.barrageLimit && this.state.barrageLimit[PLAYER] <= 0) this.refuse('The guns have no shells left');
     else if (!cands.length) this.refuse('We have no artillery');
+    else if (this.state.resources[PLAYER].ammo < UNIT_TYPES.artillery.shellAmmo) this.refuse(`Not enough ammunition: each shell costs ${UNIT_TYPES.artillery.shellAmmo}`);
     else if (cands.every((u) => Math.hypot(u.x - x, u.y - y) < UNIT_TYPES.artillery.artyMinRange)) this.refuse(`Too close for the guns (minimum ${UNIT_TYPES.artillery.artyMinRange} tiles)`);
+    else if (cands.every((u) => Math.hypot(u.x - x, u.y - y) > UNIT_TYPES.artillery.artyRange)) this.refuse(`Out of range: the guns reach ${UNIT_TYPES.artillery.artyRange} tiles. Move a battery forward`);
+    else if (cands.filter((u) => inRange(u, x, y)).every((u) => u.barrage)) this.refuse('The batteries in range are already firing');
+    else if (cands.filter((u) => inRange(u, x, y)).every((u) => u.barrage || u.cooldown > 0)) this.refuse(`The batteries in range are reloading (ready in ${Math.ceil(Math.min(...cands.filter((u) => inRange(u, x, y)).map((u) => u.barrage ? 99 : u.cooldown)))} s)`);
     else this.refuse('No battery ready and in range');
   }
 

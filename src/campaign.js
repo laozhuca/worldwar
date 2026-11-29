@@ -385,7 +385,7 @@ function buildValley(state) {
   state.campaign.nests = nests.map((u) => u.id);
   state.campaign.silenced = [];
   // short of everything: ammunition above all
-  state.resources[PLAYER] = { men: 24, ammo: 240, supplies: 120 };
+  state.resources[PLAYER] = { men: 24, ammo: 360, supplies: 120 }; // (enough for the rationed barrages at 48 ammunition each, with a little over for the machine guns)
   state.resources[ENEMY] = { men: 0, ammo: 400, supplies: 0 };
   state.barrageLimit = { [PLAYER]: 8 };
   const ai = state.ais[0];
