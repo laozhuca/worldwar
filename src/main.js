@@ -598,6 +598,7 @@ export { iso };
 
 // ------------------------------------------------------------ saving
 // Five save slots plus the automatic save, all in this browser's storage.
+let loading = false; // (the battle's loading screen is up)
 const AUTO = 'ww-save', SLOTS = [1, 2, 3, 4, 5];
 const slotKey = (n) => (n === 'auto' ? AUTO : `${AUTO}-${n}`);
 const store = {
@@ -696,7 +697,7 @@ function openSlots(from, mode = 'load') {
   showPanel('save-panel', from);
 }
 function closeSlots() { goBack(); }
-showContinue();
+setTimeout(() => { try { showContinue(); } catch (e) { console.warn('saves', e); } }); // (once everything above and below is set up: a save from an older version never stops the game starting)
 byId('btn-continue').addEventListener('click', (e) => loadGame(e.currentTarget.dataset.slot));
 byId('btn-load').addEventListener('click', () => openSlots('menu'));
 byId('btn-save-close').addEventListener('click', () => closeSlots());
@@ -846,7 +847,6 @@ const TIPS = [
  * (the game then uses its fallbacks until it arrives).
  */
 /** Raise the loading screen and let it be painted; the battlefield is not drawn until loadBattle allows it. */
-let loading = false;
 async function showLoading() {
   loading = true;
   showPanel('loading-panel');
@@ -1006,7 +1006,7 @@ function showObjectives(s) {
 /** The Christmas special's mark in the campaign list: a little fir tree with a star. */
 const XMAS_TREE = '<svg class="xmas-tree" viewBox="0 0 24 28" aria-label="Christmas special"><path d="M12 4.5 L17 11 H14.6 L19 17 H16.4 L21 23.5 H3 L7.6 17 H5 L9.4 11 H7 Z" fill="#3f6b3c" stroke="#d8c48a" stroke-width="0.9" stroke-linejoin="round"/><rect x="10.6" y="23.5" width="2.8" height="3.2" fill="#7a5a36"/><path d="M12 0.6 L12.9 2.9 L15.3 3 L13.4 4.4 L14.1 6.7 L12 5.4 L9.9 6.7 L10.6 4.4 L8.7 3 L11.1 2.9 Z" fill="#f0d27a"/><circle cx="10" cy="14.6" r="1" fill="#d24a3a"/><circle cx="14.4" cy="19.6" r="1" fill="#d24a3a"/><circle cx="9.2" cy="20.8" r="0.9" fill="#f0d27a"/><circle cx="13.6" cy="12.2" r="0.8" fill="#f0d27a"/></svg>';
 /** A level's name in a label: "Campaign 2", or the Christmas special's. */
-const levelTag = (L) => (L.special ? 'Christmas special' : `Campaign ${L.n}`);
+function levelTag(L) { return L.special ? 'Christmas special' : `Campaign ${L.n}`; }
 const medalHtml = (names, got) => names.map((m, i) => `<li class="${got[i] ? 'got' : ''}"><b>${got[i] ? '★' : '☆'}</b> ${m}</li>`).join('');
 function showCampaign() {
   const p = loadProgress();
