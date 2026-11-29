@@ -4,11 +4,11 @@
  "units": 3,
  "soldiers-austria": 6,
  "soldiers-france": 6,
- "soldiers-germany": 6,
+ "soldiers-germany": 8,
  "soldiers-italy": 6,
  "soldiers-marins": 6,
  "soldiers-ottoman": 6,
  "soldiers-russia": 6,
- "soldiers-uk": 6,
+ "soldiers-uk": 8,
  "soldiers-usa": 6
 }
