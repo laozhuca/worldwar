@@ -1686,11 +1686,11 @@ export const LEVELS = [
     id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
     nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 30 : 6,
     works: 'light',
-    pictures: ['assets/art/truce-dawn.webp', 'assets/art/truce-eve.webp', 'assets/art/truce-morning.webp', 'assets/art/truce-meeting.webp', 'assets/art/truce-burial.webp', 'assets/art/truce-match.webp', 'assets/art/truce-ends.webp'],
+    pictures: ['assets/art/truce-dawn.webp', 'assets/art/truce-dawn-2.webp', 'assets/art/truce-eve.webp', 'assets/art/truce-morning.webp', 'assets/art/truce-meeting.webp', 'assets/art/truce-burial.webp', 'assets/art/truce-match.webp', 'assets/art/truce-ends.webp'],
     endArt: { won: 'assets/art/truce-won.webp', lost: 'assets/art/truce-lost.webp' }, // (the closing screens' backgrounds)
     opening: [
       { who: 'Flanders, 24 December 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/truce-dawn.webp', wide: true, hold: 3 },
-      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/truce-dawn.webp', wide: true },
+      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/truce-dawn-2.webp', wide: true },
     ],
     history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. Hold the line through Christmas Eve. At midnight something will happen that no general ordered: for one day no one fights, and the men of both sides meet in no man\'s land with gifts, bury their dead and play football. On Boxing Day the war begins again.',
     objectives: ['Hold the line until the end of the third day (Boxing Day).', 'Do not let the enemy take your headquarters.', 'Do not lose more than half of your front line.'],
