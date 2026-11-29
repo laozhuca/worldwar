@@ -72,6 +72,30 @@ function chosenNations() {
   return [pick(ofSide(side)), pick(ofSide(side === 'entente' ? 'central' : 'entente'))];
 }
 /** Tell the player which army they lead (once per battle, when it starts). */
+/**
+ * The Christmas Truce's moments (campaign.js, football.js): a man in no man's land saying something (a speech bubble
+ * and his voice), a goal, full time, a burial done. True when the event was one of them.
+ */
+function truceEvent(s, ev) {
+  if (ev.type === 'bark') {
+    const u = s.units.find((q) => q.id === ev.id);
+    if (u && !u.dead && u.visible !== false) { const say = () => voices.bark(u, u.nation || s.nations[u.team], ev.kind || 'xmas', true); if (ev.delay) setTimeout(say, ev.delay * 1000); else say(); }
+    return true;
+  }
+  if (ev.type === 'goal') {
+    pushMessage(s, `${ev.team === PLAYER ? 'Goal for the British!' : 'Goal for the Saxons!'} ${NATIONS[s.nations[PLAYER]].name} ${ev.score[PLAYER]}, ${NATIONS[s.nations[1 - PLAYER]].name} ${ev.score[1 - PLAYER]}.`, ev.team === PLAYER ? 'good' : 'side');
+    sound.play('cheer', 1);
+    return true;
+  }
+  if (ev.type === 'fulltime') {
+    const [us, them] = [ev.score[PLAYER], ev.score[1 - PLAYER]];
+    pushMessage(s, `Full time: ${NATIONS[s.nations[PLAYER]].name} ${us}, ${NATIONS[s.nations[1 - PLAYER]].name} ${them}. ${us > them ? 'The Saxons shake hands all round.' : us < them ? 'The Saxons cheer, and hand round the schnapps.' : 'A draw: honour satisfied on both sides.'}`, 'good');
+    return true;
+  }
+  if (ev.type === 'buried') { if (ev.team === PLAYER) pushMessage(s, 'The fallen are buried, British and German side by side, under crosses of ration-box wood.', 'good'); return true; }
+  if (ev.type === 'kick') return true;
+  return false;
+}
 function announce(state) {
   if (state.messages.some((m) => m.kind === 'side')) return;
   // a new battle: the trumpet sounds (the samples load with the battle, so wait for them briefly)
@@ -510,6 +534,7 @@ function frame(now) {
   if (s.events.some((ev) => NOISY.has(ev.type)) || s.quiet === undefined) { s.quiet = s.time; s.quacked = false; }
   else if (!s.quacked && s.time - s.quiet >= 20 && app.started && !app.paused) { s.quacked = true; sound.play('duck', 0.9); }
   for (const ev of s.events) {
+    if (truceEvent(s, ev)) continue;
     const d = ev.x === undefined ? 0 : Math.hypot(ev.x - center.x, ev.y - center.y);
     sound.play(ev.type, Math.max(0, 1 - d / (28 / renderer.cam.zoom)), ev.id);
     renderer.onEvent(ev);

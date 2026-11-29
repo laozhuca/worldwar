@@ -97,6 +97,8 @@ function climbPose(frame) {
 /** Returns joints for a named pose and animation frame. */
 export function pose(name, frame = 0) {
   if (name === 'tclimb') return climbPose(frame);
+  if (/^t?x[ws][rgto]$/.test(name)) return giftPose(name, frame);
+  if (name === 'xrun' || name === 'xkick') return footballPose(name, frame);
   if (IDLE.includes(name.replace(/^t/, ''))) return idlePose(name, frame);
   let P = [0, 0, 0.94], lean = 0.04, legs, hands, rifleMode = 'port', head = null, tool = null;
   const hipL = (p) => add(p, [0, 0.1, 0]), hipR = (p) => add(p, [0, -0.1, 0]);
@@ -253,6 +255,75 @@ function idlePose(name, frame) {
   J.elL = elbow(J.shL, J.hL, 1);
   J.elR = elbow(J.shR, J.hR, -1);
   return J;
+}
+
+/**
+ * The Christmas Truce: no rifle, a gift held in both hands in front of the chest instead. Names: [t]x(w|s)(r|g|t|o) -
+ * 't' in a trench; 'w' walking (8 frames) or 's' standing (4 frames: holding it, then holding it out, then waving);
+ * r a present in red paper, g a present in green, t a little Christmas tree with baubles, o a string of ornaments.
+ */
+export const GIFTS = ['r', 'g', 't', 'o'];
+function giftPose(name, frame) {
+  const inTrench = name[0] === 't', core = inTrench ? name.slice(1) : name, walking = core[1] === 'w', g = core[2];
+  const J = { ...pose(walking ? (inTrench ? 'twalk' : 'walk') : 'stand', walking ? frame : 0) };
+  J.rifle = null; J.tool = null; J.extras = [];
+  J.cut = inTrench ? (walking ? 1.22 : 1.12) : null;
+  const P = J.P, ph = (frame / 8) * Math.PI * 2;
+  const bob = walking ? [0.012 * Math.sin(ph), 0, 0.012 * Math.cos(2 * ph)] : [0, 0, 0];
+  let reach = 0.3, lift = 0.42, wave = false;
+  if (!walking) { reach = [0.3, 0.32, 0.44, 0.3][frame]; lift = [0.42, 0.43, 0.5, 0.42][frame]; wave = frame === 3; }
+  J.hL = add(add(P, [reach, 0.12, lift]), bob);
+  J.hR = wave ? add(J.shR, [0.12, -0.12, 0.42]) : add(add(P, [reach, -0.12, lift]), bob); // (frame 3: a wave with the right hand)
+  const C = wave ? add(J.hL, [0.02, -0.08, 0.02]) : add(mul(add(J.hL, J.hR), 0.5), [0.04, 0, 0.0]);
+  const box = (c, h, r, mat) => J.extras.push({ k: 'b', c, h, r, mat });
+  const ball = (c, r, mat) => J.extras.push({ k: 's', c, r, mat });
+  if (g === 'r' || g === 'g') { // a parcel in coloured paper, tied with gold ribbon and a bow
+    const c = add(C, [0.06, 0, 0.06]), paper = g === 'r' ? 'giftR' : 'giftG';
+    box(c, [0.14, 0.16, 0.11], 0.014, paper);
+    box(add(c, [0, 0, 0.001]), [0.144, 0.024, 0.114], 0.005, 'ribbon');
+    box(add(c, [0, 0, 0.001]), [0.024, 0.164, 0.114], 0.005, 'ribbon');
+    ball(add(c, [0, 0.04, 0.125]), 0.034, 'ribbon'); ball(add(c, [0, -0.04, 0.125]), 0.034, 'ribbon');
+  } else if (g === 't') { // a little fir tree, held by its trunk: three tiers, a few red and gold baubles, a candle on top
+    const base = add(C, [0.04, 0, -0.04]);
+    J.extras.push({ a: base, b: add(base, [0, 0, 0.12]), ra: 0.025, rb: 0.022, mat: 'wood' });
+    const tiers = [[0.12, 0.26, 0.1], [0.28, 0.21, 0.06], [0.43, 0.15, 0.03]];
+    for (const [z, r0, r1] of tiers) J.extras.push({ a: add(base, [0, 0, z]), b: add(base, [0, 0, z + 0.16]), ra: r0, rb: r1, mat: 'pine' });
+    const bau = [[0.17, 0.12, 0.2, 'bauble'], [-0.06, -0.2, 0.24, 'ribbon'], [0.14, -0.1, 0.38, 'bauble'], [-0.1, 0.12, 0.37, 'silver'], [0.08, 0.08, 0.52, 'ribbon']];
+    for (const [x, y, z, m] of bau) ball(add(base, [x, y, z]), 0.032, m);
+    J.extras.push({ a: add(base, [0, 0, 0.62]), b: add(base, [0, 0, 0.69]), ra: 0.014, rb: 0.014, mat: 'paper' });
+    ball(add(base, [0, 0, 0.71]), 0.015, 'ember');
+  } else { // a string of glass baubles hanging between the hands, and a star in the right
+    const a = J.hL, b = wave ? add(J.hL, [0.02, -0.26, -0.02]) : J.hR, mats = ['bauble', 'ribbon', 'silver', 'giftG', 'bauble', 'ribbon'];
+    for (let i = 0; i < 6; i++) {
+      const t = (i + 0.5) / 6, sag = 0.16 * Math.sin(Math.PI * t);
+      ball(add(add(a, mul(sub(b, a), t)), [0.02, 0, -sag - 0.03]), 0.045, mats[i]);
+    }
+    const st = add(J.hR, [0.03, 0, 0.09]);
+    for (let k = 0; k < 5; k++) { const an = (k / 5) * Math.PI * 2; J.extras.push({ a: st, b: add(st, [0, Math.cos(an) * 0.095, Math.sin(an) * 0.095]), ra: 0.024, rb: 0.008, mat: 'ribbon' }); }
+  }
+  J.elL = elbow(J.shL, J.hL, 1);
+  J.elR = elbow(J.shR, J.hR, -1);
+  return J;
+}
+
+/** Football on Christmas Day: running without a rifle, arms swinging (xrun, 8 frames); a kick (xkick, 4 frames). */
+function footballPose(name, frame) {
+  if (name === 'xrun') {
+    const J = { ...pose('charge', frame) }, ph = (frame / 8) * Math.PI * 2, sw = Math.sin(ph);
+    J.rifle = null; J.extras = [];
+    J.hL = add(J.P, [0.06 - 0.3 * sw, 0.24, 0.3 + 0.08 * Math.abs(sw)]);
+    J.hR = add(J.P, [0.06 + 0.3 * sw, -0.24, 0.3 + 0.08 * Math.abs(sw)]);
+    J.elL = elbow(J.shL, J.hL, 1); J.elR = elbow(J.shR, J.hR, -1);
+    return J;
+  }
+  // the kick: planting the left foot, the right leg drawn back, swung through the ball, following through
+  const P = [0, 0, 0.93], lean = [0.12, 0.2, 0.05, -0.05][frame];
+  const legs = [leg(add(P, [0, 0.1, 0]), [0.15, 0.05, 0.05, 0.0][frame], [0.1, 0.25, 0.15, 0.1][frame]), leg(add(P, [0, -0.1, 0]), [-0.2, -0.75, 0.75, 1.25][frame], [0.25, 1.3, 0.15, 0.25][frame])];
+  const up = [Math.sin(lean), 0, Math.cos(lean)];
+  const chest = add(P, mul(up, 0.42)), neck = add(P, mul(up, 0.56)), head = add(P, mul(up, 0.71));
+  const shL = add(add(P, mul(up, 0.5)), [0, 0.2, 0]), shR = add(add(P, mul(up, 0.5)), [0, -0.2, 0]);
+  const hL = add(P, [0.05, 0.48, 0.38]), hR = add(P, [-0.1, -0.42, 0.32]); // arms out for balance
+  return { P, up, chest, neck, head, shL, shR, elL: elbow(shL, hL, 1), elR: elbow(shR, hR, -1), hL, hR, legs, rifle: null, tool: null, cut: null, extras: [] };
 }
 
 /** Leopard crawl (6 frames): one knee drawn up and the opposite elbow reaching forward, alternating;
@@ -578,6 +649,12 @@ function figure(nat, J, seed) {
       case 'ember': return [1, 0.5, 0.15];
       case 'rag': return mix3([0.5, 0.48, 0.42], [0.66, 0.63, 0.56], n);
       case 'steel': return STEEL;
+      case 'giftR': return mix3([0.55, 0.07, 0.06], [0.7, 0.12, 0.09], n);
+      case 'giftG': return mix3([0.08, 0.3, 0.14], [0.12, 0.4, 0.18], n);
+      case 'ribbon': return [0.86, 0.68, 0.24];
+      case 'pine': return mix3([0.06, 0.2, 0.09], [0.12, 0.3, 0.13], n);
+      case 'bauble': return [0.78, 0.07, 0.07];
+      case 'silver': return [0.78, 0.8, 0.84];
       default: c = nat.uni;
     }
     return mix3(c, [0.12, 0.1, 0.08], grime * 0.6);
@@ -791,5 +868,8 @@ export function partScene(nationKey, name, dir) {
 export const SOLDIER_POSES = [['stand', 1], ['walk', 8], ['walks', 8], ['walkt', 8], ['twalk', 8], ['carrymg', 8], ['carrytri', 8], ['mgwork', 4], ['gunload', 4], ['ears', 1], ['charge', 8], ['crawl', 6], ['fire', 4], ['trench', 1], ['tclimb', 8], ['prone', 1], ['dig', 2], ['dead', 1]];
 /** Idle animations: standing and in-trench versions, 4 frames each. */
 export const IDLE_POSES = IDLE.flatMap((n) => [[n, 4], ['t' + n, 4]]);
+/** The Christmas Truce's poses (British and Germans only): gifts instead of rifles, walking and standing, in the open
+ *  and in a trench; and football. */
+export const TRUCE_POSES = [...GIFTS.flatMap((g) => [['xw' + g, 8], ['xs' + g, 4], ['txw' + g, 8], ['txs' + g, 4]]), ['xrun', 8], ['xkick', 4]];
 
 void vnoise;

@@ -4,6 +4,8 @@ import { tileAt, teamDir } from './map.js';
 import { canBuild, MG_PACK, GUN_LIMBER, CLIMB_D, lookouts } from './game.js';
 import { Atmosphere } from './atmosphere.js';
 import { Relief } from './relief.js';
+import { goals } from './football.js';
+const GIFT_OF = ['r', 'g', 't', 'o']; // (the Christmas Truce: a parcel in red, one in green, a little tree, a string of baubles)
 
 // Ground is rendered supersampled for sharpness when zoomed in (lighter on low-memory devices).
 const GS = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 1.5;
@@ -1017,6 +1019,7 @@ export class Renderer {
     const ctx = this.ctx;
     this.fitMap(state.map);
     this.map = state.map;
+    this.truce = !!state.truce; // (Christmas Day: the men carry gifts, not rifles)
     // the low sun at dawn and dusk: shadows point away from it, longer the lower it is
     // rain clouds hide the sun: a shower dims the shadows, heavy rain removes them
     const tw = this.atmo.twilight(state), overcast = Math.min(1, this.atmo.rain(state) * 1.6);
@@ -1084,7 +1087,12 @@ export class Renderer {
     }
     // concrete MG bunkers: always drawn (their places are known); the gun and crew inside are not
     if (state.bunkers) for (const b of state.bunkers) objs.push({ k: b.x + b.y + 0.3, kind: 'bunker', b, u: state.units.find((u) => u.id === b.id) });
-    for (const u of state.units) if (u.visible && !u.nest) objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u }); // (a gun on a ship's deck stands on top of her)
+    for (const u of state.units) if (u.visible && !u.nest && !u.match) objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u }); // (a gun on a ship's deck stands on top of her; men playing football are the match's)
+    if (state.match) { // the match: every man, the ball, and two caps for each goal
+      for (const pl of state.match.players) objs.push({ k: pl.x + pl.y, kind: 'player', pl });
+      objs.push({ k: state.match.ball.x + state.match.ball.y, kind: 'ball', b: state.match.ball });
+      for (const g of goals(state.match)) for (const y of [g.y0, g.y1]) objs.push({ k: g.x + y - 0.1, kind: 'cap', x: g.x, y, team: g.team });
+    }
     if (state.wrecks) for (const w of state.wrecks) objs.push({ k: w.x + w.y - 0.5, kind: 'wreck', w });
     if (state.hulks) for (const h of state.hulks) objs.push({ k: h.x + h.y, kind: 'hulk', h });
     if (state.returning) for (const b of state.returning) objs.push({ k: b.x + b.y, kind: 'back', b });
@@ -1108,6 +1116,9 @@ export class Renderer {
       else if (o.kind === 'hulk') this.drawHulk(ctx, o.h, state.time);
       else if (o.kind === 'wreck') { const c = iso(o.w.x, o.w.y); this.drawFrame(ctx, this.propGroup(), o.w.v === 'empty' ? 'boat_empty' : `boat${o.w.v}`, c.x, c.y, 1, o.w.v === 'empty'); }
       else if (o.kind === 'bunker') this.drawBunker(ctx, o.b, o.u, state.time, ui.selected.has(o.b.id));
+      else if (o.kind === 'player') this.drawFootballer(ctx, o.pl, state);
+      else if (o.kind === 'ball') this.drawBall(ctx, o.b);
+      else if (o.kind === 'cap') this.drawCap(ctx, o.x, o.y, o.team);
       else if (o.u.deck) { ctx.save(); ctx.translate(0, -o.u.deck); this.drawUnit(ctx, o.u, ui.selected.has(o.u.id), state.time); ctx.restore(); } // up on a ship's deck
       else this.drawUnit(ctx, o.u, ui.selected.has(o.u.id), state.time);
       // the unit the tutorial's chevron points at blinks with it: drawn again, added on top, in time with the bob
@@ -1181,6 +1192,49 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /** A grave in no man's land (the Christmas Truce): a low mound of frozen earth and a cross of ration-box wood. */
+  drawGrave(ctx, b) {
+    const p = iso(b.x, b.y);
+    ctx.save();
+    const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 11);
+    g.addColorStop(0, 'rgba(58, 44, 32, 0.95)'); g.addColorStop(0.7, 'rgba(70, 55, 40, 0.7)'); g.addColorStop(1, 'rgba(70, 55, 40, 0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, 11, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(235, 235, 240, 0.35)'; ctx.beginPath(); ctx.ellipse(p.x - 2, p.y - 1, 5, 1.6, 0, 0, TAU); ctx.fill(); // (frost on the mound)
+    const lean = [-0.08, 0.05, 0.12][b.v || 0];
+    ctx.translate(p.x + 3, p.y - 1); ctx.rotate(lean);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'; ctx.fillRect(-0.6, -12.4, 2.6, 13); ctx.fillRect(-3.4, -9.4, 8, 2.4);
+    ctx.fillStyle = '#8a6a44'; ctx.fillRect(-1.2, -13, 2.4, 13); ctx.fillRect(-4, -10, 8, 2.2);
+    ctx.fillStyle = '#a5835a'; ctx.fillRect(-1.2, -13, 0.9, 13); ctx.fillRect(-4, -10, 8, 0.8);
+    ctx.restore();
+  }
+
+  /** A man in the Christmas match: running, kicking, or ready on his toes. */
+  drawFootballer(ctx, pl, state) {
+    const p = iso(pl.x, pl.y), [hx, hy] = pl.face || [1, 0];
+    const name = pl.kick > 0 ? 'xkick' : pl.moving ? 'xrun' : 'xkick';
+    const fr = pl.kick > 0 ? Math.min(3, Math.floor((1 - pl.kick / 0.4) * 4)) : pl.moving ? Math.floor((pl.roll / 0.5) % 1 * 8) % 8 : 0;
+    if (!this.drawSoldier(ctx, pl.nation, name, fr, hx, hy, p.x, p.y, null, 0)) drawMan(ctx, p.x, p.y, pl.team, pl.moving ? 'charge' : 'stand', hx >= 0 ? 1 : -1, state.time * 12 + pl.hx, false);
+  }
+  /** The ball: a leather ball with its shadow on the ground, in the air when kicked high. */
+  drawBall(ctx, b) {
+    const p = iso(b.x, b.y), h = b.z * 18;
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.35 / (1 + b.z)})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, 3.4, 1.5, 0, 0, TAU); ctx.fill();
+    const g = ctx.createRadialGradient(p.x - 1, p.y - 3.2 - h, 0.4, p.x, p.y - 2.6 - h, 3);
+    g.addColorStop(0, '#d9b98a'); g.addColorStop(0.6, '#8f6436'); g.addColorStop(1, '#4e3418');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - 2.6 - h, 2.8, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /** A goalpost: a cap on the frozen ground (a Tommy's khaki, a Saxon's grey). */
+  drawCap(ctx, x, y, team) {
+    const p = iso(x, y);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.beginPath(); ctx.ellipse(p.x + 1, p.y + 0.5, 4.5, 2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = team === PLAYER ? '#6b5a3a' : '#5a5c55'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1, 4, 2.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = team === PLAYER ? '#80704c' : '#b13a2a'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.8, 2.6, 1.2, 0, 0, TAU); ctx.fill(); // (a Saxon cap's red band)
+    ctx.restore();
+  }
+
   /** The fallen: 3D-rendered bodies in 6 poses x 8 directions (older saves: the 2-view dead pose). */
   /** The tutorial's target marker: a pulsing ring on the ground with a short label. */
   /**
@@ -1222,8 +1276,9 @@ export class Renderer {
   drawDecals(ctx, state) {
     for (const b of state.decals) {
       const age = state.time - b.t;
+      if (b.grave) { this.drawGrave(ctx, b); continue; }
       if (b.fly && age < b.fly.dur) continue; // still in the air: drawn by drawThrownBodies
-      const a = age < 100 ? 1 : Math.max(0, 1 - (age - 100) / 40);
+      const a = b.stay || age < 100 ? 1 : Math.max(0, 1 - (age - 100) / 40); // (the fallen of the Christmas Truce lie until they are buried)
       if (a <= 0) continue;
       const p = iso(b.x, b.y);
       ctx.globalAlpha = a * 0.92;
@@ -2480,7 +2535,7 @@ export class Renderer {
           if (this.drawSoldier(ctx, nation, 'mgwork', Math.floor(time * 3 + s.k * 1.3) % 4, -s.fx / l, -s.fy / l, s.x, s.y)) return;
         }
         else if (pose === 'stand') {
-          if (u.digging && i % 2 === 0) { pn = 'dig'; fr = Math.floor(phase / 2 + i) % 2; }
+          if ((u.digging || u.burying) && i % 2 === 0) { pn = 'dig'; fr = Math.floor(phase / 2 + i) % 2; }
           else if (u.type === 'mg') pn = 'prone';
           else if (u.target && (u.firing > 0 || u.type === 'rifle')) {
             pn = 'fire';
@@ -2518,6 +2573,16 @@ export class Renderer {
         if (quiet && (pn === 'stand' || pn === 'trench') && u.type === 'rifle') {
           const slot = Math.floor(time / 25 + hsh(s.k, 7) * 4), r = hsh(s.k, 11 + slot);
           if (r > 0.4 && r <= 0.68) { hx = -u.hy; hy = u.hx; } else if (r > 0.68 && r <= 0.94) { hx = u.hy; hy = -u.hx; } else if (r > 0.94) { hx = -u.hx; hy = -u.hy; }
+        }
+        if (this.truce && (nation === 'uk' || nation === 'germany') && u.type !== 'artillery') {
+          // Christmas Day: a gift in his hands instead of a rifle (each man his own: a parcel, a little tree, baubles);
+          // burying the fallen, half the squad digs; standing, he holds his gift, holds it out, waves
+          const gift = GIFT_OF[Math.floor(hsh(s.k, 31) * 4)];
+          if (u.burying && i % 2 === 0) { if (this.drawSoldier(ctx, nation, 'dig', Math.floor(phase / 2 + i) % 2, hx, hy, s.x, s.y, null, vr)) return; }
+          const walk = pn === 'walk' || pn === 'walks' || pn === 'walkt' || pn === 'twalk' || pn === 'charge';
+          const name = (pn === 'twalk' || pn === 'trench' ? 't' : '') + 'x' + (walk ? 'w' : 's') + gift;
+          const f = walk ? fr % 8 : Math.floor(time * 0.8 + hsh(s.k, 33) * 4) % 4;
+          if (this.drawSoldier(ctx, nation, name, f, hx, hy, s.x, s.y, { x: s.mx, y: s.my }, 0)) return;
         }
         if (idle && this.drawSoldier(ctx, nation, (pn === 'trench' ? 't' : '') + idle.anim, idle.frame, hx, hy, s.x, s.y, { x: s.mx, y: s.my }, vr)) {
           if (idle.anim === 'smoke' && idle.puff > 0) this.drawSmokeWisp(ctx, s.x, s.y - (pn === 'trench' ? 7 : 20), idle.puff, s.k);

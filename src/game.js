@@ -1,4 +1,5 @@
 // Core simulation. No DOM access here so it can run headless (tests, AI-vs-AI).
+import { updateMatch, startMatch } from './football.js';
 import {
   PLAYER, ENEMY, UNIT_TYPES, HQ_THREAT_RADIUS, TRENCH_COVER, TRENCH_ARTY, BUILD, SUPPLY_INTERVAL, TRENCH_HIT, TRENCH_NEAR, TRENCH_TOUGH, TRENCH_NEAR_MISS, TRENCH_WRECK_LOSS, trenchCover,
   BASE_INCOME, CAPTURE_BONUS, START_RES, SUPPRESSION_DECAY, CHARGE_SPEED, STAMINA, MELEE_RANGE,
@@ -158,6 +159,7 @@ function snapToTrench(map, x, y) {
 
 export function orderMove(state, units, tx, ty, kind = 'move') {
   const { map } = state;
+  if (state.truce && kind === 'charge') kind = 'move'; // (no charging in a truce)
   const list = units.filter((u) => !u.dead && !(kind === 'charge' && u.type !== 'rifle')); // only riflemen go over the top
   const n = list.length;
   if (!n) return 0;
@@ -192,6 +194,7 @@ export function orderHalt(state, units) {
 
 /** Order the given batteries to bombard (tx,ty). Returns number of batteries that fired. */
 export function orderBarrage(state, units, tx, ty) {
+  if (state.truce) return 0;
   let n = 0;
   for (const u of units) {
     if (u.dead || u.type !== 'artillery' || u.barrage || u.cooldown > 0) continue;
@@ -426,7 +429,8 @@ export function update(state, dt) {
     deliverSupplies(state);
   }
 
-  for (const ai of state.ais) (ai.update || updateAI)(state, ai, dt); // (an experiment may give one side another commander)
+  if (!state.truce) for (const ai of state.ais) (ai.update || updateAI)(state, ai, dt); // (an experiment may give one side another commander; a truce: both keep the peace)
+  if (state.truce) { updateBurials(state, dt); if (state.pendingMatch) kickOff(state); if (state.match) updateMatch(state, dt); }
 
   for (const u of state.units) if (!u.dead) updateUnit(state, u, dt);
   separateTanks(state);
@@ -683,6 +687,7 @@ function updateWeather(state) {
 }
 
 function updateUnit(state, u, dt) {
+  if (u.match) return; // (playing football: the match moves the men)
   const t = UNIT_TYPES[u.type];
   const tile = tileAt(state.map, u.x, u.y);
   const wasIn = u.inTrench;
@@ -978,7 +983,7 @@ function fire(state, u, target, t) {
  * away from it, and many are torn apart; small-arms deaths drop where they stand, intact.
  */
 export function damageUnit(state, u, amount, blast = null, shooter = null) {
-  if (u.dead || amount <= 0 || u.invulnerable) return; // invulnerable: kept alive by a scripted scene
+  if (u.dead || amount <= 0 || u.invulnerable || state.truce) return; // invulnerable: kept alive by a scripted scene; a truce: no one is hurt
   if (u.type === 'tank') { // armour: bullets glance off; a shell right on it or close beside it costs it a share of its strength
     if (!blast || blast.d > 1.5) return;
     const full = UNIT_TYPES.tank.men * UNIT_TYPES.tank.hpPerMan;
@@ -1009,7 +1014,7 @@ export function damageUnit(state, u, amount, blast = null, shooter = null) {
     if (smashed) for (let i = 0; i < 3; i++) fl.push({ kind: 'piece', x: u.x + (rand() - 0.5) * 1.6, y: u.y + (rand() - 0.5) * 1.1, v: i === 0 ? 3 : Math.floor(rand() * 3), t: state.time, life: 28 + rand() * 20, m: rand() < 0.5 });
     if (fl.length > 160) fl.splice(0, fl.length - 160);
   }
-  if (state.decals.length > 260) state.decals = state.decals.filter((d) => state.time - d.t < 140).slice(-260);
+  if (state.decals.length > 260) state.decals = state.decals.filter((d) => d.stay || state.time - d.t < 140).slice(-260);
   if (u.hp <= 0) {
     u.dead = true;
     u.men = 0;
@@ -1031,6 +1036,7 @@ function fallen(state, u, blast, shooter) {
   const x0 = u.x + (rand() - 0.5) * 0.7, y0 = u.y + (rand() - 0.5) * 0.7;
   const torn = blast && rand() < 0.6;
   const body = { x: x0, y: y0, team: u.team, nation: u.nation, t: state.time, v: torn ? 3 + Math.floor(rand() * 3) : Math.floor(rand() * 3), dir: Math.floor(rand() * 8) };
+  if (state.keepFallen) body.stay = true; // (they lie where they fell until someone buries them)
   // blood sprays away from the shooter or the burst
   const src = blast || shooter;
   if (src) {
@@ -1273,7 +1279,40 @@ function updateEffects(state, dt) {
   if (state.effects.length > 700) state.effects.splice(0, state.effects.length - 700);
 }
 
+/**
+ * Burying the dead (a truce): a squad sent to bury (u.bury: the place) goes there and, standing, buries the fallen
+ * lying within reach of it one by one, leaving a grave with a cross for each. Done, it stands easy.
+ */
+const BURY_REACH = 2.2, BURY_TIME = 2.2;
+export function updateBurials(state, dt) {
+  for (const u of state.units) {
+    if (u.dead || !u.bury) { if (u.burying) u.burying = false; continue; }
+    if (u.order) { u.burying = false; continue; } // (still on the way)
+    const b = u.bury, near = state.decals.filter((d) => !d.grave && !d.part && !d.fly && Math.hypot(d.x - b.x, d.y - b.y) < BURY_REACH);
+    if (!near.length) { u.bury = null; u.burying = false; state.events.push({ type: 'buried', id: u.id, team: u.team }); continue; }
+    u.burying = true;
+    u.buryT = (u.buryT || 0) + dt * Math.max(1, u.men) / 4;
+    if (u.buryT < BURY_TIME) continue;
+    u.buryT = 0;
+    const d = near.sort((p, q) => Math.hypot(p.x - u.x, p.y - u.y) - Math.hypot(q.x - u.x, q.y - u.y))[0];
+    state.decals = state.decals.filter((x) => x !== d);
+    state.decals.push({ grave: true, x: d.x, y: d.y, t: state.time, stay: true, team: d.team, v: Math.floor(rand() * 3) });
+    state.buried = (state.buried || 0) + 1;
+  }
+}
+
+/** A match asked for (ui doFootball): it kicks off once both squads have come to the place (or given up the way). */
+function kickOff(state) {
+  const p = state.pendingMatch, a = state.units.find((u) => u.id === p.a), b = state.units.find((u) => u.id === p.b);
+  if (!a || !b || a.dead || b.dead || state.match) { state.pendingMatch = null; return; }
+  const near = (u) => Math.hypot(u.x - p.x, u.y - p.y) < 1.6;
+  if ((near(a) || !a.order) && (near(b) || !b.order) && near(a) && near(b)) { state.pendingMatch = null; a.mingle = b.mingle = null; startMatch(state, a, b, p.x, p.y, rand); }
+  else if (!a.order && !near(a)) orderMove(state, [a], p.x - 0.6, p.y);
+  else if (!b.order && !near(b)) orderMove(state, [b], p.x + 0.6, p.y);
+}
+
 function updateCapture(state) {
+  if (state.truce) return; // (a truce: men may walk where they like, and no ground changes hands)
   const { map } = state;
   let playerCaptured = 0, playerLost = 0;
   for (const u of state.units) {

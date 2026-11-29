@@ -18,7 +18,8 @@ export const LINES = {
     select_artillery: ['Battery standing by.', 'Guns laid, sir.', 'Awaiting a target.'],
     recruit: ['Reporting for duty!', 'Fresh from the depot, sir.'],
     pinned: ['We\'re pinned!', 'Get down!', 'Keep your heads down!'],
-    halt: ['Halt!', 'Hold here!'] },
+    halt: ['Halt!', 'Hold here!'],
+    xmas: ['Merry Christmas, Fritz!', 'Fancy a smoke, mate?', 'Here, plum pudding. For you.', 'Happy Christmas!', 'Swap you a button for a cigar?', 'Where are you from, then?', 'Peace on earth, eh?', 'Got any sausage?', 'You no shoot, we no shoot!'] },
   usa: { lang: 'en-US',
     select: ['Yes, sir?', 'Ready.', 'Sir?', 'Standing by.'],
     move: ['Moving out.', 'You got it.', 'On the way, sir.'],
@@ -73,7 +74,8 @@ export const LINES = {
     select_artillery: ['Batterie bereit.', 'Geschütze gerichtet.'],
     recruit: ['Zur Stelle!', 'Ersatz eingetroffen!'],
     pinned: ['Wir sind festgenagelt!', 'Volle Deckung!'],
-    halt: ['Halt!'] },
+    halt: ['Halt!'],
+    xmas: ['Frohe Weihnachten, Tommy!', 'Fröhliche Weihnachten!', 'Eine Zigarre? Bitte, nimm!', 'Ihr schießt nicht, wir schießen nicht!', 'Schnaps? Gut gegen die Kälte!', 'Stille Nacht, heilige Nacht...', 'Ich bin aus Leipzig. Und du?', 'Frieden auf Erden.', 'Ein Foto von meiner Frau. Schön, ja?'] },
   austria: { lang: 'hu-HU', // the Hungarian (Honvéd) regiments of Austria-Hungary
     select: ['Parancs?', 'Igenis!', 'Készen állunk.', 'Hadnagy úr?'],
     move: ['Előre!', 'Igenis, megyünk.', 'Indulás!'],
@@ -104,6 +106,7 @@ const ENGLISH = {
   charge: ['Charge!', 'Fix bayonets! Forward!'],
   bombard: ['Fire!', 'Battery, fire!'],
   halt: ['Halt!'],
+  xmas: ['Merry Christmas, Tommy!', 'Merry Christmas!', 'A cigar? Please, take it!', 'You no shoot, we no shoot!', 'Schnapps? Good against the cold!', 'Silent night, holy night...', 'I am from Leipzig. And you?', 'Peace on earth.', 'A photo of my wife. Pretty, yes?'],
   select_rifle: ['Rifles ready.', 'Squad ready.'],
   select_mg: ['Machine gun ready.', 'Gun loaded.'],
   select_artillery: ['Battery standing by.', 'Guns laid.'],
@@ -183,10 +186,12 @@ export class Voices {
    * A unit answers. kind: select | move | charge | bombard | halt | recruit | pinned. The newest line interrupts the previous
    * one (a commander only listens to the latest reply), with a short gap so rapid clicks don't stutter.
    */
-  bark(unit, nation, kind) {
+  bark(unit, nation, kind, ambient = false) {
     nation = voiceOf(nation);
     const N = LINES[nation] || LINES.uk;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // (a line nobody asked for - men talking in no man's land on Christmas Day - never talks over another)
+    if (ambient && (this.talking(now) || now - this.last < 1800)) return null;
     if (kind === 'select' && now - this.last < 700) return null; // orders always get an answer
     // unprompted lines (pinned) never talk over a reply, and are rare
     if (kind === 'pinned' && (this.talking(now) || now - this.lastPinned < 8000 || now - this.last < 1500)) return null;

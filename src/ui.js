@@ -57,7 +57,7 @@ export class UI {
     this.sound.ui('blocked');
   }
 
-  playerUnits() { return this.state.units.filter((u) => u.team === PLAYER && !u.dead && !u.ally); } // (allied divisions fight on our side under their own command)
+  playerUnits() { return this.state.units.filter((u) => u.team === PLAYER && !u.dead && !u.ally && !u.match); } // (allied divisions fight on our side under their own command; men playing football are the match's)
   selectedUnits() { return this.playerUnits().filter((u) => this.selected.has(u.id)); }
 
   setMode(mode) {
@@ -68,6 +68,8 @@ export class UI {
     });
     const hint = $('modehint');
     const text = {
+      bury: 'BURY: click or tap a place out in no man\'s land. The squads go there and bury the fallen lying near it. Right-click to cancel.',
+      football: 'FOOTBALL: click or tap a stretch of open ground. One of the squads plays a match there against the nearest German squad. Right-click to cancel.',
       charge: 'CHARGE: click or tap a target. Troops run, ignore pinning, and fight hand-to-hand on arrival. Right-click or press Charge again to cancel.',
       bombard: 'BOMBARD: click or tap a target area for a barrage. Shift-click to keep the mode on. Right-click or press Bombard again to cancel.',
       'build:trench': `DIG TRENCH (${BUILD.trench.supplies} supplies/tile): click or drag. On a shell-damaged trench it digs it out again. Rifle squads nearby do the digging.`,
@@ -101,6 +103,26 @@ export class UI {
     else if (!cands.length) this.refuse('We have no artillery');
     else if (cands.every((u) => Math.hypot(u.x - x, u.y - y) < UNIT_TYPES.artillery.artyMinRange)) this.refuse(`Too close for the guns (minimum ${UNIT_TYPES.artillery.artyMinRange} tiles)`);
     else this.refuse('No battery ready and in range');
+  }
+
+  /** Christmas Day: send the selected rifle squads to bury the fallen near (x, y). */
+  doBury(x, y) {
+    const units = this.selectedUnits().filter((u) => u.type === 'rifle');
+    if (!units.length) { this.refuse('Only rifle squads can bury the fallen'); return; }
+    if (!this.state.decals.some((d) => !d.grave && !d.part && Math.hypot(d.x - x, d.y - y) < 2.2)) { this.refuse('No one lies there to bury'); return; }
+    orderMove(this.state, units, x, y);
+    for (const u of units) { u.bury = { x, y }; u.mingle = null; }
+    this.speak('move', units);
+  }
+  /** Christmas Day: a match at (x, y), one of the selected squads against the nearest German squad. */
+  doFootball(x, y) {
+    const s = this.state, a = this.selectedUnits().filter((u) => u.type === 'rifle').sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+    if (!a || s.match) return;
+    const b = s.units.filter((u) => u.team !== PLAYER && !u.dead && u.type === 'rifle').sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+    if (!b) { this.refuse('There is no one to play against'); return; }
+    s.pendingMatch = { a: a.id, b: b.id, x, y };
+    orderMove(s, [a], x - 0.6, y); orderMove(s, [b], x + 0.6, y);
+    this.speak('move', [a]);
   }
 
   doCharge(x, y) {
@@ -142,6 +164,7 @@ export class UI {
   /** One of the units answers the order (voice + speech bubble). */
   speak(kind, units) {
     if (!units || !units.length) return;
+    if (this.state.truce && (kind === 'select' || kind === 'move' || kind === 'halt')) kind = 'xmas'; // (Christmas greetings)
     // a tank answers with its engine and tracks (one at a time: a new one cuts the last short), not a voice
     if (units.some((u) => u.type === 'tank') && (kind === 'select' || kind === 'move' || kind === 'charge')) {
       this.sound.play('tank', 1);
@@ -381,6 +404,8 @@ export class UI {
       const m = this.r.screenToMap(g.x0, g.y0);
       if (this.mode === 'bombard') { this.doBombard(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'charge') { this.doCharge(m.x, m.y); this.setMode(null); return; }
+      if (this.mode === 'bury') { this.doBury(m.x, m.y); this.setMode(null); return; }
+      if (this.mode === 'football') { this.doFootball(m.x, m.y); this.setMode(null); return; }
       const u = this.unitAt(g.x0, g.y0, 34);
       if (u) {
         const now = performance.now();
@@ -433,6 +458,8 @@ export class UI {
       }
       if (this.mode === 'bombard') { this.doBombard(m.x, m.y); if (!e.shiftKey) this.setMode(null); return; }
       if (this.mode === 'charge') { this.doCharge(m.x, m.y); this.setMode(null); return; }
+      if (this.mode === 'bury') { this.doBury(m.x, m.y); this.setMode(null); return; }
+      if (this.mode === 'football') { this.doFootball(m.x, m.y); this.setMode(null); return; }
       this.dragBox = { x0: e.offsetX, y0: e.offsetY, x1: e.offsetX, y1: e.offsetY, shift: e.shiftKey };
     });
 
@@ -510,8 +537,10 @@ export class UI {
           case '-': case '_': case 'pagedown': e.preventDefault(); this.zoomBy(1 / 1.18); break;
           case 'p': this.app.togglePause(); break;
           case 'escape': if (this.mode) this.setMode(null); else this.selected.clear(); break;
-          case 'c': if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
-          case 'b': this.setMode('bombard'); break;
+          case 'c': if (this.state.truce) this.refuse('No charging: it is Christmas Day'); else if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
+          case 'b': if (!this.state.truce) this.setMode('bombard'); break;
+          case 'g': if (this.state.truce && this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('bury'); break;
+          case 'k': if (this.state.truce && this.selectedUnits().some((u) => u.type === 'rifle') && !this.state.match) this.setMode('football'); break;
           case 't': this.setMode('build:trench'); break;
           case 'u': this.setMode('build:upgrade'); break;
           case 'x': this.setMode('build:wire'); break;
@@ -673,15 +702,18 @@ export class UI {
     // orders: only those the selected units can carry out
     const chosen = this.selectedUnits();
     const has = (type) => chosen.some((u) => u.type === type);
+    const truce = !!s.truce; // (Christmas Day: no fighting orders; burying and football instead)
     const show = {
-      charge: has('rifle'),
-      bombard: has('artillery') || (!chosen.length && this.playerUnits().some((u) => u.type === 'artillery')),
+      charge: has('rifle') && !truce,
+      bombard: !truce && (has('artillery') || (!chosen.length && this.playerUnits().some((u) => u.type === 'artillery'))),
+      bury: truce && has('rifle'),
+      football: truce && has('rifle') && !s.match,
       halt: chosen.length > 0,
       allinf: true,
       deselect: chosen.length > 0 || !!this.mode,
     };
     for (const [cmd, on] of Object.entries(show)) document.querySelector(`[data-cmd="${cmd}"]`).classList.toggle('hidden', !on);
-    if (this.mode === 'charge' && !show.charge) this.setMode(null);
+    for (const m of ['charge', 'bombard', 'bury', 'football']) if (this.mode === m && !show[m]) this.setMode(null);
 
     // messages
     const box = $('messages');

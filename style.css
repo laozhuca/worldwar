@@ -928,6 +928,8 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
 /* the campaign tracker: a number running low (amber), critically low (red, pulsing) */
 #objectives .ob-low { color: #f0b84a; font-weight: bold; }
 #objectives .ob-critical { color: #ff5a44; font-weight: bold; font-size: 1.15em; text-shadow: 0 0 6px rgba(255, 70, 50, 0.6); animation: ob-pulse 0.9s ease-in-out infinite alternate; }
+#objectives .ob-timer { color: #fff1c8; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; } /* (the Christmas Truce: the countdown to the truce, then to its end) */
+#objectives .ob-truce { color: #f0d27a; text-shadow: 0 0 6px rgba(240, 200, 110, 0.5); }
 @keyframes ob-pulse { from { opacity: 1; } to { opacity: 0.45; } }
 
 /* the Back link of the campaign list, saved battles, instructions and credits: in the same place as New Game's - the
