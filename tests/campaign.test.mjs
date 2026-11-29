@@ -549,6 +549,9 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   assert.ok(kicks.length > 10, `a real match (${kicks.length} kicks)`);
   assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'no one hurt in the truce');
   assert.ok(!s.units.some((u) => u.solo || u.split), 'after the match every man back in his squad');
+  s.time = hourAt(44.1); stepCampaign(s);
+  assert.ok(s.truce && s.campaign.recalled && !s.units.some((u) => u.solo), '20:00: the flare - everyone back in squads, the truce still on');
+  assert.ok(L.tracker(s)[1].includes('Back to the trenches'), 'four hours to get back');
   s.time = hourAt(48.1); stepCampaign(s);
   assert.ok(!s.truce, 'Boxing Day: war');
   s.time = hourAt(72.1); stepCampaign(s);

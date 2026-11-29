@@ -464,10 +464,35 @@ function endTruce(state) {
     const t = tileAt(state.map, u.x, u.y), f = ours[Math.floor(u.y)];
     if (t && t.owner === ENEMY && f >= 0) orderMove(state, [u], f + 0.5 - d * 0.2, u.y);
   }
-  pushMessage(state, 'Midnight. Boxing Day: a flare goes up over the German line, and the war begins again.', 'warn');
-  state.events.push({ type: 'flare' });
-  state.campaign.scene = { at: state.time, img: 'assets/art/truce-ends.webp', who: 'Boxing Day, 1914', text: 'Midnight. A flare climbs over the German line and hangs there, red. The men watch it in silence. The truce is over.' };
+  pushMessage(state, 'Midnight. Boxing Day: the truce is over, and the war begins again.', 'warn');
 }
+/**
+ * 20:00 on Christmas Day: a red flare over the German line - the truce ends in four hours. Every man falls back into
+ * his squad (any match is over), and both sides start back to their own trenches: the Saxons to where they stood,
+ * our squads out in no man's land to our front line (the player may move them as he likes).
+ */
+function recall(state) {
+  const c = state.campaign;
+  if (!state.truce) return;
+  endMatch(state);
+  regroupAll(state); state.pendingMatch = null;
+  if (c.phase === 'ball' && (state.matches || 0) > (c.ballFrom || 0)) c.played = true;
+  c.phase = 'done'; c.recalled = true;
+  const ours = frontLine(state.map, PLAYER), d = teamDir(PLAYER);
+  for (const u of state.units) {
+    if (u.dead) continue;
+    u.bury = null; u.burying = false; u.mingle = null;
+    if (u.team === ENEMY && u.home) orderMove(state, [u], u.home.x, u.home.y);
+    else if (u.team === PLAYER && u.type !== 'artillery') {
+      const f = ours[Math.floor(u.y)];
+      if (f >= 0 && (u.x - (f + 0.5)) * d > 0.6) orderMove(state, [u], f + 0.5 - d * 0.2, u.y);
+    }
+  }
+  state.events.push({ type: 'flare' });
+  pushMessage(state, 'A red flare over the German line: the truce ends at midnight. The men say their goodbyes and start back to the trenches.', 'warn');
+  c.scene = { at: state.time, img: 'assets/art/truce-ends.webp', who: 'Christmas night, 1914', text: 'A flare climbs over the German line and hangs there, red. Four hours to midnight. The men shake hands one last time and go back to their trenches.' };
+}
+
 /**
  * During the truce: men of both sides who come together out in no man's land mingle - the two squads close in on
  * each other until their ranks are mixed; now and then one of them says something (state.events 'bark', main.js);
@@ -475,6 +500,7 @@ function endTruce(state) {
  */
 function truceTick(state) {
   const c = state.campaign;
+  if (c.recalled) return; // (after the flare: everyone on his way back)
   truceEvents(state);
   const out = (u) => { const f = c.ours[Math.floor(u.y)], g = c.theirs[Math.floor(u.y)]; return f >= 0 && g >= 0 && (u.x - f) * teamDir(PLAYER) > 1 && (g - u.x) * teamDir(PLAYER) > 1; };
   const pm = state.pendingMatch, busy = (u) => u.match || u.split || (pm && (pm.brit.includes(u.id) || pm.ger.includes(u.id)));
@@ -1698,7 +1724,7 @@ export const LEVELS = [
       { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
       { at: 24, run: (s) => beginTruce(s) },
       { at: 30.5, run: (s) => saxonsOut(s) },
-      { at: 46, run: (s) => pushMessage(s, 'The truce ends at midnight. Bring your men back to the trenches before then.', 'warn') },
+      { at: 44, run: (s) => recall(s) }, // (the flare: four hours to get back before the truce ends)
       { at: 48, run: (s) => endTruce(s) },
       { at: 60, run: (s) => pushMessage(s, 'Boxing Day, noon. Hold on until midnight.', 'side') },
     ],
@@ -1712,7 +1738,7 @@ export const LEVELS = [
     tracker(state) {
       const h = clockHours(state);
       const timer = h < 24 ? `The truce begins at midnight: <b class="ob-timer">${left(24 - h)}</b>`
-        : h < 48 ? `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`
+        : h < 48 ? (state.campaign.recalled ? `<span class="ob-truce">Back to the trenches.</span> The truce ends in <b class="ob-timer">${left(48 - h)}</b>` : `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`)
         : `Hold until midnight: <b class="ob-timer">${left(Math.max(0, 72 - h))}</b>`;
       const c = state.campaign, n = (k) => (c.tasks || []).filter((q) => q.kind === k && q.done).length, of = (k) => (c.tasks || []).filter((q) => q.kind === k).length;
       const now = state.truce ? { meet: `Meet the Saxons: ${n('meet')} / ${of('meet')}`, bury: `Bury the fallen: ${n('bury')} / ${of('bury')}`, ball: state.match ? `The match: ${state.match.score[PLAYER]} - ${state.match.score[ENEMY]}` : 'The match: send a squad out to it' }[c.phase] : null;

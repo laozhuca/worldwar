@@ -5,7 +5,7 @@
 // touchline is thrown back in, one behind the goal kicked out. DOM-free: the renderer draws state.match.
 import { PLAYER, ENEMY } from './config.js';
 
-const LEN = 10, WID = 5.2, MOUTH = 0.72; // the pitch (tiles, along x) and half the width of a goal
+const LEN = 10, WID = 5.2, MOUTH = 0.9; // the pitch (tiles, along x) and half the width of a goal
 const RUN = 2.4, JOG = 1.4, DRIBBLE = 1.9, CONTROL = 0.28, MATCH = 100; // speeds (tiles a second), reach for the ball, length (game seconds)
 let rnd = Math.random;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -82,8 +82,8 @@ export function updateMatch(state, dt) {
   // first touch: a loose ball low enough, a man near it (a keeper takes the ball cleanly more often; a hard ball runs off a man's foot sometimes)
   if (!m.owner && b.z < 0.4) {
     const sp = Math.hypot(b.vx, b.vy);
-    const p = ps.filter((q) => q.cool <= 0 && dist(q, b) < CONTROL + (q.role === 'keeper' ? 0.25 : 0)).sort((q, r) => dist(q, b) - dist(r, b))[0];
-    if (p && (sp < 3.5 || rnd() < (p.role === 'keeper' ? 0.75 : 0.45))) { m.owner = p; m.lastTouch = p.team; b.vx = b.vy = 0; p.cool = 0.15; }
+    const p = ps.filter((q) => q.cool <= 0 && dist(q, b) < CONTROL + (q.role === 'keeper' ? 0.12 : 0)).sort((q, r) => dist(q, b) - dist(r, b))[0];
+    if (p && (sp < 3.5 || rnd() < (p.role === 'keeper' ? 0.5 : 0.45))) { m.owner = p; m.lastTouch = p.team; b.vx = b.vy = 0; p.cool = 0.15; } // (a hard shot beats the keeper more often than not)
     else if (p) { b.vx *= -0.35; b.vy = b.vy * 0.5 + (rnd() - 0.5) * 2; p.cool = 0.4; m.lastTouch = p.team; } // (it bounces off him)
   }
   // tackles: a man of the other side close to the man on the ball may win it
@@ -110,8 +110,8 @@ export function updateMatch(state, dt) {
       const t = mates.filter(open).sort((p, q) => (q.x - p.x) * ad - (p.x - q.x) * ad)[0] || { x: o.x + ad * 4, y: m.y };
       kick(m, o, t.x, t.y, Math.min(6, Math.hypot(t.x - o.x, t.y - o.y) * 1.3 + 0.8), 1.6);
       state.events.push({ type: 'kick', x: b.x, y: b.y });
-    } else if (toGoal < 3.4 && rnd() < 0.7) { // a shot, at a corner of the goal (not always on target)
-      const ty = m.y + (rnd() < 0.5 ? -1 : 1) * MOUTH * (0.4 + rnd() * 0.9);
+    } else if (toGoal < 4.6 && rnd() < 0.85) { // a shot, at a corner of the goal (now and then wide)
+      const ty = m.y + (rnd() < 0.5 ? -1 : 1) * MOUTH * (0.25 + rnd() * 0.85);
       kick(m, o, gx + ad * 0.5, ty, 5 + rnd() * 2, rnd() < 0.3 ? 1.6 : 0.3);
       state.events.push({ type: 'kick', x: b.x, y: b.y });
     } else if ((press.length && rnd() < 0.75) || (ahead && rnd() < 0.3)) { // a pass, to the mate best placed (ahead and free, or any free one)
@@ -140,7 +140,7 @@ export function updateMatch(state, dt) {
       }
       let tx, ty, sp = JOG;
       if (p.role === 'keeper') { // on his line, between the ball and the goal; off it to a ball loose close by
-        tx = goalX(m, team) + ad * 0.25; ty = m.y + Math.max(-MOUTH, Math.min(MOUTH, (b.y - m.y) * 0.6));
+        tx = goalX(m, team) + ad * 0.25; ty = m.y + Math.max(-MOUTH * 0.6, Math.min(MOUTH * 0.6, (b.y - m.y) * 0.5));
         if (!m.owner && dist(p, b) < 1.3 && (b.x - goalX(m, team)) * ad < 1.6) { tx = b.x; ty = b.y; sp = RUN; }
       } else if (has !== team && (p === chase[0] || (p === chase[1] && has !== null))) { tx = b.x; ty = b.y; sp = RUN; } // pressing, or racing for a loose ball
       else {
