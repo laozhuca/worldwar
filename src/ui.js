@@ -490,6 +490,10 @@ export class UI {
     mm.addEventListener('mousemove', (e) => { if (mmDown) mmJump(e); });
     window.addEventListener('mouseup', () => { mmDown = false; });
 
+    // (Ctrl or Cmd held: a right-click charges, and the pointer shows it)
+    window.addEventListener('keydown', (e) => { if (e.key === 'Control' || e.key === 'Meta') this.ctrlHeld = true; });
+    window.addEventListener('keyup', (e) => { if (e.key === 'Control' || e.key === 'Meta') this.ctrlHeld = false; });
+    window.addEventListener('blur', () => { this.ctrlHeld = false; });
     window.addEventListener('keydown', (e) => {
       if (e.repeat && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) return;
       this.sound.init();
@@ -595,6 +599,7 @@ export class UI {
     }
 
     this.recruitCooldown();
+    this.updateCursor();
     this.hudTimer -= dt;
     if (this.hudTimer <= 0) { this.hudTimer = 0.15; this.updateHud(); }
   }
@@ -603,6 +608,27 @@ export class UI {
    * Every frame: the recruiting cool-down drawn on the recruit buttons (a veil drawn back from left to right
    * as the next unit becomes ready), and the next unit waiting in the queue raised the moment it is over.
    */
+  /**
+   * The pointer over the battlefield: the bayonet in Charge mode (or with Ctrl held, when a right-click charges); with
+   * units selected and the pointer over open ground (not one of our units, which a click would select), the move
+   * pointer; otherwise the cartridge.
+   */
+  updateCursor() {
+    const cv = $('view');
+    let c = '';
+    if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
+      if (this.mode === 'charge') c = 'charge';
+      else if (!this.mode) {
+        const sel = this.selectedUnits();
+        if (sel.length) {
+          const over = this.unitAt(this.mouse.x, this.mouse.y);
+          if (!over || over.team !== PLAYER) c = this.ctrlHeld && sel.some((u) => u.type === 'rifle') ? 'charge' : 'move';
+        }
+      }
+    }
+    if ((cv.dataset.cursor || '') !== c) cv.dataset.cursor = c;
+  }
+
   recruitCooldown() {
     const s = this.state, q = s.recruitQueue || (s.recruitQueue = []);
     const since = () => s.time - ((s.recruitAt && s.recruitAt[PLAYER]) ?? -1e9);

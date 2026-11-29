@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- The move pointer (units selected, over open ground: a right-click sends them here): a chevron pointing down
+       at a destination ring on the ground, green (as the selection rings) on a dark rim. Hot spot: the ring's centre (20, 29). -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse cx="20" cy="29" rx="11" ry="5.2" stroke="rgba(10, 18, 6, 0.85)" stroke-width="4"/>
+    <ellipse cx="20" cy="29" rx="11" ry="5.2" fill="rgba(20, 40, 10, 0.22)" stroke="#a0ff6e" stroke-width="1.8"/>
+    <ellipse cx="20" cy="29" rx="2" ry="1" fill="#d6ffbe" stroke="rgba(10, 18, 6, 0.85)" stroke-width="0.8"/>
+    <path d="M11 6 L20 15 L29 6 M14.5 12.5 L20 18.5 L25.5 12.5" stroke="rgba(10, 18, 6, 0.85)" stroke-width="5"/>
+    <path d="M11 6 L20 15 L29 6 M14.5 12.5 L20 18.5 L25.5 12.5" stroke="#a0ff6e" stroke-width="2.4"/>
+    <path d="M11 6 L20 15 L29 6" stroke="#d6ffbe" stroke-width="0.6"/>
+  </g>
+</svg>

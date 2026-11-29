@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- The charge pointer (Charge mode, or Ctrl held over the ground): a fixed bayonet, its point (the hot spot, 3, 3)
+       up and left like the cartridge pointer's, in red on a dark rim, with short speed lines behind. -->
+  <g transform="translate(3 3) rotate(-45) scale(1.15)" fill="none" stroke-linejoin="miter" stroke-miterlimit="8" stroke-linecap="round">
+    <path d="M0 0 L 2.4 5 L 2.4 21 L 5.6 21 L 5.6 23.4 L 2 23.4 L 2 30.5 L -2 30.5 L -2 23.4 L -5.6 23.4 L -5.6 21 L -2.4 21 L -2.4 5 Z" fill="rgba(40, 10, 6, 0.25)" stroke="rgba(18, 6, 4, 0.88)" stroke-width="3.6"/>
+    <path d="M0 0 L 2.4 5 L 2.4 21 L 5.6 21 L 5.6 23.4 L 2 23.4 L 2 30.5 L -2 30.5 L -2 23.4 L -5.6 23.4 L -5.6 21 L -2.4 21 L -2.4 5 Z" stroke="#ff7a52" stroke-width="1.8"/>
+    <path d="M0 3.5 L 0 19.5" stroke="#ffd2bf" stroke-width="0.8"/>
+    <path d="M7.5 7 L 7.5 15 M -7.5 7 L -7.5 15 M 10.5 11 L 10.5 17" stroke="rgba(18, 6, 4, 0.8)" stroke-width="3"/>
+    <path d="M7.5 7 L 7.5 15 M -7.5 7 L -7.5 15 M 10.5 11 L 10.5 17" stroke="#ff7a52" stroke-width="1.3"/>
+  </g>
+</svg>
