@@ -97,7 +97,7 @@ function climbPose(frame) {
 /** Returns joints for a named pose and animation frame. */
 export function pose(name, frame = 0) {
   if (name === 'tclimb') return climbPose(frame);
-  if (/^t?x[ws][rgto]$/.test(name)) return giftPose(name, frame);
+  if (/^t?x[ws][rgton]$/.test(name)) return giftPose(name, frame);
   if (name === 'xrun' || name === 'xkick') return footballPose(name, frame);
   if (IDLE.includes(name.replace(/^t/, ''))) return idlePose(name, frame);
   let P = [0, 0, 0.94], lean = 0.04, legs, hands, rifleMode = 'port', head = null, tool = null;
@@ -269,6 +269,16 @@ function giftPose(name, frame) {
   J.rifle = null; J.tool = null; J.extras = [];
   J.cut = inTrench ? (walking ? 1.22 : 1.12) : null;
   const P = J.P, ph = (frame / 8) * Math.PI * 2;
+  if (g === 'n') { // bare hands: arms swinging on the walk; standing, hands at his sides, rubbed together against the cold, a wave
+    const sw = Math.sin(ph);
+    if (walking) { J.hL = add(P, [0.06 - 0.16 * sw, 0.24, 0.02]); J.hR = add(P, [0.06 + 0.16 * sw, -0.24, 0.02]); }
+    else if (frame === 0) { J.hL = add(P, [0.04, 0.25, 0.0]); J.hR = add(P, [0.04, -0.25, 0.0]); }
+    else if (frame === 1) { J.hL = add(P, [0.26, 0.04, 0.36]); J.hR = add(P, [0.27, -0.04, 0.33]); }
+    else if (frame === 2) { J.hL = add(P, [0.27, 0.05, 0.33]); J.hR = add(P, [0.26, -0.03, 0.37]); }
+    else { J.hL = add(P, [0.04, 0.25, 0.0]); J.hR = add(J.shR, [0.12, -0.12, 0.42]); }
+    J.elL = elbow(J.shL, J.hL, 1); J.elR = elbow(J.shR, J.hR, -1);
+    return J;
+  }
   const bob = walking ? [0.012 * Math.sin(ph), 0, 0.012 * Math.cos(2 * ph)] : [0, 0, 0];
   let reach = 0.3, lift = 0.42, wave = false;
   if (!walking) { reach = [0.3, 0.32, 0.44, 0.3][frame]; lift = [0.42, 0.43, 0.5, 0.42][frame]; wave = frame === 3; }
@@ -870,6 +880,6 @@ export const SOLDIER_POSES = [['stand', 1], ['walk', 8], ['walks', 8], ['walkt',
 export const IDLE_POSES = IDLE.flatMap((n) => [[n, 4], ['t' + n, 4]]);
 /** The Christmas Truce's poses (British and Germans only): gifts instead of rifles, walking and standing, in the open
  *  and in a trench; and football. */
-export const TRUCE_POSES = [...GIFTS.flatMap((g) => [['xw' + g, 8], ['xs' + g, 4], ['txw' + g, 8], ['txs' + g, 4]]), ['xrun', 8], ['xkick', 4]];
+export const TRUCE_POSES = [...[...GIFTS, 'n'].flatMap((g) => [['xw' + g, 8], ['xs' + g, 4], ['txw' + g, 8], ['txs' + g, 4]]), ['xrun', 8], ['xkick', 4]]; // (n: bare hands)
 
 void vnoise;

@@ -2576,9 +2576,9 @@ export class Renderer {
           if (r > 0.4 && r <= 0.68) { hx = -u.hy; hy = u.hx; } else if (r > 0.68 && r <= 0.94) { hx = u.hy; hy = -u.hx; } else if (r > 0.94) { hx = -u.hx; hy = -u.hy; }
         }
         if (this.truce && (nation === 'uk' || nation === 'germany') && u.type !== 'artillery') {
-          // Christmas Day: a gift in his hands instead of a rifle (each man his own: a parcel, a little tree, baubles);
+          // Christmas Day: no rifle - about one man in four carries a gift (a parcel, a little tree, baubles), the rest go bare-handed;
           // burying the fallen, half the squad digs; standing, he holds his gift, holds it out, waves
-          const gift = GIFT_OF[Math.floor(hsh(s.k, 31) * 4)];
+          const gh = hsh(s.k + (u.solo ? (u.id % 7) : 0), 31), gift = gh < 0.25 ? GIFT_OF[Math.floor((gh / 0.25) * 4)] : 'n'; // (about one man in four carries something; the rest bare-handed)
           if (u.burying && i % 2 === 0) { if (this.drawSoldier(ctx, nation, 'dig', Math.floor(phase / 2 + i) % 2, hx, hy, s.x, s.y, null, vr)) return; }
           const walk = pn === 'walk' || pn === 'walks' || pn === 'walkt' || pn === 'twalk' || pn === 'charge';
           const name = (pn === 'twalk' || pn === 'trench' ? 't' : '') + 'x' + (walk ? 'w' : 's') + gift;
