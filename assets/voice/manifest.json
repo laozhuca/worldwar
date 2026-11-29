@@ -355,6 +355,44 @@
     "file": "germany/23.mp3",
     "text": "Volle Deckung!"
    }
+  ],
+  "xmas": [
+   {
+    "file": "germany/24.mp3",
+    "text": "Fröhliche Weihnachten!"
+   },
+   {
+    "file": "germany/25.mp3",
+    "text": "Frohe Weihnachten, Tommy!"
+   },
+   {
+    "file": "germany/26.mp3",
+    "text": "Eine Zigarre? Bitte, nimm!"
+   },
+   {
+    "file": "germany/27.mp3",
+    "text": "Ihr schießt nicht, wir schießen nicht!"
+   },
+   {
+    "file": "germany/28.mp3",
+    "text": "Schnaps? Gut gegen die Kälte!"
+   },
+   {
+    "file": "germany/29.mp3",
+    "text": "Stille Nacht, heilige Nacht..."
+   },
+   {
+    "file": "germany/30.mp3",
+    "text": "Ein Foto von meiner Frau. Schön, ja?"
+   },
+   {
+    "file": "germany/31.mp3",
+    "text": "Frieden auf Erden."
+   },
+   {
+    "file": "germany/32.mp3",
+    "text": "Ich bin aus Leipzig. Und du?"
+   }
   ]
  },
  "italy": {
@@ -842,6 +880,44 @@
    {
     "file": "uk/33.mp3",
     "text": "Keep your heads down!"
+   }
+  ],
+  "xmas": [
+   {
+    "file": "uk/34.mp3",
+    "text": "Fancy a smoke, mate?"
+   },
+   {
+    "file": "uk/35.mp3",
+    "text": "Here, plum pudding. For you."
+   },
+   {
+    "file": "uk/36.mp3",
+    "text": "Merry Christmas, Fritz!"
+   },
+   {
+    "file": "uk/37.mp3",
+    "text": "Swap you a button for a cigar?"
+   },
+   {
+    "file": "uk/38.mp3",
+    "text": "Happy Christmas!"
+   },
+   {
+    "file": "uk/39.mp3",
+    "text": "Got any sausage?"
+   },
+   {
+    "file": "uk/40.mp3",
+    "text": "Peace on earth, eh?"
+   },
+   {
+    "file": "uk/41.mp3",
+    "text": "Where are you from, then?"
+   },
+   {
+    "file": "uk/42.mp3",
+    "text": "You no shoot, we no shoot!"
    }
   ]
  },

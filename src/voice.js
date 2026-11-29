@@ -252,9 +252,9 @@ export class Voices {
   }
 
   /** Decode the recordings of the player's army (needs the audio context, which a first click creates). */
-  prepare(nation = this.nation) {
+  prepare(nation = this.nation, other = false) {
     nation = voiceOf(nation);
-    this.nation = nation;
+    if (!other) this.nation = nation; // (another army's - the Saxons talking on Christmas Day - is decoded without becoming ours)
     const ctx = this.sound && this.sound.ctx;
     if (!ctx || !this.recordings || !nation || !this.recordings[nation]) return Promise.resolve();
     const all = [];
@@ -276,7 +276,7 @@ export class Voices {
     nation = voiceOf(nation);
     const R = this.recordings && this.recordings[nation];
     if (!R) return [];
-    if (nation !== this.nation || !this.sound || !this.sound.ctx) this.prepare(nation);
+    if (nation !== this.nation || !this.sound || !this.sound.ctx) this.prepare(nation, nation !== this.nation);
     const list = kind === 'select' ? (R.select || []).concat(R['select_' + unit.type] || []) : (R[kind] || []);
     return list.map((c) => ({ text: c.text, buf: this.decoded[c.file] })).filter((c) => c.buf instanceof AudioBuffer);
   }
