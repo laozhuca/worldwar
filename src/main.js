@@ -2,6 +2,7 @@ import { createGame, update, pushMessage } from './game.js';
 import { Renderer, iso } from './render.js';
 import { UI } from './ui.js';
 import { Voices } from './voice.js';
+import { BATTLE_MUSIC, TRUCE_MUSIC } from './audio.js';
 import { serialize, deserialize, describe } from './save.js';
 import { ModelView } from './model-view.js';
 import { createTutorialGame, runTutorial } from './tutorial.js';
@@ -84,6 +85,7 @@ let coldNight = null, matchCrowd = null;
 function truceSounds(s) {
   const L = s.campaign && levelById(s.campaign.id), on = L && L.id === 'truce' && app.started && !app.paused && s.winner < 0;
   const h = on ? clockHours(s) % 24 : 12, night = on && (h >= 17 || h < 7.5);
+  sound.setPlaylist(L && L.id === 'truce' && app.started && s.truce ? TRUCE_MUSIC : BATTLE_MUSIC); // (Christmas Day: its own music)
   if (night && !coldNight) coldNight = sound.ambience('assets/story/cold-night.mp3', 0.8);
   else if (!night && coldNight) { coldNight.stop(3); coldNight = null; }
   const match = on && !!s.match;

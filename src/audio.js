@@ -1,4 +1,7 @@
 // Sound effects via WebAudio: recorded artillery samples (assets/sfx) plus procedural fallbacks.
+/** The battle music; the Christmas Truce's two pieces, played in turn on Christmas Day. */
+export const BATTLE_MUSIC = ['assets/music/ombra-di-guerra.mp3'];
+export const TRUCE_MUSIC = ['assets/music/truce-quiet-promise.mp3', 'assets/music/truce-beyond-the-wire.mp3'];
 const MUSIC_LEVEL = 0.32; // relative to the effects (which sit at 0.5-0.9)
 
 export class Sound {
@@ -179,7 +182,7 @@ export class Sound {
   /** Streamed through an <audio> element (no up-front decode), mixed under the effects. */
   startMusic() {
     if (!this.ctx || this.music) return;
-    const el = new Audio('assets/music/ombra-di-guerra.mp3');
+    const el = new Audio((this.playlist && this.playlist[0]) || BATTLE_MUSIC[0]);
     el.preload = 'auto';
     const g = this.ctx.createGain();
     g.gain.value = 0;
@@ -289,9 +292,27 @@ export class Sound {
     if (left < 3 && !m.fading) { m.fading = true; m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.8); }
     if (m.fading && (left < 0.15 || m.el.ended)) {
       m.fading = false;
+      const list = this.playlist || BATTLE_MUSIC;
+      if (list.length > 1) { this.trackI = ((this.trackI || 0) + 1) % list.length; m.el.src = list[this.trackI]; } // (the next piece)
       m.el.currentTime = 0;
       this.playMusic();
     }
+  }
+
+  /**
+   * The music to play (a list of pieces, in turn): changing it fades the piece playing out and the new one in -
+   * the Christmas Truce's music on Christmas Day, the battle's otherwise.
+   */
+  setPlaylist(list) {
+    if (this.playlist && this.playlist.join() === list.join()) return;
+    const first = !this.playlist;
+    this.playlist = list; this.trackI = 0;
+    const m = this.music;
+    if (!m || first && m.el.src.endsWith(list[0])) return;
+    const swap = () => { if (this.playlist !== list) return; m.el.src = list[0]; m.el.currentTime = 0; m.fading = false; if (this.musicOn && !this.sting && !this.musicHeld) this.playMusic(); };
+    if (m.el.paused) { swap(); return; }
+    m.g.gain.cancelScheduledValues(this.ctx.currentTime); m.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.5);
+    setTimeout(swap, 1800);
   }
 
   /** Per-frame: silence guns that have stopped firing (or everything while paused). */
