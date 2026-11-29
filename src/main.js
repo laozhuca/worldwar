@@ -511,6 +511,7 @@ let miniTimer = 0;
 let clockTimer = 0;
 let campaignTimer = 0;
 const clockEl = document.getElementById('clock');
+const clockSpeed = document.getElementById('clock-speed');
 const clockIcon = document.getElementById('clock-icon');
 const mini = document.getElementById('minimap');
 const mctx = mini.getContext('2d');
@@ -585,6 +586,9 @@ function frame(now) {
     const hh = String(Math.floor(h)).padStart(2, '0'), mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
     const night = renderer.atmo.darkness(s) > 0.3, rain = renderer.atmo.rain(s) > 0.3;
     clockEl.textContent = `${hh}:${mm}`;
+    // the game speed beside the clock whenever it is not normal (the game menu's slider)
+    const sp = app.speed || 1, tag = Math.abs(sp - 1) < 0.01 ? '' : `×${+sp.toFixed(2)}`;
+    if (clockSpeed.textContent !== tag) { clockSpeed.textContent = tag; clockSpeed.classList.toggle('hidden', !tag); clockSpeed.classList.toggle('slow', sp < 1); }
     clockIcon.textContent = rain ? '🌧' : night ? '🌙' : (s.season === 'winter' ? '❄' : s.season === 'summer' ? '☀' : '☁');
   }
   campaignTimer -= dt;
