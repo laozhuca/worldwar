@@ -442,7 +442,7 @@ function saxonsOut(state) {
 function fallenGroups(state) {
   const groups = [];
   for (const d of state.decals) {
-    if (d.grave || d.part || !d.stay) continue;
+    if (d.grave || d.part || !d.autumn) continue; // (the autumn's fallen, out in no man's land: the places to bury are fixed, whatever Christmas Eve's fighting left)
     const g = groups.find((q) => Math.hypot(q.x - d.x, q.y - d.y) < 2.5);
     if (g) { g.n++; g.x += (d.x - g.x) / g.n; g.y += (d.y - g.y) / g.n; } else groups.push({ x: d.x, y: d.y, n: 1 });
   }
@@ -544,7 +544,7 @@ function truceEvents(state) {
   const dt = Math.max(0, state.time - (c.taskT ?? state.time)); c.taskT = state.time;
   const ours = state.units.filter((u) => u.team === PLAYER && !u.dead && !u.match && u.type === 'rifle');
   const near = (t, r) => ours.filter((u) => Math.hypot(u.x - t.x, u.y - t.y) < r);
-  const lying = (t) => state.decals.some((d) => !d.grave && !d.part && d.stay && Math.hypot(d.x - t.x, d.y - t.y) < 2.2);
+  const lying = (t) => state.decals.some((d) => !d.grave && !d.part && d.autumn && Math.hypot(d.x - t.x, d.y - t.y) < 2.2);
   for (const t of c.tasks) {
     if (t.done || t.kind !== c.phase) continue;
     if (t.kind === 'meet') {
@@ -1713,7 +1713,7 @@ export const LEVELS = [
         const x = ours[y] + 0.5 + (theirs[y] - ours[y]) * (0.25 + rnd() * 0.5), t = tileAt(map, x, y + 0.5);
         if (!t || t.wire || t.trench || t.block) continue;
         const uk = rnd() < 0.5;
-        state.decals.push({ x, y: y + rnd(), team: uk ? PLAYER : ENEMY, nation: uk ? 'uk' : 'germany', t: 0, stay: true, v: Math.floor(rnd() * 3), dir: Math.floor(rnd() * 8) });
+        state.decals.push({ x, y: y + rnd(), team: uk ? PLAYER : ENEMY, nation: uk ? 'uk' : 'germany', t: 0, stay: true, autumn: true, v: Math.floor(rnd() * 3), dir: Math.floor(rnd() * 8) });
         n++;
       }
       state.campaign.front = frontTiles(state);
@@ -1726,7 +1726,7 @@ export const LEVELS = [
       { at: 20, run: (s) => { pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side'); s.events.push({ type: 'applause' }); } },
       { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
       { at: 24, run: (s) => beginTruce(s) },
-      { at: 30.5, run: (s) => saxonsOut(s) },
+      { at: 28, run: (s) => saxonsOut(s) }, // (four hours after the truce begins)
       { at: 44, run: (s) => recall(s) }, // (the flare: four hours to get back before the truce ends)
       { at: 48, run: (s) => endTruce(s) },
       { at: 60, run: (s) => pushMessage(s, 'Boxing Day, noon. Hold on until midnight.', 'side') },

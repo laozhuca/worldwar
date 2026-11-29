@@ -522,7 +522,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   const ours = s.units.filter((u) => u.team === PLAYER && u.type === 'rifle'), foe = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
   orderMove(s, [ours[0]], foe.x, foe.y, 'charge');
   assert.notEqual(ours[0].order && ours[0].order.kind, 'charge', 'no charging in the truce');
-  s.time = hourAt(30.6); stepCampaign(s);
+  s.time = hourAt(28.1); stepCampaign(s);
   assert.equal(s.campaign.phase, 'meet');
   assert.equal(L.markers(s).length, 3, 'three places marked to meet them');
   // meeting: a squad of ours beside a Saxon squad breaks up with it into men, the Saxons ours to select

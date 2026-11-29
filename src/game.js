@@ -1288,7 +1288,7 @@ export function updateBurials(state, dt) {
   for (const u of state.units) {
     if (u.dead || !u.bury) { if (u.burying) u.burying = false; continue; }
     if (u.order) { u.burying = false; continue; } // (still on the way)
-    const b = u.bury, near = state.decals.filter((d) => !d.grave && !d.part && !d.fly && Math.hypot(d.x - b.x, d.y - b.y) < BURY_REACH);
+    const b = u.bury, near = state.decals.filter((d) => !d.grave && !d.part && !d.fly && Math.hypot(d.x - b.x, d.y - b.y) < BURY_REACH).sort((p, q) => (q.autumn ? 1 : 0) - (p.autumn ? 1 : 0)); // (the autumn's fallen first)
     if (!near.length) { u.bury = null; u.burying = false; state.events.push({ type: 'buried', id: u.id, team: u.team }); continue; }
     u.burying = true;
     u.buryT = (u.buryT || 0) + dt * Math.max(1, u.men) / 4;
