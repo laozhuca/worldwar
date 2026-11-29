@@ -721,6 +721,11 @@ export class UI {
       deselect: chosen.length > 0 || !!this.mode,
     };
     for (const [cmd, on] of Object.entries(show)) document.querySelector(`[data-cmd="${cmd}"]`).classList.toggle('hidden', !on);
+    // Christmas Day: the order the day's event wants glows, as in the tutorial (Bury while the fallen are to be buried,
+    // Football until the match kicks off)
+    const ph = truce && s.campaign && !s.campaign.recalled ? s.campaign.phase : null;
+    document.querySelector('[data-cmd="bury"]').classList.toggle('tut-glow', ph === 'bury');
+    document.querySelector('[data-cmd="football"]').classList.toggle('tut-glow', ph === 'ball' && !s.match && !s.pendingMatch);
     for (const m of ['charge', 'bombard', 'bury', 'football']) if (this.mode === m && !show[m]) this.setMode(null);
 
     // messages
