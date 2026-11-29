@@ -17,8 +17,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* units selected, over open ground: the move pointer (a right-click sends them there); Charge mode or Ctrl held: the bayonet */
 #view[data-cursor="move"] { cursor: image-set(url('assets/ui/cursor-move.png') 1x, url('assets/ui/cursor-move@2x.png') 2x) 16 23, url('assets/ui/cursor-move.png') 16 23, crosshair; }
 #view[data-cursor="charge"] { cursor: image-set(url('assets/ui/cursor-charge.png') 1x, url('assets/ui/cursor-charge@2x.png') 2x) 3 3, url('assets/ui/cursor-charge.png') 3 3, crosshair; }
-#view[data-cursor="bury"] { cursor: image-set(url('assets/ui/cursor-bury.png') 1x, url('assets/ui/cursor-bury@2x.png') 2x) 3 28, url('assets/ui/cursor-bury.png') 3 28, crosshair; } /* (the Christmas Truce: Bury, the spade's tip; Football, the ring under the ball) */
-#view[data-cursor="football"] { cursor: image-set(url('assets/ui/cursor-football.png') 1x, url('assets/ui/cursor-football@2x.png') 2x) 16 26, url('assets/ui/cursor-football.png') 16 26, crosshair; }
+#view[data-cursor="bury"] { cursor: image-set(url('assets/ui/cursor-bury.png') 1x, url('assets/ui/cursor-bury@2x.png') 2x) 3 28, url('assets/ui/cursor-bury.png') 3 28, crosshair; } /* (the Christmas Truce: Bury, the spade's tip; Football, the ball's centre) */
+#view[data-cursor="football"] { cursor: image-set(url('assets/ui/cursor-football.png') 1x, url('assets/ui/cursor-football@2x.png') 2x) 16 16, url('assets/ui/cursor-football.png') 16 16, crosshair; }
 .hidden { display: none !important; }
 button { font: inherit; color: var(--text); background: #2b3038; border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; cursor: pointer; }
 button:hover { background: #39404a; border-color: var(--accent); }

@@ -175,8 +175,8 @@ export function endMatch(state) {
   return m.score;
 }
 
-/** Where the scoreboard stands: beside the pitch, halfway along its far touchline. */
-export function boardSpot(m) { return { x: m.x, y: m.y - WID / 2 - 0.9 }; }
+/** Where the score is shown: beside the pitch, halfway along its far touchline. */
+export function boardSpot(m) { return { x: m.x, y: m.y - WID / 2 - 0.4 }; }
 
 /** The pitch's goals: [{ team, x, y0, y1 }] (for drawing the caps). */
 export function goals(m) { return [PLAYER, ENEMY].map((team) => ({ team, x: goalX(m, team), y0: m.y - MOUTH, y1: m.y + MOUTH })); }
