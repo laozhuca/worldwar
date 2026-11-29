@@ -4,7 +4,7 @@ import { tileAt, teamDir } from './map.js';
 import { canBuild, MG_PACK, GUN_LIMBER, CLIMB_D, lookouts } from './game.js';
 import { Atmosphere } from './atmosphere.js';
 import { Relief } from './relief.js';
-import { goals } from './football.js';
+import { goals, boardSpot } from './football.js';
 const GIFT_OF = ['r', 'g', 't', 'o']; // (the Christmas Truce: a parcel in red, one in green, a little tree, a string of baubles)
 
 // Ground is rendered supersampled for sharpness when zoomed in (lighter on low-memory devices).
@@ -1143,6 +1143,7 @@ export class Renderer {
     // screen-space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
     this.atmo.drawScreen(ctx, state, this);
+    if (state.match) this.drawScoreboard(ctx, state.match, state);
     this.drawBarks(ctx, state);
     if (ui.dragBox) {
       const b = ui.dragBox;
@@ -1225,6 +1226,30 @@ export class Renderer {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y - 2.6 - h, 2.8, 0, TAU); ctx.fill();
     ctx.restore();
   }
+  /**
+   * The Christmas match's scoreboard: a slate on two legs beside the pitch, the score chalked up - Britain against
+   * Germany - and the minutes played (out of ninety). Screen space, so it stays legible; it grows with the zoom.
+   */
+  drawScoreboard(ctx, m, state) {
+    const at = boardSpot(m), p = this.mapToScreen(at.x, at.y, 0), k = Math.max(0.75, Math.min(1.5, this.cam.zoom));
+    const W = 132 * k, H = 50 * k, x = Math.round(p.x - W / 2), y = Math.round(p.y - H - 22 * k);
+    if (p.x < -W || p.x > this.vw + W || p.y < 0 || p.y > this.vh + H) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'; ctx.beginPath(); ctx.ellipse(p.x + 4 * k, p.y, W * 0.42, 5 * k, 0, 0, Math.PI * 2); ctx.fill(); // (its shadow on the snow)
+    ctx.fillStyle = '#5b4128'; for (const lx of [x + W * 0.18, x + W * 0.78]) ctx.fillRect(lx, y + H - 2, 4 * k, 24 * k); // (the legs)
+    ctx.fillStyle = '#6e5233'; ctx.fillRect(x - 4 * k, y - 4 * k, W + 8 * k, H + 8 * k); // (the frame)
+    ctx.fillStyle = '#26302b'; ctx.fillRect(x, y, W, H); // (the slate)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)'; ctx.fillRect(x + 3, y + 3, W - 6, H * 0.4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ece8dc';
+    ctx.font = `${Math.round(10 * k)}px Georgia, serif`;
+    ctx.fillText('BRITAIN', x + W * 0.25, y + H * 0.27); ctx.fillText('GERMANY', x + W * 0.75, y + H * 0.27);
+    ctx.font = `bold ${Math.round(20 * k)}px Georgia, serif`;
+    ctx.fillText(String(m.score[PLAYER]), x + W * 0.25, y + H * 0.66); ctx.fillText(String(m.score[ENEMY]), x + W * 0.75, y + H * 0.66);
+    ctx.font = `${Math.round(9 * k)}px Georgia, serif`; ctx.fillStyle = '#b9b39f';
+    ctx.fillText(`${Math.min(90, Math.floor((m.t / m.dur) * 90))}'`, x + W / 2, y + H * 0.66);
+    ctx.restore();
+  }
+
   /** A goalpost: a cap on the frozen ground (a Tommy's khaki, a Saxon's grey). */
   drawCap(ctx, x, y, team) {
     const p = iso(x, y);

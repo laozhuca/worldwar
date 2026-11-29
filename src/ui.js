@@ -656,7 +656,7 @@ export class UI {
     const cv = $('view');
     let c = '';
     if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
-      if (this.mode === 'charge') c = 'charge';
+      if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
       else if (!this.mode) {
         const sel = this.selectedUnits();
         if (sel.length) {

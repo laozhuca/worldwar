@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Bury (the Christmas Truce): a spade, its blade's tip the hot spot (4, 36), and a small cross; gold on a dark rim. -->
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M4 36 L4 29 L8 25 L13 30 L9 34 Z M10.5 27.5 L27 11 M24 8 L30 14" stroke="rgba(18, 12, 4, 0.88)" stroke-width="4.4"/>
+    <path d="M4 36 L4 29 L8 25 L13 30 L9 34 Z" fill="rgba(240, 210, 122, 0.25)" stroke="#f0d27a" stroke-width="1.9"/>
+    <path d="M10.5 27.5 L27 11 M24 8 L30 14" stroke="#f0d27a" stroke-width="2.1"/>
+    <path d="M31 21 V35 M26.5 25.5 H35.5" stroke="rgba(18, 12, 4, 0.88)" stroke-width="4.2"/>
+    <path d="M31 21 V35 M26.5 25.5 H35.5" stroke="#fff1c8" stroke-width="1.9"/>
+  </g>
+</svg>
