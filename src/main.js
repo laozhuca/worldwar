@@ -1053,21 +1053,25 @@ function showBriefing(id) {
   showPanel('briefing-panel');
 }
 // a campaign level's picture of a moment (the relief arriving), shown with its announcement for a few seconds
-let sceneShown = null, sceneTimer = 0;
+// a level's pictures of its moments, one at a time: one arriving while another is up waits its turn (and the next
+// follows a moment after), so two moments close together are both seen properly
+let sceneShown = null, sceneTimer = 0, sceneQueue = [], sceneGap = 0;
 function hideScene() {
-  sceneTimer = 0;
+  sceneTimer = 0; sceneGap = 0.6;
   const box = document.getElementById('story');
   if (box.classList.contains('scene')) { box.className = 'hidden'; box.onclick = null; }
 }
 function campaignScene(s, dt) {
   const sc = s.campaign && s.campaign.scene;
-  if (sc && sceneShown !== sc && !tutorial && s.time - sc.at < 9 && s.winner < 0) {
-    sceneShown = sc;
+  if (sc && sceneShown !== sc && !sceneQueue.includes(sc)) { if (!tutorial && s.time - sc.at < 9 && s.winner < 0) sceneQueue.push(sc); sceneShown = sc; }
+  if (!app.paused) sceneGap = Math.max(0, sceneGap - dt);
+  if (sceneTimer <= 0 && sceneGap <= 0 && sceneQueue.length && s.winner < 0) {
+    const next = sceneQueue.shift();
     const box = document.getElementById('story'), pic = box.querySelector('.pic');
     box.className = 'center scene';
-    pic.className = 'pic scene'; pic.src = sc.img;
-    box.querySelector('.who').textContent = sc.who || '';
-    box.querySelector('.line').textContent = sc.text || '';
+    pic.className = 'pic scene'; pic.src = next.img;
+    box.querySelector('.who').textContent = next.who || '';
+    box.querySelector('.line').textContent = next.text || '';
     box.querySelector('.hint').textContent = '';
     box.onclick = hideScene;
     sceneTimer = 9;
@@ -1076,7 +1080,7 @@ function campaignScene(s, dt) {
 }
 
 async function startLevel(id) {
-  hideScene(); sceneShown = null;
+  hideScene(); sceneShown = null; sceneQueue = [];
   if (app.started && app.state.winner < 0 && !app.state.tutorial && !app.state.campaign) saveGame('auto');
   endTutorial();
   // the loading screen goes up at once, before anything heavy is done (a large battlefield takes a moment)
