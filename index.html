@@ -371,16 +371,23 @@
     </div>
   </div>
   <script>
-    // If the game's scripts fail to load (a half-updated cache after a deploy), don't hang on the
-    // loading screen: say so and offer a reload.
-    setTimeout(function () {
-      if (window.worldwar) return;
-      var t = document.getElementById('boot-item');
-      if (!t) return;
-      t.innerHTML = 'The game did not load. <button id="boot-reload">Reload</button>';
-      document.getElementById('boot-reload').onclick = function () { location.reload(); };
-    }, 20000);
+    // If the game's scripts fail to start (a half-updated cache after a deploy, or a script error), don't hang on the
+    // loading screen: say what went wrong at once and offer a reload that fetches a fresh copy of the page.
+    (function () {
+      var shown = false;
+      function fail(why) {
+        if (shown || window.worldwar) return;
+        var t = document.getElementById('boot-item');
+        if (!t) return;
+        shown = true;
+        t.innerHTML = 'The game did not load' + (why ? ': <small>' + String(why).replace(/[<>&]/g, '') + '</small>' : '.') + ' <button id="boot-reload">Reload</button>';
+        document.getElementById('boot-reload').onclick = function () { location.replace(location.pathname + '?fresh=' + Date.now()); };
+      }
+      window.__bootFail = fail;
+      window.addEventListener('error', function (e) { if (!window.worldwar && e instanceof ErrorEvent) fail(e.message); }); // (a script error before the game is up; not a missing picture)
+      setTimeout(function () { fail(''); }, 20000);
+    })();
   </script>
-  <script type="module" src="src/main.js?v=c56344df"></script>
+  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=c56344df"></script>
 </body>
 </html>
