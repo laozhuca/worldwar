@@ -20,6 +20,7 @@ const GARDEN = 'assets/art/story-garden.webp'; // her garden in July
 const NATURAL = [TRENCH, LETTER, MARLOW, GARDEN]; // 4:3 scenes, shown whole
 // the letter read aloud: the recorded lines, by the start of their text
 const SPOKEN = { 'Dearest Mother': 'assets/story/letter-1.mp3', 'Do you remember': 'assets/story/letter-2.mp3', 'We go over': 'assets/story/letter-3.mp3', 'The guns have': 'assets/story/letter-4.mp3', 'If anything': 'assets/story/letter-5.mp3', 'Give my love': 'assets/story/letter-6.mp3' };
+const DAWN = 'assets/story/trench-dawn.mp3'; // the trench before zero hour: distant guns, larks
 const spokenFor = (text) => { const t = text.replace(/^\u201c/, ''); const k = Object.keys(SPOKEN).find((p) => t.startsWith(p)); return k ? SPOKEN[k] : null; };
 for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
@@ -67,7 +68,7 @@ export function createTutorialGame() {
  */
 export function runTutorial(state, ctx) {
   const { ui, renderer, sound } = ctx;
-  sound.preloadNarration(Object.values(SPOKEN)); // (the letter's recorded lines, ready before they are needed)
+  sound.preloadNarration([...Object.values(SPOKEN), DAWN]); // (the letter's recorded lines, ready before they are needed)
   for (const src of [TRENCH, LETTER, ...Object.values(FACES)]) new Image().src = src; // the scene's pictures, ready when needed
   const box = document.getElementById('story');
   const who = box.querySelector('.who'), line = box.querySelector('.line'), hint = box.querySelector('.hint'), pic = box.querySelector('.pic');
@@ -111,6 +112,7 @@ export function runTutorial(state, ctx) {
   const find = (tag) => state.units.find((u) => u.story === tag);
   const pair = find('pair'), gun = find('gun'), mg = find('mg');
   let stopped = false, follow = null;
+  let dawn = null; // the opening scene's background sound
   let pin = null; // a unit kept selected while its order is being taught (so a deselect never leaves H or C with nothing)
   const waits = []; // { test, resolve }
   let clock = 0, speech = null; // { done, until }
@@ -162,7 +164,7 @@ export function runTutorial(state, ctx) {
   // highlights: a ring on the map (a unit or a place) and a glow on a command button
   const glow = (sel) => { document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow')); if (sel) document.querySelectorAll(sel).forEach((e) => e.classList.add('tut-glow')); };
   const clear = () => { state.marker = null; glow(null); };
-  const stop = () => { if (speech && speech.voice) speech.voice.stop(); window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
+  const stop = () => { if (speech && speech.voice) speech.voice.stop(); if (dawn) { dawn.stop(0.5); dawn = null; } window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
   const waitFor = (test) => new Promise((resolve, reject) => { if (stopped) return reject(new Error('stopped')); waits.push({ test, resolve, reject }); });
   // one line of dialogue: shown for a time that suits its length; a click or Space moves on
   // (a recorded line keeps the words up until it has been spoken, and a moment after)
@@ -184,6 +186,7 @@ export function runTutorial(state, ctx) {
   window.addEventListener('keydown', onKey, true);
   /** One step of instruction: the battle holds until the player has done it. */
   const step = async (text, test, art = null) => {
+    if (dawn) { dawn.stop(2.5); dawn = null; } // (the opening scene's sound fades as the first order is taught)
     show('', '', text);
     showIllus(art && art.kind, art && (art.button ?? art.key));
     holding = true;
@@ -204,6 +207,7 @@ export function runTutorial(state, ctx) {
   async function script() {
     ui.selected.clear();
     look(pair.x + 2, pair.y, 2.4);
+    dawn = sound.ambience(DAWN);
     await after(1.2);
     await say('', 'The Somme. 1 July 1916, 07:20. Ten minutes to zero hour.', TRENCH);
     await say(HIS_LETTER, '\u201cDearest Mother, it is very early. The larks have started, as they do at home.\u201d', LETTER);

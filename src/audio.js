@@ -261,6 +261,22 @@ export class Sound {
     });
     return { ended, stop: () => { stopped = true; if (src) { try { src.stop(); } catch {} } else finish(); } };
   }
+  /**
+   * A scene's background sound (the tutorial's trench at dawn): looped on the effects channel, faded in; stop(fade)
+   * fades it away.
+   */
+  ambience(url, vol = 0.9) {
+    const c = this.ctx;
+    if (!c) return { stop() {} };
+    const g = c.createGain(); g.gain.value = 0; g.connect(this.master);
+    let src = null, stopped = false;
+    this.spokenBuffer(url).then((b) => {
+      if (stopped || !b) return;
+      src = c.createBufferSource(); src.buffer = b; src.loop = true; src.connect(g); src.start();
+      g.gain.setTargetAtTime(vol, c.currentTime, 0.4);
+    });
+    return { stop: (fade = 1.5) => { stopped = true; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, fade / 3); if (src) { const s = src; setTimeout(() => { try { s.stop(); } catch {} g.disconnect(); }, fade * 1000 + 200); } } };
+  }
   /** Fetch and decode voice-over lines ahead of time. */
   preloadNarration(urls) { if (this.ctx) for (const u of urls) this.spokenBuffer(u); }
   spokenBuffer(url) { const c = this.ctx; return ((this.spoken ||= {})[url] ||= fetch(url).then((r) => r.arrayBuffer()).then((a) => c.decodeAudioData(a)).catch(() => null)); }
