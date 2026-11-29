@@ -974,6 +974,8 @@ function showObjectives(s) {
   const [head, ...rest] = L.tracker(s);
   box.innerHTML = `<div class="ob-when">${dayTime(clockHours(s))}</div><div class="ob-head">${head}</div>` + rest.map((t) => `<div>${t}</div>`).join('');
 }
+/** The Christmas special's mark in the campaign list: a little fir tree with a star. */
+const XMAS_TREE = '<svg class="xmas-tree" viewBox="0 0 24 28" aria-label="Christmas special"><path d="M12 4.5 L17 11 H14.6 L19 17 H16.4 L21 23.5 H3 L7.6 17 H5 L9.4 11 H7 Z" fill="#3f6b3c" stroke="#d8c48a" stroke-width="0.9" stroke-linejoin="round"/><rect x="10.6" y="23.5" width="2.8" height="3.2" fill="#7a5a36"/><path d="M12 0.6 L12.9 2.9 L15.3 3 L13.4 4.4 L14.1 6.7 L12 5.4 L9.9 6.7 L10.6 4.4 L8.7 3 L11.1 2.9 Z" fill="#f0d27a"/><circle cx="10" cy="14.6" r="1" fill="#d24a3a"/><circle cx="14.4" cy="19.6" r="1" fill="#d24a3a"/><circle cx="9.2" cy="20.8" r="0.9" fill="#f0d27a"/><circle cx="13.6" cy="12.2" r="0.8" fill="#f0d27a"/></svg>';
 /** A level's name in a label: "Campaign 2", or the Christmas special's. */
 const levelTag = (L) => (L.special ? 'Christmas special' : `Campaign ${L.n}`);
 const medalHtml = (names, got) => names.map((m, i) => `<li class="${got[i] ? 'got' : ''}"><b>${got[i] ? '★' : '☆'}</b> ${m}</li>`).join('');
@@ -984,10 +986,10 @@ function showCampaign() {
   pro.innerHTML = `<span class="ln">·</span><span class="lt">Tutorial: 1 July 1916<small>The Somme</small></span><span class="lm">${p.tutorial ? '✓ Done' : 'Start here'}</span>`;
   pro.onclick = () => showBriefing('prologue');
   document.getElementById('level-list').replaceChildren(pro, ...LEVELS.map((L) => {
-    const open = (L.special || L.n <= p.unlocked) && !L.soon && p.tutorial, b = document.createElement('button');
+    const open = (L.special || (L.n <= p.unlocked && p.tutorial)) && !L.soon, b = document.createElement('button'); // (the Christmas special is open from the start)
     b.className = 'level' + (open ? '' : ' locked') + (L.special ? ' special' : '');
     const stars = p.medals[L.id] || 0;
-    b.innerHTML = `<span class="ln">${L.special ? '✦' : L.n}</span><span class="lt">${L.title}<small>${L.place} · ${L.date}</small></span><span class="lm">${L.soon ? 'Coming soon' : open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'Locked'}</span>`;
+    b.innerHTML = `<span class="ln">${L.special ? XMAS_TREE : L.n}</span><span class="lt">${L.title}<small>${L.place} · ${L.date}</small></span><span class="lm">${L.soon ? 'Coming soon' : open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'Locked'}</span>`;
     b.disabled = !open;
     b.onclick = () => showBriefing(L.id);
     return b;
@@ -1219,7 +1221,7 @@ function showDebrief(s) {
   P.querySelector('.debrief-history').textContent = won ? L.debrief.won : L.debrief.lost;
   P.querySelector('.debrief-stats').textContent = `${dayTime(clockHours(s))}. Our losses: ${s.stats.lost[PLAYER]} men. Enemy losses: ${s.stats.lost[1 - PLAYER]} men.`;
   P.querySelector('.debrief-medals').innerHTML = medalHtml(L.medals, medals);
-  const next = LEVELS.find((x) => x.n === L.n + 1);
+  const next = L.special ? null : LEVELS.find((x) => x.n === L.n + 1); // (the Christmas special stands apart: no next battle)
   document.getElementById('btn-level-next').classList.toggle('hidden', !won || !next || !!next.soon);
   briefed = L.id;
   showPanel('debrief-panel');

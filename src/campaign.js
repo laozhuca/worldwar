@@ -487,75 +487,6 @@ function truceTick(state) {
 // ------------------------------------------------------------------ the levels
 export const LEVELS = [
   {
-    // A Christmas special, before the battles: three days in Flanders. Christmas Eve is a day of war (the enemy
-    // commander attacks as in any battle); at midnight the truce begins and for Christmas Day no one on either side
-    // can fight (state.truce: game.js) - the men go out with gifts, mingle, bury the dead and play football; at
-    // midnight it ends and Boxing Day is war again. Held to the end of the third day, the level is won.
-    id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
-    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: 6,
-    works: 'light',
-    pictures: ['assets/art/menu-truce-grey.webp', 'assets/art/menu-truce-clear.webp'],
-    opening: [
-      { who: 'Flanders, 24 December 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/menu-truce-grey.webp', wide: true, hold: 3 },
-      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/menu-truce-grey.webp', wide: true },
-    ],
-    history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. Hold the line through Christmas Eve. At midnight something will happen that no general ordered: for one day no one fights, and the men of both sides meet in no man\'s land with gifts, bury their dead and play football. On Boxing Day the war begins again.',
-    objectives: ['Hold the line until the end of the third day (Boxing Day).', 'Do not let the enemy take your headquarters.', 'Do not lose more than half of your front line.'],
-    rules: ['Day 1, Christmas Eve: war. The Saxons attack as usual.', 'Day 2, Christmas Day: a truce. No one on either side can fight; go out and meet them, bury the fallen (Bury) and play a match (Football).', 'Day 3, Boxing Day: war again, from midnight.'],
-    medals: ['Peace on earth: met the Saxons in no man\'s land', 'Buried the fallen and played a match', 'Held the line: no more than 4 front-line sections lost'],
-    debrief: {
-      won: 'You held the line through Christmas. In 1914 men all along the front did what your men did: on Christmas Day they met in no man\'s land, swapped cigarettes, buttons and plum puddings, buried their dead together and in places kicked a ball about on the frozen ground. In some sectors the peace lasted into the new year. The generals saw to it that it never happened again, and the war went on for four more Christmases.',
-      lost: 'Your line broke. In 1914 it held through that Christmas, and on Christmas Day men of both sides met in no man\'s land, buried their dead together and exchanged gifts. It was never allowed to happen again.',
-    },
-    setup(state) {
-      const map = state.map, d = teamDir(PLAYER), ours = frontLine(map, PLAYER), theirs = frontLine(map, ENEMY);
-      state.keepFallen = true; // (the dead lie where they fall until they are buried)
-      // the fallen of the autumn's fighting, never brought in: out in no man's land, British and German
-      let sd = 1225; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
-      for (let k = 0, n = 0; k < 200 && n < 14; k++) {
-        const y = Math.floor(rnd() * map.h);
-        if (ours[y] < 0 || theirs[y] < 0) continue;
-        const x = ours[y] + 0.5 + (theirs[y] - ours[y]) * (0.25 + rnd() * 0.5), t = tileAt(map, x, y + 0.5);
-        if (!t || t.wire || t.trench || t.block) continue;
-        const uk = rnd() < 0.5;
-        state.decals.push({ x, y: y + rnd(), team: uk ? PLAYER : ENEMY, nation: uk ? 'uk' : 'germany', t: 0, stay: true, v: Math.floor(rnd() * 3), dir: Math.floor(rnd() * 8) });
-        n++;
-      }
-      state.campaign.front = frontTiles(state);
-      state.campaign.ours = ours; state.campaign.theirs = theirs;
-      void d;
-    },
-    events: [
-      { at: 17, run: (s) => pushMessage(s, 'Dusk on Christmas Eve. Lights are coming up along the German parapet: little Christmas trees, lit with candles.', 'side') },
-      { at: 19, run: (s) => pushMessage(s, 'Across no man\'s land the Saxons are singing: "Stille Nacht, heilige Nacht..."', 'side') },
-      { at: 20, run: (s) => pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side') },
-      { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
-      { at: 24, run: (s) => beginTruce(s) },
-      { at: 31.5, run: (s) => saxonsOut(s) },
-      { at: 46, run: (s) => pushMessage(s, 'The truce ends at midnight. Bring your men back to the trenches before then.', 'warn') },
-      { at: 48, run: (s) => endTruce(s) },
-      { at: 60, run: (s) => pushMessage(s, 'Boxing Day, noon. Hold on until midnight.', 'side') },
-    ],
-    check(state) {
-      const c = state.campaign, h = clockHours(state);
-      if (state.truce) truceTick(state);
-      if (frontHeld(state) < c.front.length / 2) return { result: 'lost', reason: 'More than half of your front line has fallen.' };
-      if (h >= 72) return { result: 'won', reason: 'You held the line through Christmas.' };
-      return null;
-    },
-    tracker(state) {
-      const h = clockHours(state);
-      const timer = h < 24 ? `The truce begins at midnight: <b class="ob-timer">${left(24 - h)}</b>`
-        : h < 48 ? `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`
-        : `Hold until midnight: <b class="ob-timer">${left(Math.max(0, 72 - h))}</b>`;
-      return [h < 24 ? 'Christmas Eve: hold the line' : h < 48 ? 'Christmas Day' : 'Boxing Day: hold the line', timer, frontHeldLine(state)];
-    },
-    medalsEarned(state) {
-      const c = state.campaign, won = c.result === 'won';
-      return [won && !!c.met, won && (state.buried || 0) > 0 && (state.matches || 0) > 0, won && c.front.length - frontHeld(state) <= 4];
-    },
-  },
-  {
     id: 'ypres', n: 1, title: 'The Sailors of Dixmude', place: 'Dixmude, Belgium', date: 'October 1914',
     designed: 'hard', // (the battle as designed is its Hard: Medium and Easy are a step and two easier)
     nations: ['marins', 'germany'], allies: ['france'], season: 'mud', start: 'west', startHour: 6.5,
@@ -1637,6 +1568,75 @@ export const LEVELS = [
     medalsEarned(state) {
       const c = state.campaign, won = c.result === 'won';
       return [won, won && c.endHour < 12, won && state.stats.lost[PLAYER] < 800]; // (allied losses are counted with ours)
+    },
+  },
+  {
+    // A Christmas special, after the battles (open from the start): three days in Flanders. Christmas Eve is a day of war (the enemy
+    // commander attacks as in any battle); at midnight the truce begins and for Christmas Day no one on either side
+    // can fight (state.truce: game.js) - the men go out with gifts, mingle, bury the dead and play football; at
+    // midnight it ends and Boxing Day is war again. Held to the end of the third day, the level is won.
+    id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
+    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: 6,
+    works: 'light',
+    pictures: ['assets/art/menu-truce-grey.webp', 'assets/art/menu-truce-clear.webp'],
+    opening: [
+      { who: 'Flanders, 24 December 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/menu-truce-grey.webp', wide: true, hold: 3 },
+      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/menu-truce-grey.webp', wide: true },
+    ],
+    history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. Hold the line through Christmas Eve. At midnight something will happen that no general ordered: for one day no one fights, and the men of both sides meet in no man\'s land with gifts, bury their dead and play football. On Boxing Day the war begins again.',
+    objectives: ['Hold the line until the end of the third day (Boxing Day).', 'Do not let the enemy take your headquarters.', 'Do not lose more than half of your front line.'],
+    rules: ['Day 1, Christmas Eve: war. The Saxons attack as usual.', 'Day 2, Christmas Day: a truce. No one on either side can fight; go out and meet them, bury the fallen (Bury) and play a match (Football).', 'Day 3, Boxing Day: war again, from midnight.'],
+    medals: ['Peace on earth: met the Saxons in no man\'s land', 'Buried the fallen and played a match', 'Held the line: no more than 4 front-line sections lost'],
+    debrief: {
+      won: 'You held the line through Christmas. In 1914 men all along the front did what your men did: on Christmas Day they met in no man\'s land, swapped cigarettes, buttons and plum puddings, buried their dead together and in places kicked a ball about on the frozen ground. In some sectors the peace lasted into the new year. The generals saw to it that it never happened again, and the war went on for four more Christmases.',
+      lost: 'Your line broke. In 1914 it held through that Christmas, and on Christmas Day men of both sides met in no man\'s land, buried their dead together and exchanged gifts. It was never allowed to happen again.',
+    },
+    setup(state) {
+      const map = state.map, d = teamDir(PLAYER), ours = frontLine(map, PLAYER), theirs = frontLine(map, ENEMY);
+      state.keepFallen = true; // (the dead lie where they fall until they are buried)
+      // the fallen of the autumn's fighting, never brought in: out in no man's land, British and German
+      let sd = 1225; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let k = 0, n = 0; k < 200 && n < 14; k++) {
+        const y = Math.floor(rnd() * map.h);
+        if (ours[y] < 0 || theirs[y] < 0) continue;
+        const x = ours[y] + 0.5 + (theirs[y] - ours[y]) * (0.25 + rnd() * 0.5), t = tileAt(map, x, y + 0.5);
+        if (!t || t.wire || t.trench || t.block) continue;
+        const uk = rnd() < 0.5;
+        state.decals.push({ x, y: y + rnd(), team: uk ? PLAYER : ENEMY, nation: uk ? 'uk' : 'germany', t: 0, stay: true, v: Math.floor(rnd() * 3), dir: Math.floor(rnd() * 8) });
+        n++;
+      }
+      state.campaign.front = frontTiles(state);
+      state.campaign.ours = ours; state.campaign.theirs = theirs;
+      void d;
+    },
+    events: [
+      { at: 17, run: (s) => pushMessage(s, 'Dusk on Christmas Eve. Lights are coming up along the German parapet: little Christmas trees, lit with candles.', 'side') },
+      { at: 19, run: (s) => pushMessage(s, 'Across no man\'s land the Saxons are singing: "Stille Nacht, heilige Nacht..."', 'side') },
+      { at: 20, run: (s) => pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side') },
+      { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
+      { at: 24, run: (s) => beginTruce(s) },
+      { at: 31.5, run: (s) => saxonsOut(s) },
+      { at: 46, run: (s) => pushMessage(s, 'The truce ends at midnight. Bring your men back to the trenches before then.', 'warn') },
+      { at: 48, run: (s) => endTruce(s) },
+      { at: 60, run: (s) => pushMessage(s, 'Boxing Day, noon. Hold on until midnight.', 'side') },
+    ],
+    check(state) {
+      const c = state.campaign, h = clockHours(state);
+      if (state.truce) truceTick(state);
+      if (frontHeld(state) < c.front.length / 2) return { result: 'lost', reason: 'More than half of your front line has fallen.' };
+      if (h >= 72) return { result: 'won', reason: 'You held the line through Christmas.' };
+      return null;
+    },
+    tracker(state) {
+      const h = clockHours(state);
+      const timer = h < 24 ? `The truce begins at midnight: <b class="ob-timer">${left(24 - h)}</b>`
+        : h < 48 ? `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`
+        : `Hold until midnight: <b class="ob-timer">${left(Math.max(0, 72 - h))}</b>`;
+      return [h < 24 ? 'Christmas Eve: hold the line' : h < 48 ? 'Christmas Day' : 'Boxing Day: hold the line', timer, frontHeldLine(state)];
+    },
+    medalsEarned(state) {
+      const c = state.campaign, won = c.result === 'won';
+      return [won && !!c.met, won && (state.buried || 0) > 0 && (state.matches || 0) > 0, won && c.front.length - frontHeld(state) <= 4];
     },
   },
 ];
