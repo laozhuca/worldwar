@@ -531,12 +531,12 @@ function truceEvents(state) {
         pushMessage(state, ['The fallen are buried, British and German side by side.', 'Crosses are made from ration-box wood. A Saxon carves "For Fatherland and Freedom" on one of them.', 'A chaplain reads the 23rd Psalm, in English and then in German. The men stand bareheaded in the frost.'][n - 1] || 'The fallen are buried.', 'good');
       }
     } else if (t.kind === 'ball') {
-      if (!state.match && !state.pendingMatch && !t.started) {
+      if (!state.match && !state.pendingMatch && !t.started && (state.matches || 0) === (c.ballFrom || 0)) {
         const a = near(t, 1.8)[0], sax = state.units.filter((u) => u.team === ENEMY && !u.dead && u.type === 'rifle' && u.xmasOut).sort((p, q) => Math.hypot(p.x - t.x, p.y - t.y) - Math.hypot(q.x - t.x, q.y - t.y))[0];
         if (sax && !t.called) { t.called = true; sax.bury = null; sax.mingle = null; orderMove(state, [sax], t.x + teamDir(PLAYER) * 0.6, t.y); t.saxon = sax.id; }
         if (a && sax) { t.started = true; state.pendingMatch = { a: a.id, b: sax.id, x: t.x, y: t.y }; }
       }
-      if (t.started && !state.match && !state.pendingMatch && (state.matches || 0) > 0) t.done = true;
+      if (!state.match && !state.pendingMatch && (state.matches || 0) > (c.ballFrom || 0)) t.done = true; // (a match played to full time: at the marked pitch, or wherever the Football order put it)
     }
   }
   // the next of the day's events once all of one are done
@@ -548,7 +548,7 @@ function truceEvents(state) {
     pushMessage(state, 'Both sides agree to bury their dead, who have lain out in no man\'s land since the autumn. Send squads to the places marked.', 'side');
     if (!groups.length) c.phase = 'bury'; // (nothing to bury: on to the match below)
   } else if (c.phase === 'bury' && all('bury')) {
-    c.buried = true; c.phase = 'ball';
+    c.buried = true; c.phase = 'ball'; c.ballFrom = state.matches || 0;
     const meet = c.tasks.filter((q) => q.kind === 'meet'), mid = meet[Math.floor(meet.length / 2)] || meet[0];
     c.tasks.push({ kind: 'ball', x: mid.x, y: mid.y + (mid.y > state.map.h / 2 ? -4 : 4), done: false, label: 'The match' });
     pushMessage(state, 'Someone has found a football. Send a squad out to the match.', 'side');
