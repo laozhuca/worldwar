@@ -463,6 +463,7 @@ function endTruce(state) {
     if (t && t.owner === ENEMY && f >= 0) orderMove(state, [u], f + 0.5 - d * 0.2, u.y);
   }
   pushMessage(state, 'Midnight. Boxing Day: a flare goes up over the German line, and the war begins again.', 'warn');
+  state.events.push({ type: 'flare' });
   state.campaign.scene = { at: state.time, img: 'assets/art/truce-ends.webp', who: 'Boxing Day, 1914', text: 'Midnight. A flare climbs over the German line and hangs there, red. The men watch it in silence. The truce is over.' };
 }
 /**
@@ -1690,7 +1691,7 @@ export const LEVELS = [
     events: [
       { at: 17, run: (s) => pushMessage(s, 'Dusk on Christmas Eve. Lights are coming up along the German parapet: little Christmas trees, lit with candles.', 'side') },
       { at: 19, run: (s) => pushMessage(s, 'Across no man\'s land the Saxons are singing: "Stille Nacht, heilige Nacht..."', 'side') },
-      { at: 20, run: (s) => pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side') },
+      { at: 20, run: (s) => { pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side'); s.events.push({ type: 'applause' }); } },
       { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
       { at: 24, run: (s) => beginTruce(s) },
       { at: 31.5, run: (s) => saxonsOut(s) },

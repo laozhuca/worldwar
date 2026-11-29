@@ -76,6 +76,25 @@ function chosenNations() {
  * The Christmas Truce's moments (campaign.js, football.js): a man in no man's land saying something (a speech bubble
  * and his voice), a goal, full time, a burial done. True when the event was one of them.
  */
+/**
+ * The Christmas Truce's background sounds: the cold night's wind over the snow (from dusk to dawn), the murmur of the
+ * men watching while a match is played, and the spades while the dead are being buried near the camera.
+ */
+let coldNight = null, matchCrowd = null;
+function truceSounds(s) {
+  const L = s.campaign && levelById(s.campaign.id), on = L && L.id === 'truce' && app.started && !app.paused && s.winner < 0;
+  const h = on ? clockHours(s) % 24 : 12, night = on && (h >= 17 || h < 7.5);
+  if (night && !coldNight) coldNight = sound.ambience('assets/story/cold-night.mp3', 0.8);
+  else if (!night && coldNight) { coldNight.stop(3); coldNight = null; }
+  const match = on && !!s.match;
+  if (match && !matchCrowd) matchCrowd = sound.ambience('assets/story/match-crowd.mp3', 0.75);
+  else if (!match && matchCrowd) { matchCrowd.stop(2); matchCrowd = null; }
+  if (on && s.truce) {
+    const c = renderer.screenToMap(renderer.vw / 2, renderer.vh / 2), R = 16 / renderer.cam.zoom;
+    const digger = s.units.find((u) => u.burying && !u.dead && Math.hypot(u.x - c.x, u.y - c.y) < R);
+    if (digger) sound.play('spade', Math.max(0.2, 1 - Math.hypot(digger.x - c.x, digger.y - c.y) / R));
+  }
+}
 function truceEvent(s, ev) {
   if (ev.type === 'bark') {
     const u = s.units.find((q) => q.id === ev.id);
@@ -84,7 +103,7 @@ function truceEvent(s, ev) {
   }
   if (ev.type === 'goal') {
     pushMessage(s, `${ev.team === PLAYER ? 'Goal for the British!' : 'Goal for the Saxons!'} ${NATIONS[s.nations[PLAYER]].name} ${ev.score[PLAYER]}, ${NATIONS[s.nations[1 - PLAYER]].name} ${ev.score[1 - PLAYER]}.`, ev.team === PLAYER ? 'good' : 'side');
-    sound.play('cheer', 1);
+    sound.play('goal', 1);
     return true;
   }
   if (ev.type === 'fulltime') {
@@ -93,7 +112,7 @@ function truceEvent(s, ev) {
     return true;
   }
   if (ev.type === 'buried') { if (ev.team === PLAYER) pushMessage(s, 'The fallen are buried, British and German side by side, under crosses of ration-box wood.', 'good'); return true; }
-  if (ev.type === 'kick') return true;
+  if (ev.type === 'kick') { const c = renderer.screenToMap(renderer.vw / 2, renderer.vh / 2); sound.play('kick', Math.max(0, 1 - Math.hypot(ev.x - c.x, ev.y - c.y) / (28 / renderer.cam.zoom))); return true; }
   return false;
 }
 function announce(state) {
@@ -540,6 +559,7 @@ function frame(now) {
     renderer.onEvent(ev);
   }
   s.events.length = 0;
+  truceSounds(s);
 
   sound.tick(app.paused);
   // the battle paused in play (not behind a menu): a big pause sign in the middle, and the music waits
