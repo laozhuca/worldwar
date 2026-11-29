@@ -50,16 +50,20 @@ voices.sound = sound;
 voices.loadRecordings();
 renderer.voices = voices;
 const ui = new UI(app, renderer, sound, voices);
-renderer.texLoading = renderer.loadTextures();
 let artKeys = {};
 const portraitOf = (n) => (artKeys[`soldier-${n}`] ? `assets/art/soldier-${n}.png` : `assets/soldiers/${n}/portrait.png`);
 renderer.portraitOf = portraitOf;
+// the start screen first: until it is ready nothing else is downloaded (bootDone)
+let booted; const bootDone = new Promise((r) => { booted = r; });
+renderer.texLoading = bootDone.then(() => renderer.loadTextures()); // (the ground's textures: after the start screen)
 function useArmies(state) {
-  renderer.loadImpact();
-  renderer.loadProps(state.season);
   renderer.nations = state.nations;
-  voices.prepare(state.nations[PLAYER]);
-  renderer.loadArmies(state.nations);
+  bootDone.then(() => { // (the battle's sprites, ready in the background for the first battle)
+    renderer.loadImpact();
+    renderer.loadProps(state.season);
+    voices.prepare(state.nations[PLAYER]);
+    renderer.loadArmies(state.nations);
+  });
   const [a, b] = state.nations.map((n) => NATIONS[n].name);
   document.getElementById('matchup').textContent = `${a} vs ${b}`;
 }
@@ -153,10 +157,11 @@ function renderSetup() {
 const nationButtons = renderSetup;
 // 3D soldiers (assets/models/<nation>.glb) in place of the pictures where a model exists; they turn
 // while the pointer is over them. Without WebGL2 or a model, the picture stays.
-let modelList = {};
+let modelList = {}, started3d = false;
 const viewers = {};
 fetch('assets/models/manifest.json').then((r) => r.json()).then((m) => { modelList = m; renderSetup(); }).catch(() => {});
 function showModel(key, nation) {
+  if (!started3d) { bootDone.then(() => { started3d = true; showModel(key, nation); }); return; } // (not before the start screen is ready)
   const box = document.getElementById('fig-' + key).parentElement;
   const file = nation && modelList[nation];
   if (!file) { box.classList.remove('has-model'); return; }
@@ -793,18 +798,19 @@ async function boot() {
   const img = (src) => new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = src; });
   const jobs = [
     ['Photographs', Promise.all(['assets/art/menu-truce-grey.webp', ...SETUP_BACKDROPS].map(img))],
-    ['Soldiers', fetch('assets/models/manifest.json').then((r) => r.json()).then((m) => Promise.all(app.nations.filter((n) => m[n]).map((n) => fetch('assets/models/' + m[n]).then((r) => r.arrayBuffer()))))],
-    ['Portraits', Promise.all(Object.keys(NATIONS).map((n) => img(portraitOf(n))))],
-    ['Music', new Promise((r) => { const a = new Audio('assets/music/ombra-di-guerra.mp3'); a.preload = 'auto'; a.oncanplaythrough = a.onerror = r; a.load(); })],
   ];
+  bootDone.then(() => { for (const n of Object.keys(NATIONS)) img(portraitOf(n)); }); // (the nations' portraits, for the screens after this one)
+  // (not waited for: the soldiers' portraits load straight after; the menu music streams once the player has clicked - iPhones and iPads will not load it before
+  // that anyway - and the 3D soldiers load when a screen shows them)
   let done = 0;
   const bar = smoothBar(fill);
   bar.progress(0, 1 / jobs.length);
-  const limit = (p) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+  const limit = (p) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
   await Promise.all(jobs.map(([label, p]) => limit(p).then(() => { done++; bar.progress(done / jobs.length, Math.min(1, (done + 1) / jobs.length)); item.textContent = `${label} ✓`; })));
   await bar.runTo(1);
   bar.stop();
   item.textContent = 'Ready';
+  booted(); // (now the battle's sprites, the 3D soldiers and the rest load in the background)
   const enter = document.getElementById('btn-enter');
   enter.classList.remove('hidden');
   const go = () => {

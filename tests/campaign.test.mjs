@@ -513,7 +513,7 @@ test('Levels 1, 3 and 4 as designed are their Hard: Medium and Easy step down, w
 
 test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury the fallen, the match - then war again', () => {
   const s = createLevelGame('truce');
-  const L = levelById('truce'), hourAt = (h) => Math.max(s.time, ((h - L.startHour) / 24) * 420);
+  const L = levelById('truce'), hourAt = (h) => Math.max(s.time, ((h - L.startHour) / 24) * s.dayLength);
   assert.ok(L.special && s.ais.length === 1, 'an enemy commander, for the days of war');
   assert.ok(s.decals.filter((d) => d.stay).length >= 10, 'the autumn\'s fallen lie in no man\'s land');
   s.time = hourAt(24.1); stepCampaign(s);
@@ -522,7 +522,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   const ours = s.units.filter((u) => u.team === PLAYER && u.type === 'rifle'), foe = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
   orderMove(s, [ours[0]], foe.x, foe.y, 'charge');
   assert.notEqual(ours[0].order && ours[0].order.kind, 'charge', 'no charging in the truce');
-  s.time = hourAt(31.6); stepCampaign(s);
+  s.time = hourAt(30.6); stepCampaign(s);
   assert.equal(s.campaign.phase, 'meet');
   assert.equal(L.markers(s).length, 3, 'three places marked to meet them');
   // meeting: a squad of ours beside a Saxon squad breaks up with it into men, the Saxons ours to select
@@ -533,7 +533,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   assert.ok(solos.filter((u) => u.team === PLAYER).length === mine.men && solos.some((u) => u.team === ENEMY && u.pal), 'their men, one by one, the Saxons at our orders');
   // the player: a squad to each marked place, whatever the event
   const phases = [], kicks = [];
-  for (let t = 0; t < 900 && s.campaign.phase !== 'done'; t += 0.1) {
+  for (let t = 0; t < 1800 && s.campaign.phase !== 'done'; t += 0.1) {
     if (Math.round(t * 10) % 20 === 0) {
       const marks = L.markers(s), men = s.units.filter((u) => u.team === PLAYER && u.type === 'rifle' && !u.dead && !u.match && !u.split);
       marks.forEach((m, i) => { const u = men[i]; if (u && Math.hypot(u.x - m.x, u.y - m.y) > 1.2 && !(u.order && Math.hypot(u.order.x - m.x, u.order.y - m.y) < 0.6)) orderMove(s, [u], m.x, m.y); });
@@ -543,7 +543,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
     for (const e of s.events) if (e.type === 'kick') kicks.push(e);
     s.events.length = 0;
   }
-  assert.deepEqual(phases, ['meet', 'bury', 'ball', 'done'], 'the day\'s events in turn');
+  assert.deepEqual(phases, ['meet', 'bury', 'ball', 'done'], `the day's events in turn (${JSON.stringify(s.campaign.tasks.map((q) => [q.kind, q.done, q.started]))} matches ${s.matches} pending ${!!s.pendingMatch} match ${!!s.match} solos ${s.units.filter((u) => u.solo).length} truce ${s.truce} time ${s.time.toFixed(0)})`);
   assert.ok(s.campaign.met && s.campaign.buried && s.campaign.played);
   assert.ok(s.decals.some((d) => d.grave), 'graves with crosses');
   assert.ok(kicks.length > 10, `a real match (${kicks.length} kicks)`);

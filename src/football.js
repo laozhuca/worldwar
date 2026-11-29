@@ -151,7 +151,7 @@ export function updateMatch(state, dt) {
       step(p, tx, ty, sp, dt);
     }
   }
-  if (m.t >= m.dur && !m.owner) endMatch(state); // (full time when the ball is next loose)
+  if (m.t >= m.dur && (!m.owner || m.t >= m.dur + 6)) endMatch(state); // (full time when the ball is next loose, or a few seconds on at the latest)
 }
 
 function step(p, tx, ty, sp, dt) {

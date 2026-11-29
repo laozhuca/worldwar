@@ -22,7 +22,6 @@ const NATURAL = [TRENCH, LETTER, MARLOW, GARDEN]; // 4:3 scenes, shown whole
 const SPOKEN = { 'Dearest Mother': 'assets/story/letter-1.mp3', 'Do you remember': 'assets/story/letter-2.mp3', 'We go over': 'assets/story/letter-3.mp3', 'The guns have': 'assets/story/letter-4.mp3', 'If anything': 'assets/story/letter-5.mp3', 'Give my love': 'assets/story/letter-6.mp3' };
 const DAWN = 'assets/story/trench-dawn.mp3'; // the trench before zero hour: distant guns, larks
 const spokenFor = (text) => { const t = text.replace(/^\u201c/, ''); const k = Object.keys(SPOKEN).find((p) => t.startsWith(p)); return k ? SPOKEN[k] : null; };
-for (const src of [...Object.values(FACES), LETTER, MARLOW, GARDEN]) { const i = new Image(); i.src = src; } // ready before they are needed
 
 /** The battlefield for the scene: our section in the front trench, a battery behind, the enemy waiting. */
 export function createTutorialGame() {
@@ -69,7 +68,7 @@ export function createTutorialGame() {
 export function runTutorial(state, ctx) {
   const { ui, renderer, sound } = ctx;
   sound.preloadNarration([...Object.values(SPOKEN), DAWN]); // (the letter's recorded lines, ready before they are needed)
-  for (const src of [TRENCH, LETTER, ...Object.values(FACES)]) new Image().src = src; // the scene's pictures, ready when needed
+  for (const src of [TRENCH, LETTER, MARLOW, GARDEN, ...Object.values(FACES)]) new Image().src = src; // the scene's pictures, ready when needed
   const box = document.getElementById('story');
   const who = box.querySelector('.who'), line = box.querySelector('.line'), hint = box.querySelector('.hint'), pic = box.querySelector('.pic');
   // the instruction's illustration (keyboard or mouse), drawn as vector art under the words; desktop only

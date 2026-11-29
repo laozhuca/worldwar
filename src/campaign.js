@@ -405,7 +405,7 @@ function trenchBehind(map, team, y, off) {
 }
 
 // ------------------------------------------------------------------ the Christmas Truce
-/** For testing the truce quickly: the level starts at 07:00 on Christmas Day (no day 1); the truce begins at once. */
+/** For testing the truce quickly: the level starts at 06:00 on Christmas Day (no day 1); the truce begins at once. */
 const TRUCE_FROM_DAY2 = true;
 /** Midnight on Christmas Eve: the truce begins. No shells in the air, no barrage, no one going anywhere to fight. */
 function beginTruce(state) {
@@ -450,7 +450,9 @@ function fallenGroups(state) {
 }
 /** Midnight on Christmas Day: the truce ends. Any match stops; the Saxons out in no man's land go home; the war resumes. */
 function endTruce(state) {
+  const c = state.campaign;
   endMatch(state);
+  if (c.phase === 'ball' && (state.matches || 0) > (c.ballFrom || 0)) { c.played = true; c.phase = 'done'; } // (a match cut short at midnight was played all the same)
   regroupAll(state); state.pendingMatch = null;
   state.truce = false;
   for (const u of state.units) { u.bury = null; u.burying = false; u.mingle = null; }
@@ -1653,7 +1655,7 @@ export const LEVELS = [
     // can fight (state.truce: game.js) - the men go out with gifts, mingle, bury the dead and play football; at
     // midnight it ends and Boxing Day is war again. Held to the end of the third day, the level is won.
     id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
-    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 31 : 6,
+    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 30 : 6,
     works: 'light',
     pictures: ['assets/art/truce-dawn.webp', 'assets/art/truce-eve.webp', 'assets/art/truce-morning.webp', 'assets/art/truce-meeting.webp', 'assets/art/truce-burial.webp', 'assets/art/truce-match.webp', 'assets/art/truce-ends.webp'],
     endArt: { won: 'assets/art/truce-won.webp', lost: 'assets/art/truce-lost.webp' }, // (the closing screens' backgrounds)
@@ -1672,6 +1674,7 @@ export const LEVELS = [
     setup(state) {
       const map = state.map, d = teamDir(PLAYER), ours = frontLine(map, PLAYER), theirs = frontLine(map, ENEMY);
       state.keepFallen = true; // (the dead lie where they fall until they are buried)
+      state.dayLength = DAY_LENGTH * 1.3; // (long enough days: Christmas Day has a lot in it)
       if (TRUCE_FROM_DAY2) { const L = levelById('truce'); state.campaign.fired = L.events.map((e, i) => (e.at < 24 ? i : -1)).filter((i) => i >= 0); } // (testing: Christmas Eve's messages already past; the truce begins at once)
       // the fallen of the autumn's fighting, never brought in: out in no man's land, British and German
       let sd = 1225; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -1694,7 +1697,7 @@ export const LEVELS = [
       { at: 20, run: (s) => { pushMessage(s, 'Our men answer with "The First Nowell". The Germans applaud, and call for more.', 'side'); s.events.push({ type: 'applause' }); } },
       { at: 22, run: (s) => pushMessage(s, 'A voice calls over the wire, in English: "You no shoot, we no shoot!"', 'side') },
       { at: 24, run: (s) => beginTruce(s) },
-      { at: 31.5, run: (s) => saxonsOut(s) },
+      { at: 30.5, run: (s) => saxonsOut(s) },
       { at: 46, run: (s) => pushMessage(s, 'The truce ends at midnight. Bring your men back to the trenches before then.', 'warn') },
       { at: 48, run: (s) => endTruce(s) },
       { at: 60, run: (s) => pushMessage(s, 'Boxing Day, noon. Hold on until midnight.', 'side') },
