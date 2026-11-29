@@ -111,6 +111,7 @@ export function runTutorial(state, ctx) {
   const find = (tag) => state.units.find((u) => u.story === tag);
   const pair = find('pair'), gun = find('gun'), mg = find('mg');
   let stopped = false, follow = null;
+  let pin = null; // a unit kept selected while its order is being taught (so a deselect never leaves H or C with nothing)
   const waits = []; // { test, resolve }
   let clock = 0, speech = null; // { done, until }
 
@@ -262,12 +263,10 @@ export function runTutorial(state, ctx) {
     // the barrage must be lifted before the men go: the player halts the battery (H), and the rest of the guns with it
     await say(LT, 'Signal the guns. Lift the barrage.');
     if (gun.barrage) {
-      if (!ui.selected.has(gun.id)) {
-        state.marker = { unit: gun.id, label: 'Field battery' };
-        await step(`${click} the field battery to select it.`, () => ui.selected.has(gun.id) || !gun.barrage, { kind: 'mouse', button: 0 });
-      }
+      pin = gun; // (the battery stays selected for the order: H always has something to halt)
       glow('[data-cmd="halt"]');
       await step(touch ? 'Press the glowing Halt button to stop the battery firing.' : 'Press H (or the glowing Halt button) to stop the battery firing.', () => !gun.barrage, { kind: 'key', key: 'H' });
+      pin = null;
     }
     // the rest of the guns cease fire with ours: no more shells are fired, and those in the air land
     for (const g of [gun, ...batteries]) if (g.barrage) { g.barrage = null; g.cooldown = 4; }
@@ -298,18 +297,14 @@ export function runTutorial(state, ctx) {
 
     // 3. the charge: select the section, press Charge, mark the target
     follow = null;
-    if (!ui.selected.has(pair.id) || ui.selected.size > 1) {
-      ui.selected.clear();
-      state.marker = { unit: pair.id, label: 'Lisle\'s section' };
-      look(pair.x + 2, pair.y, 2.1);
-      await selectPair();
-    }
+    pin = pair; // (the section stays selected for the charge: C and the target click always have them to order)
     await say(LT, 'Now, lads. Follow me.');
     glow('[data-cmd="charge"]');
     await step(touch ? 'Press the glowing Charge button.' : 'Press C (or the glowing Charge button).', () => ui.mode === 'charge', { kind: 'key', key: 'C' });
     state.marker = { ...objective, label: 'Enemy trench' };
     look(pair.x + (objective.x - pair.x) * 0.6, objective.y, 1.05); // both the men and the trench well inside the view
     await step(`${click} the marked enemy trench to charge it.`, () => pair.order && pair.order.kind === 'charge', { kind: 'mouse', button: 0 });
+    pin = null;
     orderMove(state, [pair], objective.x, objective.y, 'charge');
     for (const u of company) { const t = state.map.tiles.find((q) => q.y === u.row && q.trench && q.owner === ENEMY); orderMove(state, [u], t ? t.x + 0.5 : u.x + 20, u.row + 0.5, 'charge'); }
     sound.charge();
@@ -335,6 +330,7 @@ export function runTutorial(state, ctx) {
   const tick = (dt) => {
     if (stopped) return;
     clock += dt;
+    if (pin && !pin.dead && (!ui.selected.has(pin.id) || ui.selected.size > 1)) { ui.selected.clear(); ui.selected.add(pin.id); }
     if (!pair.dead && !pair.invulnerable) {
       exposed = exposed ?? clock;
       if (clock - exposed > 3.5) damageUnit(state, pair, 999, null, { x: mg.x, y: mg.y, kind: 'mg' });
