@@ -709,6 +709,7 @@ let backTo = 'menu'; // where a panel's Back button goes: the main menu, or stra
 const SETUP_BACKDROPS = ['assets/art/menu-mortar-grey.webp', 'assets/art/menu-rider-grey.webp', 'assets/art/menu-assault-grey.webp', 'assets/art/menu-vickers-grey.webp'];
 let lastPanel = null, lastExit = null;
 function showPanel(id, back = 'menu') {
+  if (id === 'menu-panel') document.getElementById('m-campaign').classList.toggle('todo', !loadProgress().tutorial); // (the tutorial waits: its entry glows)
   backTo = back;
   const PHOTO = ['setup-panel', 'save-panel', 'campaign-panel', 'help-panel', 'credits-panel']; // (one photograph across them: a new one when coming from elsewhere)
   if (PHOTO.includes(id) && !PHOTO.includes(lastPanel)) {
@@ -1258,9 +1259,9 @@ function showDebrief(s) {
   document.getElementById('overlay').style.backgroundImage = `linear-gradient(rgba(10, 8, 6, 0.6), rgba(10, 8, 6, 0.85)), url('${L.endArt ? L.endArt[won ? 'won' : 'lost'] : `assets/art/${won ? `victory-${side}` : 'defeat-poppies'}.webp`}')`;
   sound.playEnding(won ? 'victory' : 'defeat');
 }
-// the Campaign entry: the list of battles, the tutorial (its prologue) at the top
+// the Campaign entry: the tutorial first (its glowing text on the main menu says so), then the list of battles
 byId('btn-epitaph-campaign').addEventListener('click', () => showCampaign());
-byId('m-campaign').addEventListener('click', () => showCampaign()); // (the list, the tutorial highlighted at the top until it is done)
+byId('m-campaign').addEventListener('click', () => (loadProgress().tutorial ? showCampaign() : showBriefing('prologue'))); // (until the tutorial is done: straight to it)
 // the campaign's difficulty: remembered between visits, shown on the campaign screen and in each briefing
 let campDiff = (() => { try { return localStorage.getItem('ww-camp-diff') || 'medium'; } catch { return 'medium'; } })();
 const showCampDiff = () => {
