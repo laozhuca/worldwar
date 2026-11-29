@@ -414,7 +414,7 @@ function beginTruce(state) {
   for (const u of state.units) { u.barrage = null; u.target = null; u.closest = null; if (u.order && u.order.kind === 'charge') { u.order = null; u.path = null; } }
   for (const u of state.units) if (u.team === ENEMY && !u.dead) { u.home = { x: u.x, y: u.y }; if (u.order) { u.order = null; u.path = null; } } // (the Saxons stop where they are, and will go back there)
   pushMessage(state, 'Midnight. Christmas Day. Along the line the firing dies away: the truce has begun. No one will fight until midnight.', 'good');
-  state.campaign.scene = { at: state.time, img: 'assets/art/menu-truce-grey.webp', who: 'Christmas, 1914', text: 'Midnight. The firing dies away all along the line, and in the frost someone begins to sing. No one will fight today.' };
+  state.campaign.scene = { at: state.time, img: 'assets/art/truce-eve.webp', who: 'Christmas, 1914', text: 'Midnight. The firing dies away all along the line, and in the frost someone begins to sing. No one will fight today.' };
 }
 /**
  * Christmas morning: three Saxon squads climb out with their gifts and walk to three places in no man's land, and
@@ -436,7 +436,7 @@ function saxonsOut(state) {
   }
   c.phase = 'meet';
   pushMessage(state, 'Christmas morning. Saxons are climbing out of their trench, unarmed, carrying gifts, and waiting in no man\'s land. Send a squad to meet each of them.', 'good');
-  c.scene = { at: state.time, img: 'assets/art/menu-truce-clear.webp', who: 'Christmas Day, 1914', text: 'Germans are climbing out of their trench, unarmed, waving, carrying parcels and little trees. Someone calls "Merry Christmas!"' };
+  c.scene = { at: state.time, img: 'assets/art/truce-morning.webp', who: 'Christmas Day, 1914', text: 'Germans are climbing out of their trench, unarmed, waving, carrying parcels and little trees. Someone calls "Merry Christmas!"' };
 }
 /** The fallen still lying out in no man's land, in groups (each { x, y, n }), the biggest first. */
 function fallenGroups(state) {
@@ -462,7 +462,8 @@ function endTruce(state) {
     const t = tileAt(state.map, u.x, u.y), f = ours[Math.floor(u.y)];
     if (t && t.owner === ENEMY && f >= 0) orderMove(state, [u], f + 0.5 - d * 0.2, u.y);
   }
-  pushMessage(state, 'Midnight. Boxing Day: a single shot is fired into the air, and the war begins again.', 'warn');
+  pushMessage(state, 'Midnight. Boxing Day: a flare goes up over the German line, and the war begins again.', 'warn');
+  state.campaign.scene = { at: state.time, img: 'assets/art/truce-ends.webp', who: 'Boxing Day, 1914', text: 'Midnight. A flare climbs over the German line and hangs there, red. The men watch it in silence. The truce is over.' };
 }
 /**
  * During the truce: men of both sides who come together out in no man's land mingle - the two squads close in on
@@ -488,6 +489,8 @@ function truceTick(state) {
     if (two) state.events.push({ type: 'bark', id: two.id, kind: 'xmas', delay: 1.2 });
   }
   wanderTick(state);
+  // the first match: its picture at the kick-off
+  if (state.match && !c.matchShown) { c.matchShown = true; c.scene = { at: state.time, img: 'assets/art/truce-match.webp', who: 'No man\'s land, Christmas Day', text: 'A ball appears from somewhere, caps go down for goalposts, and on the frozen ground Britain plays Germany.' }; }
   // full time: every man back into his squad (the Saxons no longer ours to order)
   if ((state.matches || 0) > (c.regrouped || 0) && !state.match) { c.regrouped = state.matches; regroupAll(state); }
   // now and then someone out there says something
@@ -520,7 +523,7 @@ function truceEvents(state) {
         t.done = true;
         const n = c.tasks.filter((q) => q.kind === 'meet' && q.done).length;
         pushMessage(state, ['Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.', 'They swap buttons and cap badges, and show each other photographs of home.', 'A Saxon sergeant rolls out a barrel of beer. Plum puddings go the other way.'][n - 1] || 'Handshakes in no man\'s land.', 'good');
-        if (n === 1) c.scene = { at: state.time, img: 'assets/art/menu-truce-clear.webp', who: 'No man\'s land, Christmas Day', text: 'Our men and the Saxons shake hands in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.' };
+        if (n === 1) c.scene = { at: state.time, img: 'assets/art/truce-meeting.webp', who: 'No man\'s land, Christmas Day', text: 'Our men and the Saxons shake hands in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.' };
       }
     } else if (t.kind === 'bury') {
       // a squad of ours at the place sets to work (and the Saxon squad nearest helps)
@@ -529,6 +532,7 @@ function truceEvents(state) {
       if (!lying(t)) {
         t.done = true;
         const n = c.tasks.filter((q) => q.kind === 'bury' && q.done).length;
+        if (n === 1) c.scene = { at: state.time, img: 'assets/art/truce-burial.webp', who: 'No man\'s land, Christmas Day', text: 'British and German soldiers bury their dead together. A chaplain reads the 23rd Psalm, in English and then in German.' };
         pushMessage(state, ['The fallen are buried, British and German side by side.', 'Crosses are made from ration-box wood. A Saxon carves "For Fatherland and Freedom" on one of them.', 'A chaplain reads the 23rd Psalm, in English and then in German. The men stand bareheaded in the frost.'][n - 1] || 'The fallen are buried.', 'good');
       }
     } else if (t.kind === 'ball') {
@@ -1650,10 +1654,11 @@ export const LEVELS = [
     id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
     nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 31 : 6,
     works: 'light',
-    pictures: ['assets/art/menu-truce-grey.webp', 'assets/art/menu-truce-clear.webp'],
+    pictures: ['assets/art/truce-dawn.webp', 'assets/art/truce-eve.webp', 'assets/art/truce-morning.webp', 'assets/art/truce-meeting.webp', 'assets/art/truce-burial.webp', 'assets/art/truce-match.webp', 'assets/art/truce-ends.webp'],
+    endArt: { won: 'assets/art/truce-won.webp', lost: 'assets/art/truce-lost.webp' }, // (the closing screens' backgrounds)
     opening: [
-      { who: 'Flanders, 24 December 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/menu-truce-grey.webp', wide: true, hold: 3 },
-      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/menu-truce-grey.webp', wide: true },
+      { who: 'Flanders, 24 December 1914', text: 'Four months of war. Two lines of trenches run from the sea to Switzerland, and here, near Ploegsteert Wood, they lie a few hundred yards apart across the frozen beet fields.', img: 'assets/art/truce-dawn.webp', wide: true, hold: 3 },
+      { who: '', text: 'At home they said it would all be over by Christmas. It is Christmas Eve, and the Saxons opposite are still shooting.', img: 'assets/art/truce-dawn.webp', wide: true },
     ],
     history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. Hold the line through Christmas Eve. At midnight something will happen that no general ordered: for one day no one fights, and the men of both sides meet in no man\'s land with gifts, bury their dead and play football. On Boxing Day the war begins again.',
     objectives: ['Hold the line until the end of the third day (Boxing Day).', 'Do not let the enemy take your headquarters.', 'Do not lose more than half of your front line.'],
