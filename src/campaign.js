@@ -5,6 +5,7 @@ import { PLAYER, ENEMY, DIFFICULTY } from './config.js';
 import { createGame, spawnUnit, pushMessage, orderMove, orderBarrage, HQ_HOLD } from './game.js';
 import { makeDestructible, campaignHouse, dressLevel } from './battlefields.js';
 import { endMatch } from './football.js';
+import { mingle, regroupAll, wanderTick, gatherForMatch } from './truce.js';
 import { frontLine, teamDir, tileAt, noSquares, makesSquare } from './map.js';
 
 const DAY_LENGTH = 420; // seconds of game time per 24 hours (as atmosphere.js)
@@ -450,6 +451,7 @@ function fallenGroups(state) {
 /** Midnight on Christmas Day: the truce ends. Any match stops; the Saxons out in no man's land go home; the war resumes. */
 function endTruce(state) {
   endMatch(state);
+  regroupAll(state); state.pendingMatch = null;
   state.truce = false;
   for (const u of state.units) { u.bury = null; u.burying = false; u.mingle = null; }
   for (const u of state.units) if (u.team === ENEMY && !u.dead && u.home) { orderMove(state, [u], u.home.x, u.home.y); u.home = null; }
@@ -471,24 +473,23 @@ function truceTick(state) {
   const c = state.campaign;
   truceEvents(state);
   const out = (u) => { const f = c.ours[Math.floor(u.y)], g = c.theirs[Math.floor(u.y)]; return f >= 0 && g >= 0 && (u.x - f) * teamDir(PLAYER) > 1 && (g - u.x) * teamDir(PLAYER) > 1; };
-  const pm = state.pendingMatch, busy = (u) => u.match || (pm && (pm.a === u.id || pm.b === u.id));
+  const pm = state.pendingMatch, busy = (u) => u.match || u.split || (pm && (pm.brit.includes(u.id) || pm.ger.includes(u.id)));
   const live = state.units.filter((u) => !u.dead && !busy(u) && u.type === 'rifle');
   const ours = live.filter((u) => u.team === PLAYER), theirs = live.filter((u) => u.team === ENEMY);
+  // a British squad and a Saxon squad that come together break up into their men, mixed together (truce.js)
   for (const a of ours) {
-    if (a.order || a.bury) continue;
-    for (const b of theirs) {
-      if (b.order || b.bury || Math.hypot(a.x - b.x, a.y - b.y) > 2.6) continue;
-      if (a.mingle === b.id && Math.hypot(a.x - b.x, a.y - b.y) < 0.5) continue; // (already mixed together)
-      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      orderMove(state, [a], mx - 0.12, my - 0.18); orderMove(state, [b], mx + 0.12, my + 0.18);
-      if (a.mingle !== b.id) {
-        a.mingle = b.id; b.mingle = a.id;
-        if (!c.met) { c.met = true; pushMessage(state, 'Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.', 'good'); }
-        state.events.push({ type: 'bark', id: a.id, kind: 'xmas' }, { type: 'bark', id: b.id, kind: 'xmas', delay: 1.2 });
-      }
-      break;
-    }
+    if (a.order || a.bury || a.solo || a.split) continue;
+    const b = theirs.find((q) => !q.order && !q.bury && !q.solo && !q.split && Math.hypot(a.x - q.x, a.y - q.y) < 2.6);
+    if (!b) continue;
+    const men = mingle(state, a, b);
+    if (!c.met) { c.met = true; pushMessage(state, 'Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps. You can select the Saxons too, until the match is played.', 'good'); }
+    const one = men.find((u) => u.team === PLAYER), two = men.find((u) => u.team === ENEMY);
+    if (one) state.events.push({ type: 'bark', id: one.id, kind: 'xmas' });
+    if (two) state.events.push({ type: 'bark', id: two.id, kind: 'xmas', delay: 1.2 });
   }
+  wanderTick(state);
+  // full time: every man back into his squad (the Saxons no longer ours to order)
+  if ((state.matches || 0) > (c.regrouped || 0) && !state.match) { c.regrouped = state.matches; regroupAll(state); }
   // now and then someone out there says something
   if (state.time >= (c.nextBark || 0)) {
     c.nextBark = state.time + 3 + Math.random() * 4;
@@ -515,7 +516,7 @@ function truceEvents(state) {
       const sax = state.units.find((u) => u.id === t.saxon);
       const ok = near(t, 1.6).length > 0 && sax && !sax.dead && Math.hypot(sax.x - t.x, sax.y - t.y) < 2;
       t.held = ok ? t.held + dt : Math.max(0, t.held - dt);
-      if (t.held >= 3) {
+      if (t.held >= 3 || (sax && sax.split && t.held >= 0 && state.units.some((u) => u.solo && u.fromSquad === sax.id))) { // (met: at the place, or wherever our men came up with them)
         t.done = true;
         const n = c.tasks.filter((q) => q.kind === 'meet' && q.done).length;
         pushMessage(state, ['Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps.', 'They swap buttons and cap badges, and show each other photographs of home.', 'A Saxon sergeant rolls out a barrel of beer. Plum puddings go the other way.'][n - 1] || 'Handshakes in no man\'s land.', 'good');
@@ -531,11 +532,8 @@ function truceEvents(state) {
         pushMessage(state, ['The fallen are buried, British and German side by side.', 'Crosses are made from ration-box wood. A Saxon carves "For Fatherland and Freedom" on one of them.', 'A chaplain reads the 23rd Psalm, in English and then in German. The men stand bareheaded in the frost.'][n - 1] || 'The fallen are buried.', 'good');
       }
     } else if (t.kind === 'ball') {
-      if (!state.match && !state.pendingMatch && !t.started && (state.matches || 0) === (c.ballFrom || 0)) {
-        const a = near(t, 1.8)[0], sax = state.units.filter((u) => u.team === ENEMY && !u.dead && u.type === 'rifle' && u.xmasOut).sort((p, q) => Math.hypot(p.x - t.x, p.y - t.y) - Math.hypot(q.x - t.x, q.y - t.y))[0];
-        if (sax && !t.called) { t.called = true; sax.bury = null; sax.mingle = null; orderMove(state, [sax], t.x + teamDir(PLAYER) * 0.6, t.y); t.saxon = sax.id; }
-        if (a && sax) { t.started = true; state.pendingMatch = { a: a.id, b: sax.id, x: t.x, y: t.y }; }
-      }
+      // a man of ours at the pitch: the men of both sides gather for the match (truce.js)
+      if (!state.match && !state.pendingMatch && !t.started && (state.matches || 0) === (c.ballFrom || 0) && near(t, 1.8).length) t.started = gatherForMatch(state, t.x, t.y);
       if (!state.match && !state.pendingMatch && (state.matches || 0) > (c.ballFrom || 0)) t.done = true; // (a match played to full time: at the marked pitch, or wherever the Football order put it)
     }
   }

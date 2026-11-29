@@ -1087,7 +1087,7 @@ export class Renderer {
     }
     // concrete MG bunkers: always drawn (their places are known); the gun and crew inside are not
     if (state.bunkers) for (const b of state.bunkers) objs.push({ k: b.x + b.y + 0.3, kind: 'bunker', b, u: state.units.find((u) => u.id === b.id) });
-    for (const u of state.units) if (u.visible && !u.nest && !u.match) objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u }); // (a gun on a ship's deck stands on top of her; men playing football are the match's)
+    for (const u of state.units) if (u.visible && !u.nest && !u.match && !u.split) objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u }); // (a gun on a ship's deck stands on top of her; men playing football are the match's)
     if (state.match) { // the match: every man, the ball, and two caps for each goal
       for (const pl of state.match.players) objs.push({ k: pl.x + pl.y, kind: 'player', pl });
       objs.push({ k: state.match.ball.x + state.match.ball.y, kind: 'ball', b: state.match.ball });
@@ -2396,6 +2396,7 @@ export class Renderer {
         }
       }
       else if (u.type === 'mg') { ox = -dir * (0.1 + (i % 2) * 0.12); oy = (Math.floor(i / 2) - 0.5) * 0.22 + 0.15; }
+      else if (u.solo) { ox = 0; oy = 0; } // (one man on his own: Christmas Day)
       else { const a = (0.5 - row) * 0.24 * SP, b = (col - 1) * 0.2 * SP; ox = fx * a - fy * b; oy = fy * a + fx * b; }
       // climbing: each man's footing stays put (where the climb began; where it ends, getting in) and his
       // climbing animation alone carries him over the parapet, while the unit itself moves on
@@ -2631,8 +2632,9 @@ export class Renderer {
       ctx.fillStyle = 'rgba(0,0,0,0.7)'; this.wtext(ctx, label, cx + 0.5, cy - 8.5);
       ctx.fillStyle = '#f0e6cc'; this.wtext(ctx, label, cx, cy - 9);
     }
-    // status bars
-    const maxHp = t.men * t.hpPerMan;
+    // status bars (a man on his own on Christmas Day: only when selected)
+    if (u.solo && !selected) return;
+    const maxHp = (u.solo ? 1 : t.men) * t.hpPerMan;
     const by = p.y - 30;
     // (the group number, then the kind mark, then the bar: on the left on screen, a mirrored field too)
     this.drawGroupBadge(ctx, u, p.x - 28.5 * this.M - 1.5, by - 3);

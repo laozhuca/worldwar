@@ -687,7 +687,7 @@ function updateWeather(state) {
 }
 
 function updateUnit(state, u, dt) {
-  if (u.match) return; // (playing football: the match moves the men)
+  if (u.match || u.split) return; // (playing football: the match moves the men; a squad broken up into its men: they are the units now)
   const t = UNIT_TYPES[u.type];
   const tile = tileAt(state.map, u.x, u.y);
   const wasIn = u.inTrench;
@@ -1301,14 +1301,14 @@ export function updateBurials(state, dt) {
   }
 }
 
-/** A match asked for (ui doFootball): it kicks off once both squads have come to the place (or given up the way). */
+/** A match asked for (truce.js gatherForMatch): it kicks off once the men of both sides are at the pitch (or after half a minute). */
 function kickOff(state) {
-  const p = state.pendingMatch, a = state.units.find((u) => u.id === p.a), b = state.units.find((u) => u.id === p.b);
-  if (!a || !b || a.dead || b.dead || state.match) { state.pendingMatch = null; return; }
-  const near = (u) => Math.hypot(u.x - p.x, u.y - p.y) < 1.6;
-  if ((near(a) || !a.order) && (near(b) || !b.order) && near(a) && near(b)) { state.pendingMatch = null; a.mingle = b.mingle = null; startMatch(state, a, b, p.x, p.y, rand); }
-  else if (!a.order && !near(a)) orderMove(state, [a], p.x - 0.6, p.y);
-  else if (!b.order && !near(b)) orderMove(state, [b], p.x + 0.6, p.y);
+  const p = state.pendingMatch;
+  const get = (ids) => ids.map((id) => state.units.find((u) => u.id === id)).filter((u) => u && !u.dead);
+  const brit = get(p.brit), ger = get(p.ger);
+  if (brit.length < 2 || ger.length < 2 || state.match) { state.pendingMatch = null; return; }
+  const there = [...brit, ...ger].every((u) => Math.hypot(u.x - p.x, u.y - p.y) < 3 || !u.order);
+  if (there || state.time - p.at > 30) { state.pendingMatch = null; startMatch(state, brit, ger, p.x, p.y, rand); }
 }
 
 function updateCapture(state) {

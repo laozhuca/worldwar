@@ -2,6 +2,7 @@
 import { PLAYER, UNIT_TYPES, BUILD, MAP_W, MAP_H } from './config.js';
 import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN } from './game.js';
 import { frontLine, teamDir } from './map.js';
+import { gatherForMatch } from './truce.js';
 
 const $ = (id) => document.getElementById(id);
 /** Is (x, y) between the artillery's minimum and maximum range of this battery? */
@@ -57,7 +58,7 @@ export class UI {
     this.sound.ui('blocked');
   }
 
-  playerUnits() { return this.state.units.filter((u) => u.team === PLAYER && !u.dead && !u.ally && !u.match); } // (allied divisions fight on our side under their own command; men playing football are the match's)
+  playerUnits() { return this.state.units.filter((u) => (u.team === PLAYER || u.pal) && !u.dead && !u.ally && !u.match && !u.split); } // (allied divisions fight on our side under their own command; on Christmas Day the Saxons who have met our men are ours to move too (u.pal); men playing football are the match's; a squad broken up into its men is its men)
   selectedUnits() { return this.playerUnits().filter((u) => this.selected.has(u.id)); }
 
   setMode(mode) {
@@ -123,13 +124,11 @@ export class UI {
   }
   /** Christmas Day: a match at (x, y), one of the selected squads against the nearest German squad. */
   doFootball(x, y) {
-    const s = this.state, a = this.selectedUnits().filter((u) => u.type === 'rifle').sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
-    if (!a || s.match) return;
-    const b = s.units.filter((u) => u.team !== PLAYER && !u.dead && u.type === 'rifle').sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
-    if (!b) { this.refuse('There is no one to play against'); return; }
-    s.pendingMatch = { a: a.id, b: b.id, x, y };
-    orderMove(s, [a], x - 0.6, y); orderMove(s, [b], x + 0.6, y);
-    this.speak('move', [a]);
+    const s = this.state, chosen = this.selectedUnits().filter((u) => u.type === 'rifle');
+    if (!chosen.length || s.match || s.pendingMatch) return;
+    // our men (the selected first) and the Saxons nearest the place gather for a match there (truce.js)
+    if (!gatherForMatch(s, x, y, chosen.map((u) => u.id))) { this.refuse('Not enough men of both sides to play'); return; }
+    this.speak('move', chosen);
   }
 
   doCharge(x, y) {
@@ -188,7 +187,7 @@ export class UI {
       const d = Math.hypot(p.x - cx, p.y - cy);
       if (d < bd) { bd = d; u = x; }
     }
-    this.voices.bark(u, this.state.nations[PLAYER], kind);
+    this.voices.bark(u, u.nation || this.state.nations[u.team], kind); // (a Saxon at our orders on Christmas Day answers in German)
   }
 
   halt() {
@@ -315,6 +314,7 @@ export class UI {
     const mv = kind === 'charge' ? units.filter((u) => u.type === 'rifle') : units;
     if (!mv.length) { this.refuse('Only rifle squads can charge'); return true; }
     orderMove(this.state, mv, x, y, kind);
+    for (const u of mv) u.told = this.state.time; // (Christmas Day: a man the player has moved is left to it a while)
     // a third of infantry move orders are answered by marching boots (crunching snow in winter) instead
     // of a voice; charges always get their shout, whistle and battle cry
     if (kind !== 'charge' && mv.some((u) => u.type !== 'artillery' && u.type !== 'tank') && Math.random() < 0.33) this.sound.play(this.state.season === 'winter' ? 'bootsSnow' : 'boots', 1);

@@ -1,96 +1,174 @@
-// Football in no man's land (the Christmas Truce): a match between one of our squads and a German one, played for
-// real - every man runs, the nearest to the ball goes for it, the rest keep their places, and a kick sends the ball
-// at the other side's goal (two caps on the frozen ground). DOM-free: the renderer draws state.match.
+// Football in no man's land (the Christmas Truce): Britain against Germany, played by the men themselves (one-man
+// units: truce.js). A keeper in each goal (two caps on the frozen ground), defenders and forwards keeping their
+// places as the play moves; the man on the ball dribbles at goal, passes when he is closed down or a mate is
+// better placed, and shoots from close in; the other side presses him and tackles; keepers save; a ball over the
+// touchline is thrown back in, one behind the goal kicked out. DOM-free: the renderer draws state.match.
 import { PLAYER, ENEMY } from './config.js';
-import { teamDir } from './map.js';
 
-const LEN = 7, WID = 3.6, MOUTH = 0.62; // the pitch (tiles, along x) and half the width of a goal
-const RUN = 2.3, JOG = 1.4, REACH = 0.24, MATCH = 75; // speeds (tiles a second), how near to kick, length (game seconds)
+const LEN = 10, WID = 5.2, MOUTH = 0.72; // the pitch (tiles, along x) and half the width of a goal
+const RUN = 2.4, JOG = 1.4, DRIBBLE = 1.9, CONTROL = 0.28, MATCH = 100; // speeds (tiles a second), reach for the ball, length (game seconds)
 let rnd = Math.random;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Start a match at (x, y) between our squad a and their squad b: the squads become players until full time. */
-export function startMatch(state, a, b, x, y, random = Math.random) {
+/**
+ * Kick off at (x, y): brit and ger are the men (units) of each side; each becomes a player until full time.
+ * Our side defends the goal on the side its men come from.
+ */
+export function startMatch(state, brit, ger, x, y, random = Math.random) {
   rnd = random;
-  const d = teamDir(PLAYER); // (we defend the goal on our side of the pitch)
+  const d = brit.reduce((s, u) => s + u.x, 0) / brit.length < x ? -1 : 1; // (the side of the pitch our goal is on)
   const players = [];
-  for (const [u, side] of [[a, PLAYER], [b, ENEMY]]) {
-    const n = Math.max(2, Math.min(6, u.men)), back = side === PLAYER ? -d : d;
-    for (let i = 0; i < n; i++) {
-      // a keeper in front of his goal, the rest in two lines
-      const keeper = i === 0, line = keeper ? 0.45 : i <= Math.ceil((n - 1) / 2) ? 0.28 : 0.1;
-      const across = keeper ? 0 : ((i % 3) - 1) * 1.1 + (i > 3 ? 0.55 : 0);
-      const hx = x + back * LEN * line, hy = y + across;
-      players.push({ team: side, nation: u.nation || state.nations[side], keeper, hx, hy, x: hx, y: hy, roll: 0, kick: 0, cool: 0, face: [-back, 0] });
-    }
-    u.match = true; u.order = null; u.path = null;
+  for (const [men, team, back] of [[brit, PLAYER, d], [ger, ENEMY, -d]]) {
+    men.forEach((u, i) => {
+      // 0 the keeper; 1-2 defenders; the rest forwards (and a midfielder when there are enough)
+      const role = i === 0 ? 'keeper' : i <= 2 ? 'back' : i === 3 && men.length > 4 ? 'mid' : 'fwd';
+      const depth = { keeper: 0.47, back: 0.3, mid: 0.12, fwd: -0.06 }[role];
+      const lane = role === 'keeper' ? 0 : role === 'back' ? (i === 1 ? -0.9 : 0.9) : role === 'mid' ? 0 : ((i % 2 ? -1 : 1) * (0.5 + 0.4 * Math.floor((i - 3) / 2)));
+      players.push({ id: u.id, team, nation: u.nation || state.nations[team], role, hx: x + back * LEN * depth, hy: y + lane * WID * 0.32, x: u.x, y: u.y, roll: 0, kick: 0, cool: 0, face: [-back, 0], back });
+      u.match = true; u.order = null; u.path = null; u.bury = null;
+    });
   }
-  state.match = { x, y, d, t: 0, dur: MATCH, a: a.id, b: b.id, score: [0, 0], players, ball: { x, y, z: 0, vx: 0, vy: 0, vz: 0 }, kickoff: 1.2, last: null };
+  state.match = { x, y, d, t: 0, dur: MATCH, score: [0, 0], players, ball: { x, y, z: 0, vx: 0, vy: 0, vz: 0 }, owner: null, restart: { at: 1.5, team: rnd() < 0.5 ? PLAYER : ENEMY, x, y }, think: 0 };
 }
 
-const goalX = (m, team) => m.x + (team === PLAYER ? -m.d : m.d) * LEN / 2; // the goal a team defends
+const goalX = (m, team) => m.x + (team === PLAYER ? m.d : -m.d) * LEN / 2; // the goal line a team defends
+const attackDir = (m, team) => (team === PLAYER ? -m.d : m.d); // the way a team attacks, along x
+
+function kick(m, p, tx, ty, power, lift = 0) {
+  const b = m.ball, a = Math.atan2(ty - b.y, tx - b.x);
+  b.vx = Math.cos(a) * power; b.vy = Math.sin(a) * power; b.vz = lift;
+  m.owner = null; p.kick = 0.4; p.cool = 0.45; p.face = [Math.cos(a), Math.sin(a)];
+  m.lastTouch = p.team;
+}
 
 export function updateMatch(state, dt) {
   const m = state.match;
   if (!m) return;
   m.t += dt;
-  const ball = m.ball;
-  // the ball: rolls, bounces, slows on the frozen ground; kept on the pitch
-  if (m.kickoff > 0) { m.kickoff -= dt; ball.x = m.x; ball.y = m.y; ball.z = 0; ball.vx = ball.vy = ball.vz = 0; }
-  else {
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt; ball.vz -= 9 * dt;
-    if (ball.z <= 0) { ball.z = 0; ball.vz = ball.vz < -0.8 ? -ball.vz * 0.45 : 0; }
-    const f = Math.exp(-(ball.z > 0 ? 0.25 : 1.1) * dt); ball.vx *= f; ball.vy *= f;
-    if (Math.abs(ball.y - m.y) > WID / 2) { ball.y = m.y + Math.sign(ball.y - m.y) * WID / 2; ball.vy = -ball.vy * 0.5; }
-    for (const team of [PLAYER, ENEMY]) {
-      const gx = goalX(m, team), past = (ball.x - gx) * (team === PLAYER ? -m.d : m.d);
-      if (past < 0) continue;
-      if (Math.abs(ball.y - m.y) < MOUTH && ball.z < 0.45) { // a goal
-        const scorer = team === PLAYER ? ENEMY : PLAYER;
-        m.score[scorer]++;
-        state.events.push({ type: 'goal', team: scorer, score: [...m.score] });
-        m.kickoff = 2; m.last = null;
-      } else { ball.x = gx - (team === PLAYER ? -m.d : m.d) * 0.05; ball.vx = -ball.vx * 0.4; } // off the goal line: back into play
+  const b = m.ball, ps = m.players;
+  for (const p of ps) { p.cool = Math.max(0, p.cool - dt); p.kick = Math.max(0, p.kick - dt); }
+  // a restart (kick-off, throw-in, goal kick): the ball waits where it is to be taken, the taker walks up to it
+  if (m.restart) {
+    const r = m.restart;
+    b.x = r.x; b.y = r.y; b.z = 0; b.vx = b.vy = b.vz = 0; m.owner = null;
+    r.at -= dt;
+    const taker = ps.filter((p) => p.team === r.team && (r.keeper ? p.role === 'keeper' : p.role !== 'keeper')).sort((p, q) => dist(p, r) - dist(q, r))[0];
+    if (taker) { step(taker, r.x - attackDir(m, r.team) * 0.2, r.y, RUN, dt); if (r.at <= 0 && dist(taker, r) < 0.35) { m.restart = null; m.owner = taker; taker.cool = 0.3; } }
+    for (const p of ps) if (p !== taker) step(p, p.hx, p.hy, JOG, dt);
+    return;
+  }
+  // the ball: carried by the man on it, or rolling, bouncing and slowing on the frozen ground
+  if (m.owner) {
+    const o = m.owner, [fx, fy] = o.face;
+    b.x = o.x + fx * 0.2; b.y = o.y + fy * 0.2; b.z = 0; b.vx = b.vy = b.vz = 0;
+  } else {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= 9 * dt;
+    if (b.z <= 0) { b.z = 0; b.vz = b.vz < -0.8 ? -b.vz * 0.4 : 0; }
+    const f = Math.exp(-(b.z > 0 ? 0.25 : 1.3) * dt); b.vx *= f; b.vy *= f;
+  }
+  // out of play: over the touchline (a throw-in), over a goal line (a goal, or a goal kick / corner)
+  if (Math.abs(b.y - m.y) > WID / 2) { m.restart = { at: 1.2, team: m.lastTouch === PLAYER ? ENEMY : PLAYER, x: b.x, y: m.y + Math.sign(b.y - m.y) * WID / 2 }; return; }
+  for (const team of [PLAYER, ENEMY]) {
+    const gx = goalX(m, team), past = (b.x - gx) * (team === PLAYER ? m.d : -m.d);
+    if (past < 0) continue;
+    if (Math.abs(b.y - m.y) < MOUTH && b.z < 0.5) { // a goal
+      const scorer = team === PLAYER ? ENEMY : PLAYER;
+      m.score[scorer]++;
+      state.events.push({ type: 'goal', team: scorer, score: [...m.score] });
+      m.restart = { at: 2.5, team, x: m.x, y: m.y };
+    } else m.restart = { at: 1.4, team, keeper: true, x: gx - (team === PLAYER ? m.d : -m.d) * 0.6, y: m.y }; // (a goal kick: the keeper takes it)
+    return;
+  }
+  // first touch: a loose ball low enough, a man near it (a keeper takes the ball cleanly more often; a hard ball runs off a man's foot sometimes)
+  if (!m.owner && b.z < 0.4) {
+    const sp = Math.hypot(b.vx, b.vy);
+    const p = ps.filter((q) => q.cool <= 0 && dist(q, b) < CONTROL + (q.role === 'keeper' ? 0.25 : 0)).sort((q, r) => dist(q, b) - dist(r, b))[0];
+    if (p && (sp < 3.5 || rnd() < (p.role === 'keeper' ? 0.75 : 0.45))) { m.owner = p; m.lastTouch = p.team; b.vx = b.vy = 0; p.cool = 0.15; }
+    else if (p) { b.vx *= -0.35; b.vy = b.vy * 0.5 + (rnd() - 0.5) * 2; p.cool = 0.4; m.lastTouch = p.team; } // (it bounces off him)
+  }
+  // tackles: a man of the other side close to the man on the ball may win it
+  if (m.owner) {
+    const o = m.owner;
+    for (const p of ps) if (p.team !== o.team && p.cool <= 0 && dist(p, o) < 0.36 && rnd() < dt * (p.role === 'keeper' ? 3 : 1.6)) {
+      m.owner = null; o.cool = 0.7; p.cool = 0.2; m.lastTouch = p.team;
+      const a = rnd() * Math.PI * 2; b.vx = Math.cos(a) * 1.6; b.vy = Math.sin(a) * 1.6;
+      state.events.push({ type: 'kick', x: b.x, y: b.y });
+      break;
     }
   }
-  // the men: for each side the one nearest the ball goes for it; the others keep their places, drawn towards it
-  for (const team of [PLAYER, ENEMY]) {
-    const mine = m.players.filter((p) => p.team === team);
-    let chaser = null, cd = Infinity;
-    for (const p of mine) { const dd = Math.hypot(p.x - ball.x, p.y - ball.y) + (p.keeper ? 1.5 : 0); if (dd < cd) { cd = dd; chaser = p; } }
-    for (const p of mine) {
-      p.cool = Math.max(0, p.cool - dt); p.kick = Math.max(0, p.kick - dt);
-      let tx, ty, sp = JOG;
-      if (p.keeper) { tx = p.hx; ty = m.y + Math.max(-MOUTH, Math.min(MOUTH, (ball.y - m.y) * 0.7)); if (Math.hypot(ball.x - p.x, ball.y - p.y) < 1) { tx = ball.x; ty = ball.y; sp = RUN; } }
-      else if (p === chaser && m.kickoff <= 0) { tx = ball.x; ty = ball.y; sp = RUN; }
-      else { tx = p.hx + (ball.x - m.x) * 0.45; ty = p.hy + (ball.y - m.y) * 0.3; }
-      const dx = tx - p.x, dy = ty - p.y, dd = Math.hypot(dx, dy);
-      const step = Math.min(dd, sp * dt * (p.kick > 0 ? 0.3 : 1));
-      if (dd > 0.02) { p.x += (dx / dd) * step; p.y += (dy / dd) * step; p.roll += step; p.face = [dx / dd, dy / dd]; p.moving = step / dt > 0.3; }
-      else p.moving = false;
-      // a kick: at the other side's goal, more or less
-      if (m.kickoff <= 0 && p.cool <= 0 && ball.z < 0.5 && Math.hypot(ball.x - p.x, ball.y - p.y) < REACH) {
-        const gx = goalX(m, team === PLAYER ? ENEMY : PLAYER), gy = m.y + (rnd() - 0.5) * MOUTH * 1.6;
-        const a = Math.atan2(gy - ball.y, gx - ball.x) + (rnd() - 0.5) * (p.keeper ? 0.9 : 0.55), pow = (p.keeper ? 5 : 3.2) + rnd() * 2.2;
-        ball.vx = Math.cos(a) * pow; ball.vy = Math.sin(a) * pow; ball.vz = rnd() < 0.3 ? 2 + rnd() * 2 : 0.4;
-        p.kick = 0.4; p.cool = 0.7; p.face = [Math.cos(a), Math.sin(a)]; m.last = team;
-        state.events.push({ type: 'kick', x: ball.x, y: ball.y });
+  // the man on the ball decides (a few times a second): shoot, pass, or dribble on
+  m.think -= dt;
+  if (m.owner && m.think <= 0) {
+    m.think = 0.3;
+    const o = m.owner, ad = attackDir(m, o.team), gx = goalX(m, o.team === PLAYER ? ENEMY : PLAYER);
+    const toGoal = Math.hypot(gx - o.x, m.y - o.y);
+    const press = ps.filter((p) => p.team !== o.team && dist(p, o) < 0.9);
+    const mates = ps.filter((p) => p.team === o.team && p !== o && p.role !== 'keeper');
+    const open = (p) => !ps.some((q) => q.team !== o.team && dist(q, p) < 0.6);
+    const ahead = mates.filter((p) => (p.x - o.x) * ad > 0.3 && open(p)).sort((p, q) => Math.hypot(gx - p.x, m.y - p.y) - Math.hypot(gx - q.x, m.y - q.y))[0];
+    if (o.role === 'keeper') { // a keeper with the ball clears it upfield, to a mate if one is free
+      const t = mates.filter(open).sort((p, q) => (q.x - p.x) * ad - (p.x - q.x) * ad)[0] || { x: o.x + ad * 4, y: m.y };
+      kick(m, o, t.x, t.y, Math.min(6, Math.hypot(t.x - o.x, t.y - o.y) * 1.3 + 0.8), 1.6);
+      state.events.push({ type: 'kick', x: b.x, y: b.y });
+    } else if (toGoal < 3.4 && rnd() < 0.7) { // a shot, at a corner of the goal (not always on target)
+      const ty = m.y + (rnd() < 0.5 ? -1 : 1) * MOUTH * (0.4 + rnd() * 0.9);
+      kick(m, o, gx + ad * 0.5, ty, 5 + rnd() * 2, rnd() < 0.3 ? 1.6 : 0.3);
+      state.events.push({ type: 'kick', x: b.x, y: b.y });
+    } else if ((press.length && rnd() < 0.75) || (ahead && rnd() < 0.3)) { // a pass, to the mate best placed (ahead and free, or any free one)
+      const t = ahead || mates.filter(open).sort((p, q) => dist(p, o) - dist(q, o))[0] || mates[0];
+      if (t) {
+        const lead = 0.35, tx = t.x + ad * lead, ty = t.y, dd = Math.hypot(tx - o.x, ty - o.y);
+        kick(m, o, tx + (rnd() - 0.5) * 0.3, ty + (rnd() - 0.5) * 0.3, dd * 1.3 + 0.7, dd > 3 ? 1.2 : 0.1);
+        state.events.push({ type: 'kick', x: b.x, y: b.y });
       }
     }
   }
-  if (m.t >= m.dur) endMatch(state);
+  // the men: each side's nearest to a loose ball (or to the man on it) goes for it, a second covers; the rest keep
+  // their places, the whole team pushed up when it has the ball and drawn across towards it
+  const has = m.owner ? m.owner.team : null;
+  for (const team of [PLAYER, ENEMY]) {
+    const mine = ps.filter((p) => p.team === team), ad = attackDir(m, team);
+    const chase = mine.filter((p) => p.role !== 'keeper' && p !== m.owner).sort((p, q) => dist(p, b) - dist(q, b));
+    for (const p of mine) {
+      if (p === m.owner) { // dribbling: at the goal, round whoever is in the way
+        const gx = goalX(m, team === PLAYER ? ENEMY : PLAYER);
+        let tx = gx, ty = m.y + (p.y - m.y) * 0.5;
+        const block = ps.find((q) => q.team !== team && (q.x - p.x) * ad > 0 && (q.x - p.x) * ad < 1 && Math.abs(q.y - p.y) < 0.5);
+        if (block) ty = p.y + (p.y >= block.y ? 1 : -1) * 1.2;
+        step(p, tx, ty, DRIBBLE, dt);
+        continue;
+      }
+      let tx, ty, sp = JOG;
+      if (p.role === 'keeper') { // on his line, between the ball and the goal; off it to a ball loose close by
+        tx = goalX(m, team) + ad * 0.25; ty = m.y + Math.max(-MOUTH, Math.min(MOUTH, (b.y - m.y) * 0.6));
+        if (!m.owner && dist(p, b) < 1.3 && (b.x - goalX(m, team)) * ad < 1.6) { tx = b.x; ty = b.y; sp = RUN; }
+      } else if (has !== team && (p === chase[0] || (p === chase[1] && has !== null))) { tx = b.x; ty = b.y; sp = RUN; } // pressing, or racing for a loose ball
+      else {
+        const push = has === team ? 1.6 : has === null ? 0.6 : -0.8;
+        tx = p.hx + ad * push + (b.x - m.x) * 0.35; ty = p.hy + (b.y - m.y) * 0.35;
+        if (has === team) sp = 1.8; // (making himself available)
+      }
+      step(p, tx, ty, sp, dt);
+    }
+  }
+  if (m.t >= m.dur && !m.owner) endMatch(state); // (full time when the ball is next loose)
 }
 
-/** Full time (or the truce ends): the squads come back where they played, and the result is announced. */
+function step(p, tx, ty, sp, dt) {
+  const dx = tx - p.x, dy = ty - p.y, dd = Math.hypot(dx, dy);
+  const s = Math.min(dd, sp * dt * (p.kick > 0 ? 0.3 : 1));
+  if (dd > 0.03) { p.x += (dx / dd) * s; p.y += (dy / dd) * s; p.roll += s; p.face = [dx / dd, dy / dd]; }
+  p.moving = s / Math.max(dt, 1e-6) > 0.35;
+}
+
+/** Full time (or the truce ends): the men where they finished, the result announced. */
 export function endMatch(state) {
   const m = state.match;
   if (!m) return null;
   state.match = null;
-  for (const id of [m.a, m.b]) {
-    const u = state.units.find((q) => q.id === id);
-    if (!u) continue;
-    u.match = false;
-    const mine = m.players.filter((p) => p.team === u.team);
-    if (mine.length) { u.x = mine.reduce((s, p) => s + p.x, 0) / mine.length; u.y = mine.reduce((s, p) => s + p.y, 0) / mine.length; }
+  for (const p of m.players) {
+    const u = state.units.find((q) => q.id === p.id);
+    if (u) { u.match = false; u.x = p.x; u.y = p.y; u.order = null; u.path = null; u.told = -1e9; }
   }
   state.events.push({ type: 'fulltime', score: m.score });
   state.matches = (state.matches || 0) + 1;

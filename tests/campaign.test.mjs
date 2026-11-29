@@ -525,11 +525,17 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   s.time = hourAt(31.6); stepCampaign(s);
   assert.equal(s.campaign.phase, 'meet');
   assert.equal(L.markers(s).length, 3, 'three places marked to meet them');
+  // meeting: a squad of ours beside a Saxon squad breaks up with it into men, the Saxons ours to select
+  const sx = s.units.find((u) => u.team === ENEMY && u.xmasOut), mine = s.units.find((u) => u.team === PLAYER && u.type === 'rifle' && !u.order);
+  mine.x = sx.x - 0.8; mine.y = sx.y; sx.order = null; sx.path = null; stepCampaign(s);
+  assert.ok(mine.split && sx.split, 'both squads broken up');
+  const solos = s.units.filter((u) => u.solo);
+  assert.ok(solos.filter((u) => u.team === PLAYER).length === mine.men && solos.some((u) => u.team === ENEMY && u.pal), 'their men, one by one, the Saxons at our orders');
   // the player: a squad to each marked place, whatever the event
   const phases = [], kicks = [];
-  for (let t = 0; t < 600 && s.campaign.phase !== 'done'; t += 0.1) {
+  for (let t = 0; t < 900 && s.campaign.phase !== 'done'; t += 0.1) {
     if (Math.round(t * 10) % 20 === 0) {
-      const marks = L.markers(s), men = ours.filter((u) => !u.dead && !u.match);
+      const marks = L.markers(s), men = s.units.filter((u) => u.team === PLAYER && u.type === 'rifle' && !u.dead && !u.match && !u.split);
       marks.forEach((m, i) => { const u = men[i]; if (u && Math.hypot(u.x - m.x, u.y - m.y) > 1.2 && !(u.order && Math.hypot(u.order.x - m.x, u.order.y - m.y) < 0.6)) orderMove(s, [u], m.x, m.y); });
     }
     update(s, 0.1); stepCampaign(s);
@@ -542,6 +548,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   assert.ok(s.decals.some((d) => d.grave), 'graves with crosses');
   assert.ok(kicks.length > 10, `a real match (${kicks.length} kicks)`);
   assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'no one hurt in the truce');
+  assert.ok(!s.units.some((u) => u.solo || u.split), 'after the match every man back in his squad');
   s.time = hourAt(48.1); stepCampaign(s);
   assert.ok(!s.truce, 'Boxing Day: war');
   s.time = hourAt(72.1); stepCampaign(s);
