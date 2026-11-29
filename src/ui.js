@@ -109,6 +109,9 @@ export class UI {
     else this.refuse('No battery ready and in range');
   }
 
+  /** Christmas Day: Bury or Football, for the rifle squads selected (or a word on what to select). */
+  truceMode(m) { if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode(this.mode === m ? null : m); else this.refuse(m === 'bury' ? 'Select rifle squads to bury the fallen' : 'Select a rifle squad to play football'); }
+
   /** Christmas Day: send the selected rifle squads to bury the fallen near (x, y). */
   doBury(x, y) {
     const units = this.selectedUnits().filter((u) => u.type === 'rifle');
@@ -543,8 +546,8 @@ export class UI {
           case 'escape': if (this.mode) this.setMode(null); else this.selected.clear(); break;
           case 'c': if (this.state.truce) this.refuse('No charging: it is Christmas Day'); else if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
           case 'b': if (!this.state.truce) this.setMode('bombard'); break;
-          case 'g': if (this.state.truce && this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('bury'); break;
-          case 'k': if (this.state.truce && this.selectedUnits().some((u) => u.type === 'rifle') && !this.state.match) this.setMode('football'); break;
+          case 'g': if (this.state.truce) this.truceMode('bury'); break;
+          case 'k': if (this.state.truce && !this.state.match) this.truceMode('football'); break;
           case 't': this.setMode('build:trench'); break;
           case 'u': this.setMode('build:upgrade'); break;
           case 'x': this.setMode('build:wire'); break;
@@ -577,6 +580,7 @@ export class UI {
       if (c === 'halt') this.halt();
       else if (c === 'deselect') { this.setMode(null); this.selected.clear(); }
       else if (c === 'allinf') this.selected = new Set(this.playerUnits().filter((u) => u.type === 'rifle').map((u) => u.id));
+      else if (c === 'bury' || c === 'football') this.truceMode(c);
       else this.setMode(this.mode === c ? null : c);
     }));
     for (const [type, t] of Object.entries(UNIT_TYPES)) {
@@ -710,8 +714,8 @@ export class UI {
     const show = {
       charge: has('rifle') && !truce,
       bombard: !truce && (has('artillery') || (!chosen.length && this.playerUnits().some((u) => u.type === 'artillery'))),
-      bury: truce && has('rifle'),
-      football: truce && has('rifle') && !s.match,
+      bury: truce,
+      football: truce && !s.match,
       halt: chosen.length > 0,
       allinf: true,
       deselect: chosen.length > 0 || !!this.mode,

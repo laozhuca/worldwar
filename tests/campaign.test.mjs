@@ -513,7 +513,7 @@ test('Levels 1, 3 and 4 as designed are their Hard: Medium and Easy step down, w
 
 test('The Christmas Truce: war on Christmas Eve, a truce on Christmas Day, war again on Boxing Day', () => {
   const s = createLevelGame('truce');
-  const L = levelById('truce'), hourAt = (h) => ((h - 6) / 24) * 420;
+  const L = levelById('truce'), hourAt = (h) => ((h - L.startHour) / 24) * 420;
   assert.ok(L.special && !s.truce && s.ais.length === 1, 'day 1: war, an enemy commander');
   assert.ok(s.decals.filter((d) => d.stay).length >= 10, 'the autumn\'s fallen lie in no man\'s land');
   s.time = hourAt(24) - 0.5; stepCampaign(s); assert.ok(!s.truce);

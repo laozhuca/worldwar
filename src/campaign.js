@@ -404,6 +404,8 @@ function trenchBehind(map, team, y, off) {
 }
 
 // ------------------------------------------------------------------ the Christmas Truce
+/** For testing the truce quickly: the level starts at midnight on Christmas Eve (no day 1). */
+const TRUCE_FROM_DAY2 = true;
 /** Midnight on Christmas Eve: the truce begins. No shells in the air, no barrage, no one going anywhere to fight. */
 function beginTruce(state) {
   state.truce = true;
@@ -411,6 +413,7 @@ function beginTruce(state) {
   for (const u of state.units) { u.barrage = null; u.target = null; u.closest = null; if (u.order && u.order.kind === 'charge') { u.order = null; u.path = null; } }
   for (const u of state.units) if (u.team === ENEMY && !u.dead) { u.home = { x: u.x, y: u.y }; if (u.order) { u.order = null; u.path = null; } } // (the Saxons stop where they are, and will go back there)
   pushMessage(state, 'Midnight. Christmas Day. Along the line the firing dies away: the truce has begun. No one will fight until midnight.', 'good');
+  pushMessage(state, 'Select rifle squads, then Bury (G) to bury the fallen, or Football (K) to play a match against the Saxons.', 'side');
   state.campaign.scene = { at: state.time, img: 'assets/art/menu-truce-grey.webp', who: 'Christmas, 1914', text: 'Midnight. The firing dies away all along the line, and in the frost someone begins to sing. No one will fight today.' };
 }
 /** Christmas morning: Saxon squads climb out with their gifts and come out into no man's land. */
@@ -428,6 +431,7 @@ function saxonsOut(state) {
   }
   void d;
   pushMessage(state, 'Christmas morning. Saxons are climbing out of their trench, unarmed, carrying gifts. Send your men out to meet them.', 'good');
+  pushMessage(state, 'Out there: Bury (G) the fallen where they lie marked, or Football (K) for a match.', 'side');
   c.scene = { at: state.time, img: 'assets/art/menu-truce-clear.webp', who: 'Christmas Day, 1914', text: 'Germans are climbing out of their trench, unarmed, waving, carrying parcels and little trees. Someone calls "Merry Christmas!"' };
 }
 /** Midnight on Christmas Day: the truce ends. Any match stops; the Saxons out in no man's land go home; the war resumes. */
@@ -1576,7 +1580,7 @@ export const LEVELS = [
     // can fight (state.truce: game.js) - the men go out with gifts, mingle, bury the dead and play football; at
     // midnight it ends and Boxing Day is war again. Held to the end of the third day, the level is won.
     id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
-    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: 6,
+    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 23.95 : 6,
     works: 'light',
     pictures: ['assets/art/menu-truce-grey.webp', 'assets/art/menu-truce-clear.webp'],
     opening: [
@@ -1594,6 +1598,7 @@ export const LEVELS = [
     setup(state) {
       const map = state.map, d = teamDir(PLAYER), ours = frontLine(map, PLAYER), theirs = frontLine(map, ENEMY);
       state.keepFallen = true; // (the dead lie where they fall until they are buried)
+      if (TRUCE_FROM_DAY2) { const L = levelById('truce'); state.campaign.fired = L.events.map((e, i) => (e.at < L.startHour ? i : -1)).filter((i) => i >= 0); } // (testing: Christmas Eve's messages already past)
       // the fallen of the autumn's fighting, never brought in: out in no man's land, British and German
       let sd = 1225; const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
       for (let k = 0, n = 0; k < 200 && n < 14; k++) {
@@ -1633,6 +1638,13 @@ export const LEVELS = [
         : h < 48 ? `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`
         : `Hold until midnight: <b class="ob-timer">${left(Math.max(0, 72 - h))}</b>`;
       return [h < 24 ? 'Christmas Eve: hold the line' : h < 48 ? 'Christmas Day' : 'Boxing Day: hold the line', timer, frontHeldLine(state)];
+    },
+    markers(state) {
+      if (!state.truce) return [];
+      // the fallen still lying out in no man's land, in groups: up to three of the biggest marked
+      const left = state.decals.filter((d) => !d.grave && !d.part && d.stay), groups = [];
+      for (const d of left) { const g = groups.find((q) => Math.hypot(q.x - d.x, q.y - d.y) < 2.5); if (g) { g.n++; g.x += (d.x - g.x) / g.n; g.y += (d.y - g.y) / g.n; } else groups.push({ x: d.x, y: d.y, n: 1 }); }
+      return groups.sort((a, b) => b.n - a.n).slice(0, 3).map((g) => ({ x: g.x, y: g.y, label: g.n > 1 ? `${g.n} fallen` : 'The fallen' }));
     },
     medalsEarned(state) {
       const c = state.campaign, won = c.result === 'won';
