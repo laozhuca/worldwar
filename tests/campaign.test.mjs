@@ -511,42 +511,40 @@ test('Levels 1, 3 and 4 as designed are their Hard: Medium and Easy step down, w
   createGame();
 });
 
-test('The Christmas Truce: war on Christmas Eve, a truce on Christmas Day, war again on Boxing Day', () => {
+test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury the fallen, the match - then war again', () => {
   const s = createLevelGame('truce');
-  const L = levelById('truce'), hourAt = (h) => ((h - L.startHour) / 24) * 420;
-  assert.ok(L.special && !s.truce && s.ais.length === 1, 'day 1: war, an enemy commander');
+  const L = levelById('truce'), hourAt = (h) => Math.max(s.time, ((h - L.startHour) / 24) * 420);
+  assert.ok(L.special && s.ais.length === 1, 'an enemy commander, for the days of war');
   assert.ok(s.decals.filter((d) => d.stay).length >= 10, 'the autumn\'s fallen lie in no man\'s land');
-  s.time = hourAt(24) - 0.5; stepCampaign(s); assert.ok(!s.truce);
-  s.time = hourAt(24) + 0.1; stepCampaign(s); assert.ok(s.truce, 'midnight: the truce');
+  s.time = hourAt(24.1); stepCampaign(s);
+  assert.ok(s.truce, 'midnight: the truce');
   assert.ok(L.tracker(s)[1].includes('ends at midnight'), 'a timer to its end');
-  // no one fights: a charge is only a walk, and no one is hurt
   const ours = s.units.filter((u) => u.team === PLAYER && u.type === 'rifle'), foe = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
   orderMove(s, [ours[0]], foe.x, foe.y, 'charge');
-  assert.notEqual(ours[0].order && ours[0].order.kind, 'charge');
-  const lost0 = s.stats.lost[PLAYER] + s.stats.lost[ENEMY];
-  run(s, 40);
-  assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], lost0, 'no one hurt in the truce');
-  // burying: a squad sent to a body buries it, leaving a grave
-  const body = s.decals.find((d) => d.stay && !d.grave), digger = ours[1];
-  digger.x = body.x + 0.3; digger.y = body.y; digger.order = null; digger.path = null; digger.bury = { x: body.x, y: body.y };
-  run(s, 30);
-  assert.ok(s.decals.some((d) => d.grave) && !s.decals.includes(body), 'buried, under a cross');
-  // football: a squad and a Saxon squad on the pitch play a real match
-  const a = ours[2], b = s.units.find((u) => u.team === ENEMY && u.type === 'rifle' && !u.dead && u !== foe);
-  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-  a.x = mx - 0.5; a.y = my; b.x = mx + 0.5; b.y = my; a.order = b.order = null;
-  s.pendingMatch = { a: a.id, b: b.id, x: mx, y: my };
-  run(s, 1);
-  assert.ok(s.match && a.match && b.match, 'kick-off');
-  const kicks = []; for (let t = 0; t < 80 && s.match; t += 0.1) { update(s, 0.1); stepCampaign(s); for (const e of s.events) if (e.type === 'kick') kicks.push(e); s.events.length = 0; }
-  assert.ok(!s.match && s.matches === 1 && !a.match, 'full time');
-  assert.ok(kicks.length > 10, `the ball is kicked about (${kicks.length} kicks)`);
-  // Christmas morning brings the Saxons out
+  assert.notEqual(ours[0].order && ours[0].order.kind, 'charge', 'no charging in the truce');
   s.time = hourAt(31.6); stepCampaign(s);
-  assert.ok(s.units.some((u) => u.team === ENEMY && u.xmasOut), 'Saxons out in no man\'s land');
-  // midnight: the war again; the end of day 3 wins
-  s.time = hourAt(48) + 0.1; stepCampaign(s);
+  assert.equal(s.campaign.phase, 'meet');
+  assert.equal(L.markers(s).length, 3, 'three places marked to meet them');
+  // the player: a squad to each marked place, whatever the event
+  const phases = [], kicks = [];
+  for (let t = 0; t < 600 && s.campaign.phase !== 'done'; t += 0.1) {
+    if (Math.round(t * 10) % 20 === 0) {
+      const marks = L.markers(s), men = ours.filter((u) => !u.dead && !u.match);
+      marks.forEach((m, i) => { const u = men[i]; if (u && Math.hypot(u.x - m.x, u.y - m.y) > 1.2 && !(u.order && Math.hypot(u.order.x - m.x, u.order.y - m.y) < 0.6)) orderMove(s, [u], m.x, m.y); });
+    }
+    update(s, 0.1); stepCampaign(s);
+    if (phases.at(-1) !== s.campaign.phase) phases.push(s.campaign.phase);
+    for (const e of s.events) if (e.type === 'kick') kicks.push(e);
+    s.events.length = 0;
+  }
+  assert.deepEqual(phases, ['meet', 'bury', 'ball', 'done'], 'the day\'s events in turn');
+  assert.ok(s.campaign.met && s.campaign.buried && s.campaign.played);
+  assert.ok(s.decals.some((d) => d.grave), 'graves with crosses');
+  assert.ok(kicks.length > 10, `a real match (${kicks.length} kicks)`);
+  assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'no one hurt in the truce');
+  s.time = hourAt(48.1); stepCampaign(s);
   assert.ok(!s.truce, 'Boxing Day: war');
-  s.time = hourAt(72) + 0.1; stepCampaign(s);
+  s.time = hourAt(72.1); stepCampaign(s);
   assert.equal(s.campaign.result, 'won');
+  assert.deepEqual(L.medalsEarned(s).slice(0, 2), [true, true]);
 });
