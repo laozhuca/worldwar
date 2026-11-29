@@ -253,6 +253,8 @@ export function runTutorial(state, ctx) {
     });
     // the men wait in the trench while the shells fall
     follow = { get x() { return pair.x + (objective.x - pair.x) * 0.4; }, get y() { return pair.y; } };
+    box.classList.add('hidden'); // two seconds of the guns alone before the letter goes on
+    await after(2);
     await say(HIS_LETTER, '\u201cThe guns have gone on for a week. One stops hearing them, the way one stops hearing the sea.\u201d', LETTER);
     await say(ARCHER, 'You can feel it through the duckboards.');
     await say(HALE, 'They keep telling us nothing can live under it.');
