@@ -464,7 +464,8 @@ function endTruce(state) {
     const t = tileAt(state.map, u.x, u.y), f = ours[Math.floor(u.y)];
     if (t && t.owner === ENEMY && f >= 0) orderMove(state, [u], f + 0.5 - d * 0.2, u.y);
   }
-  pushMessage(state, 'Midnight. Boxing Day: the truce is over, and the war begins again.', 'warn');
+  state.events.push({ type: 'flare' }); // (the second flare)
+  pushMessage(state, 'Midnight. A second flare goes up over the German line: the truce is over, and the war begins again.', 'warn');
 }
 /**
  * 20:00 on Christmas Day: a red flare over the German line - the truce ends in four hours. Every man falls back into
@@ -515,7 +516,8 @@ function truceTick(state) {
     if (!c.met) { c.met = true; pushMessage(state, 'Handshakes in no man\'s land. Cigarettes and chocolate change hands for cigars and schnapps. You can select the Saxons too, until the match is played.', 'good'); }
     const one = men.find((u) => u.team === PLAYER), two = men.find((u) => u.team === ENEMY);
     if (one) state.events.push({ type: 'bark', id: one.id, kind: 'xmas' });
-    if (two) state.events.push({ type: 'bark', id: two.id, kind: 'xmas', delay: 1.2 });
+    if (two) state.events.push({ type: 'bark', id: two.id, kind: 'xmas', delay: 1.2 }); // (two words when they meet: one from each side)
+    c.nextBark = state.time + 15 + Math.random() * 30;
   }
   wanderTick(state);
   // the first match: its picture at the kick-off
@@ -523,8 +525,9 @@ function truceTick(state) {
   // full time: every man back into his squad (the Saxons no longer ours to order)
   if ((state.matches || 0) > (c.regrouped || 0) && !state.match) { c.regrouped = state.matches; regroupAll(state); }
   // now and then someone out there says something
-  if (state.time >= (c.nextBark || 0)) {
-    c.nextBark = state.time + 3 + Math.random() * 4;
+  // and after that, now and then (every 15-45 seconds) one of the men out there says something
+  if (c.nextBark !== undefined && state.time >= c.nextBark) {
+    c.nextBark = state.time + 15 + Math.random() * 30;
     const talkers = live.filter((u) => out(u) && (u.mingle || u.team === ENEMY));
     if (talkers.length) state.events.push({ type: 'bark', id: talkers[Math.floor(Math.random() * talkers.length)].id, kind: 'xmas' });
   }
@@ -1741,7 +1744,8 @@ export const LEVELS = [
         : h < 48 ? (state.campaign.recalled ? `<span class="ob-truce">Back to the trenches.</span> The truce ends in <b class="ob-timer">${left(48 - h)}</b>` : `<span class="ob-truce">✦ Truce.</span> It ends at midnight: <b class="ob-timer">${left(48 - h)}</b>`)
         : `Hold until midnight: <b class="ob-timer">${left(Math.max(0, 72 - h))}</b>`;
       const c = state.campaign, n = (k) => (c.tasks || []).filter((q) => q.kind === k && q.done).length, of = (k) => (c.tasks || []).filter((q) => q.kind === k).length;
-      const now = state.truce ? { meet: `Meet the Saxons: ${n('meet')} / ${of('meet')}`, bury: `Bury the fallen: ${n('bury')} / ${of('bury')}`, ball: state.match ? `The match: ${state.match.score[PLAYER]} - ${state.match.score[ENEMY]}` : 'The match: send a squad out to it' }[c.phase] : null;
+      const now = state.match ? `The match: Britain ${state.match.score[PLAYER]} - ${state.match.score[ENEMY]} Germany` // (whichever match it is)
+        : state.truce && !c.recalled ? { meet: `Meet the Saxons: ${n('meet')} / ${of('meet')}`, bury: `Bury the fallen: ${n('bury')} / ${of('bury')}`, ball: 'The match: send a squad out to it' }[c.phase] : null;
       return [h < 24 ? 'Christmas Eve: hold the line' : h < 48 ? 'Christmas Day' : 'Boxing Day: hold the line', timer, ...(now ? [now] : []), frontHeldLine(state)];
     },
     markers(state) {

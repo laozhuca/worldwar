@@ -56,8 +56,7 @@ export function wanderTick(state) {
     const others = state.units.filter((v) => v.solo && !v.dead && !v.match && v.team !== u.team && Math.hypot(v.x - u.x, v.y - u.y) < 3);
     if (!others.length) continue;
     const o = others[Math.floor(R() * others.length)], a = R() * Math.PI * 2;
-    orderMove(state, [u], o.x + Math.cos(a) * 0.32, o.y + Math.sin(a) * 0.32);
-    if (R() < 0.35) state.events.push({ type: 'bark', id: u.id, kind: 'xmas', delay: 1.5 });
+    orderMove(state, [u], o.x + Math.cos(a) * 0.32, o.y + Math.sin(a) * 0.32); // (what they say: campaign.js truceTick, now and then)
   }
 }
 

@@ -111,7 +111,7 @@ export class UI {
   }
 
   /** Christmas Day: Bury or Football, for the rifle squads selected (or a word on what to select). */
-  truceMode(m) { if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode(this.mode === m ? null : m); else this.refuse(m === 'bury' ? 'Select rifle squads to bury the fallen' : 'Select a rifle squad to play football'); }
+  truceMode(m) { if (m === 'football' && (this.state.match || this.state.pendingMatch)) { this.refuse('A match is already being played'); return; } if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode(this.mode === m ? null : m); else this.refuse(m === 'bury' ? 'Select rifle squads to bury the fallen' : 'Select a rifle squad to play football'); }
 
   /** Christmas Day: send the selected rifle squads to bury the fallen near (x, y). */
   doBury(x, y) {
@@ -125,7 +125,9 @@ export class UI {
   /** Christmas Day: a match at (x, y), one of the selected squads against the nearest German squad. */
   doFootball(x, y) {
     const s = this.state, chosen = this.selectedUnits().filter((u) => u.type === 'rifle');
-    if (!chosen.length || s.match || s.pendingMatch) return;
+    if (s.match || s.pendingMatch) { this.refuse('A match is already being played'); return; }
+    if (s.campaign && s.campaign.recalled) { this.refuse('The flare has gone up: no more football today'); return; }
+    if (!chosen.length) return;
     // our men (the selected first) and the Saxons nearest the place gather for a match there (truce.js)
     if (!gatherForMatch(s, x, y, chosen.map((u) => u.id))) { this.refuse('Not enough men of both sides to play'); return; }
     this.speak('move', chosen);
@@ -547,7 +549,7 @@ export class UI {
           case 'c': if (this.state.truce) this.refuse('No charging: it is Christmas Day'); else if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
           case 'b': if (!this.state.truce) this.setMode('bombard'); break;
           case 'g': if (this.state.truce) this.truceMode('bury'); break;
-          case 'k': if (this.state.truce && !this.state.match) this.truceMode('football'); break;
+          case 'k': if (this.state.truce) this.truceMode('football'); break;
           case 't': this.setMode('build:trench'); break;
           case 'u': this.setMode('build:upgrade'); break;
           case 'x': this.setMode('build:wire'); break;
@@ -715,7 +717,7 @@ export class UI {
       charge: has('rifle') && !truce,
       bombard: !truce && (has('artillery') || (!chosen.length && this.playerUnits().some((u) => u.type === 'artillery'))),
       bury: truce,
-      football: truce && !s.match,
+      football: truce && !s.match && !s.pendingMatch && !(s.campaign && s.campaign.recalled), // (one match at a time; none after the flare)
       halt: chosen.length > 0,
       allinf: true,
       deselect: chosen.length > 0 || !!this.mode,
