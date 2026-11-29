@@ -1010,12 +1010,13 @@ const medalHtml = (names, got) => names.map((m, i) => `<li class="${got[i] ? 'go
 function showCampaign() {
   const p = loadProgress();
   const pro = document.createElement('button');
-  pro.className = 'level prologue';
+  pro.className = 'level prologue' + (p.tutorial ? '' : ' todo'); // (highlighted until it is done)
   pro.innerHTML = `<span class="ln">·</span><span class="lt">Tutorial: 1 July 1916<small>The Somme</small></span><span class="lm">${p.tutorial ? '✓ Done' : 'Start here'}</span>`;
   pro.onclick = () => showBriefing('prologue');
   document.getElementById('level-list').replaceChildren(pro, ...LEVELS.map((L) => {
     const open = (L.special || (L.n <= p.unlocked && p.tutorial)) && !L.soon, b = document.createElement('button'); // (the Christmas special is open from the start)
-    b.className = 'level' + (open ? '' : ' locked') + (L.special ? ' special' : '');
+    const won = (p.done && p.done[L.id]) || (!L.special && p.unlocked > L.n); // (won once: the next battle opened, or recorded as done)
+    b.className = 'level' + (open ? '' : ' locked') + (L.special ? ' special' : '') + (open && !won ? ' todo' : ''); // (highlighted while open and not yet won: a battle newly unlocked, the Christmas special)
     const stars = p.medals[L.id] || 0;
     b.innerHTML = `<span class="ln">${L.special ? XMAS_TREE : L.n}</span><span class="lt">${L.title}<small>${L.place} · ${L.date}</small></span><span class="lm">${L.soon ? 'Coming soon' : open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'Locked'}</span>`;
     b.disabled = !open;
@@ -1257,9 +1258,9 @@ function showDebrief(s) {
   document.getElementById('overlay').style.backgroundImage = `linear-gradient(rgba(10, 8, 6, 0.6), rgba(10, 8, 6, 0.85)), url('${L.endArt ? L.endArt[won ? 'won' : 'lost'] : `assets/art/${won ? `victory-${side}` : 'defeat-poppies'}.webp`}')`;
   sound.playEnding(won ? 'victory' : 'defeat');
 }
-// first time: the Campaign entry is the tutorial; afterwards the campaign, with the tutorial as its prologue
+// the Campaign entry: the list of battles, the tutorial (its prologue) at the top
 byId('btn-epitaph-campaign').addEventListener('click', () => showCampaign());
-byId('m-campaign').addEventListener('click', () => (loadProgress().tutorial ? showCampaign() : showBriefing('prologue')));
+byId('m-campaign').addEventListener('click', () => showCampaign()); // (the list, the tutorial highlighted at the top until it is done)
 // the campaign's difficulty: remembered between visits, shown on the campaign screen and in each briefing
 let campDiff = (() => { try { return localStorage.getItem('ww-camp-diff') || 'medium'; } catch { return 'medium'; } })();
 const showCampDiff = () => {

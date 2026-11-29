@@ -1869,7 +1869,7 @@ export function recordResult(state) {
   const medals = L.medalsEarned(state);
   const got = medals.filter(Boolean).length;
   p.medals[c.id] = Math.max(p.medals[c.id] || 0, got);
-  if (c.result === 'won') p.unlocked = Math.max(p.unlocked, L.n + 1);
+  if (c.result === 'won') { p.unlocked = Math.max(p.unlocked, L.n + 1); (p.done ||= {})[c.id] = true; } // (done: won at least once)
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
   return medals;
 }

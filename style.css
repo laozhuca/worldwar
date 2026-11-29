@@ -750,6 +750,10 @@ body.tutorial #topbar .res:not(:has(#clock)) { display: none; }
   font-size: 18px; letter-spacing: 1px; text-transform: none;
 }
 .level .ln { width: 30px; font-size: 26px; color: #c9b27a; text-align: center; flex: none; }
+/* the tutorial until it is done, the Christmas special until it is won: a slow golden glow */
+#overlay.plain-mode .panel button.level.todo { box-shadow: inset 3px 0 0 #f0d27a; background: linear-gradient(90deg, rgba(240, 210, 122, 0.16), rgba(240, 210, 122, 0) 70%); animation: level-todo 1.8s ease-in-out infinite; }
+#overlay.plain-mode .panel button.level.todo .lt { color: #fff1c8; }
+@keyframes level-todo { 0%, 100% { background-color: rgba(240, 210, 122, 0); } 50% { background-color: rgba(240, 210, 122, 0.1); } }
 .level.special .ln { display: flex; align-items: center; justify-content: center; } /* (the Christmas special: a little tree) */
 .level .xmas-tree { width: 22px; height: 26px; filter: drop-shadow(0 0 5px rgba(240, 200, 110, 0.45)); }
 .level .lt { flex: 1; color: #efe4cb; }
