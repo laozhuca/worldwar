@@ -436,7 +436,7 @@ function saxonsOut(state) {
   }
   c.phase = 'meet';
   pushMessage(state, 'Christmas morning. Saxons are climbing out of their trench, unarmed, carrying gifts, and waiting in no man\'s land. Send a squad to meet each of them.', 'good');
-  c.scene = { at: state.time, img: 'assets/art/truce-morning.webp', who: 'Christmas Day, 1914', text: 'Germans are climbing out of their trench, unarmed, waving, carrying parcels and little trees. Someone calls "Merry Christmas!"' };
+  c.scene = { at: state.time, img: 'assets/art/truce-morning.webp', who: 'Christmas Day, 1914', text: 'Across the frozen wire, men are climbing out of the German trench, unarmed, their hands up and waving. Someone calls "Merry Christmas!"' };
 }
 /** The fallen still lying out in no man's land, in groups (each { x, y, n }), the biggest first. */
 function fallenGroups(state) {
