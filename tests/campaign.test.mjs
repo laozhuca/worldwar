@@ -546,7 +546,7 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   assert.deepEqual(phases, ['meet', 'bury', 'ball', 'done'], `the day's events in turn (${JSON.stringify(s.campaign.tasks.map((q) => [q.kind, q.done, q.started]))} matches ${s.matches} pending ${!!s.pendingMatch} match ${!!s.match} solos ${s.units.filter((u) => u.solo).length} truce ${s.truce} time ${s.time.toFixed(0)})`);
   assert.ok(s.campaign.met && s.campaign.buried && s.campaign.played);
   assert.ok(s.decals.some((d) => d.grave), 'graves with crosses');
-  assert.ok(kicks.length > 10, `a real match (${kicks.length} kicks)`);
+  assert.ok(kicks.length > 10 || s.campaign.recalled, `a real match (${kicks.length} kicks), unless the 20:00 flare cut it short`);
   assert.equal(s.stats.lost[PLAYER] + s.stats.lost[ENEMY], 0, 'no one hurt in the truce');
   assert.ok(!s.units.some((u) => u.solo || u.split), 'after the match every man back in his squad');
   s.time = hourAt(44.1); stepCampaign(s);

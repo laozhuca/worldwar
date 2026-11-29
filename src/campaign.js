@@ -406,7 +406,7 @@ function trenchBehind(map, team, y, off) {
 
 // ------------------------------------------------------------------ the Christmas Truce
 /** For testing the truce quickly: the level starts at 06:00 on Christmas Day (no day 1); the truce begins at once. */
-const TRUCE_FROM_DAY2 = true;
+const TRUCE_FROM_DAY2 = false;
 /** Midnight on Christmas Eve: the truce begins. No shells in the air, no barrage, no one going anywhere to fight. */
 function beginTruce(state) {
   state.truce = true;
@@ -1684,7 +1684,7 @@ export const LEVELS = [
     // can fight (state.truce: game.js) - the men go out with gifts, mingle, bury the dead and play football; at
     // midnight it ends and Boxing Day is war again. Held to the end of the third day, the level is won.
     id: 'truce', n: 0, special: true, title: 'The Christmas Truce', place: 'Ploegsteert, Flanders', date: 'Christmas 1914',
-    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 30 : 6,
+    nations: ['uk', 'germany'], season: 'winter', start: 'west', startHour: TRUCE_FROM_DAY2 ? 30 : 12, // (Christmas Eve from noon: half a day of war before the truce)
     works: 'light',
     pictures: ['assets/art/truce-dawn.webp', 'assets/art/truce-dawn-2.webp', 'assets/art/truce-eve.webp', 'assets/art/truce-morning.webp', 'assets/art/truce-meeting.webp', 'assets/art/truce-burial.webp', 'assets/art/truce-match.webp', 'assets/art/truce-ends.webp'],
     endArt: { won: 'assets/art/truce-won.webp', lost: 'assets/art/truce-lost.webp' }, // (the closing screens' backgrounds)
@@ -1694,7 +1694,7 @@ export const LEVELS = [
     ],
     history: 'December 1914. The war that was to be over by Christmas has dug two lines of trenches from the Channel to Switzerland. In Flanders, near Ploegsteert Wood, British battalions face the Saxons across a few hundred yards of frozen fields. Hold the line through Christmas Eve. At midnight something will happen that no general ordered: for one day no one fights, and the men of both sides meet in no man\'s land with gifts, bury their dead and play football. On Boxing Day the war begins again.',
     objectives: ['Hold the line until the end of the third day (Boxing Day).', 'Do not let the enemy take your headquarters.', 'Do not lose more than half of your front line.'],
-    rules: ['Day 1, Christmas Eve: war. The Saxons attack as usual.', 'Day 2, Christmas Day: a truce. No one on either side can fight; go out and meet them, bury the fallen (Bury) and play a match (Football).', 'Day 3, Boxing Day: war again, from midnight.'],
+    rules: ['Day 1, Christmas Eve afternoon: war. The Saxons attack as usual.', 'Day 2, Christmas Day: a truce. No one on either side can fight; go out and meet them, bury the fallen (Bury) and play a match (Football).', 'Day 3, Boxing Day: war again, from midnight.'],
     medals: ['Peace on earth: met the Saxons in no man\'s land', 'Buried the fallen and played a match', 'Held the line: no more than 4 front-line sections lost'],
     debrief: {
       won: 'You held the line through Christmas. In 1914 men all along the front did what your men did: on Christmas Day they met in no man\'s land, swapped cigarettes, buttons and plum puddings, buried their dead together and in places kicked a ball about on the frozen ground. In some sectors the peace lasted into the new year. The generals saw to it that it never happened again, and the war went on for four more Christmases.',
