@@ -1020,6 +1020,7 @@ export class Renderer {
     this.fitMap(state.map);
     this.map = state.map;
     this.truce = !!state.truce; // (Christmas Day: the men carry gifts, not rifles)
+    // this.cinema (set from outside, for filming the game): no bars, labels or markers over the field
     // the low sun at dawn and dusk: shadows point away from it, longer the lower it is
     // rain clouds hide the sun: a shower dims the shadows, heavy rain removes them
     const tw = this.atmo.twilight(state), overcast = Math.min(1, this.atmo.rain(state) * 1.6);
@@ -1131,8 +1132,8 @@ export class Renderer {
     }
 
     this.drawBarrageMarkers(ctx, state);
-    if (state.marker && state.marker.x !== undefined) this.drawStoryMarker(ctx, state.marker, performance.now() / 1000);
-    if (state.markers) for (const m of state.markers) this.drawStoryMarker(ctx, m, performance.now() / 1000);
+    if (!this.cinema && state.marker && state.marker.x !== undefined) this.drawStoryMarker(ctx, state.marker, performance.now() / 1000);
+    if (!this.cinema && state.markers) for (const m of state.markers) this.drawStoryMarker(ctx, m, performance.now() / 1000);
     this.drawHqHold(ctx, state);
     this.drawShells(ctx, state);
     this.drawThrownBodies(ctx, state, false); // jolted bodies stay low, under the smoke
@@ -1878,6 +1879,7 @@ export class Renderer {
       const wave = Math.sin(state.time * 3 + team) * 2;
       ctx.beginPath(); ctx.moveTo(head.x, head.y); ctx.quadraticCurveTo(head.x + 8, head.y + wave, head.x + 17, head.y + 3 + wave);
       ctx.lineTo(head.x + 17, head.y + 9 + wave); ctx.quadraticCurveTo(head.x + 8, head.y + 7 - wave, head.x, head.y + 9); ctx.closePath(); ctx.fill();
+      if (this.cinema) return;
       ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.7)'; this.wtext(ctx, q.label || 'HQ', c.x + 0.5, c.y + 34.5);
       ctx.fillStyle = '#e8e8e0'; this.wtext(ctx, q.label || 'HQ', c.x, c.y + 34);
@@ -1936,6 +1938,7 @@ export class Renderer {
     ctx.fillStyle = owner < 0 ? '#999' : TEAM_COLOR[owner];
     const wave = Math.sin(state.time * 3 + team) * 2;
     ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px + 15, top + 3 + wave); ctx.lineTo(px, top + 7); ctx.closePath(); ctx.fill();
+    if (this.cinema) return;
     ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; this.wtext(ctx, 'HQ', c.x + 12.5, c.y + 0.5);
     ctx.fillStyle = '#e8e8e0'; this.wtext(ctx, 'HQ', c.x + 12, c.y);
@@ -2268,6 +2271,7 @@ export class Renderer {
     if (!ok) { ctx.fillStyle = '#4a4436'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 12, 40, 20, 0, 0, TAU); ctx.fill(); }
     if (u.stuck === 'broken' && Math.floor(time * 2 + u.seed * 5) % 3 === 0) { ctx.fillStyle = 'rgba(70,70,72,0.35)'; ctx.beginPath(); ctx.arc(p.x + 6, p.y - 44 - (time * 12 % 14), 7, 0, TAU); ctx.fill(); } // smoke from the engine
     // strength (it is a direct hit or nothing), shells and machine-gun rounds, and what is wrong with it
+    if (this.cinema) return;
     const by = p.y - 58;
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p.x - 18, by, 36, 7);
     ctx.fillStyle = '#e8c35a'; ctx.fillRect(p.x - 17, by + 1, 34 * Math.max(0, (u.shells || 0) / t.shells), 2);
@@ -2632,6 +2636,7 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    if (this.cinema) return; // (filming: no rings, labels or bars over the men)
     // setting up / packing up: a ring fills above the team, with what it is doing
     if ((u.type === 'mg' || u.type === 'artillery') && u.visible !== false && (u.packing > 0 || u.bridging || (u.setup > 0 && !u.order))) {
       const packing = u.packing > 0, gun = u.type === 'artillery', bridging = !packing && !!u.bridging;
