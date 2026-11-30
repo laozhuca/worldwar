@@ -2721,6 +2721,7 @@ export class Renderer {
   }
 
   drawBarrageMarkers(ctx, state) {
+    if (this.cinema) return; // (filming: no aiming rings)
     for (const u of state.units) {
       if (u.team !== PLAYER || !u.barrage) continue;
       const p = iso(u.barrage.x, u.barrage.y);
