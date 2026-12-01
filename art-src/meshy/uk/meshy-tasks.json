@@ -51,5 +51,19 @@
    435,
    486
   ]
+ },
+ "mantle": {
+  "motion": {
+   "mantle1": "01a233ec-a551-73fe-ad4e-157d5bb934ab",
+   "mantle2": "01a233ec-a94e-75c7-b8c6-b4a170db5eac"
+  },
+  "anim": {
+   "mantle1": "01a233ec-d609-770c-9ecc-845dae88339d",
+   "mantle2": "01a233ec-d9fb-7050-92a4-32227ce31d32"
+  },
+  "prompts": {
+   "mantle1": "A soldier stands in a trench facing its chest-high wall. He puts both hands flat on top of the wall, jumps and pushes himself up on straight arms until his hips are level with the top, swings his right knee up onto the top, brings his left foot up, and stands up on top of the wall.",
+   "mantle2": "A man climbs out of a deep ditch: he places his forearms and hands on the edge at chest height, pulls and pushes his body up and forward over the edge, gets one knee onto the ground above, then the other foot, and rises to stand on the ground above the ditch."
+  }
  }
 }

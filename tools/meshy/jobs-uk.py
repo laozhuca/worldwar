@@ -21,13 +21,11 @@ for v in 'ab':
         add(f'walkt{i}_{v}', 'walk_basic', D['walk_basic'] * i / 8, v, 'slung')       # (a third gait)
         add(f'charge{i}_{v}', 'charge', D['charge'] * i / 8, v, 'forward', bayonet=True)
         add(f'twalk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung', pit=TWALK)        # along the trench floor
-        # climbing out (and, played backwards, in): Meshy's Climbing Up Wall, from the trench floor (feet 1.27 m down)
-        # to standing on top at the edge; his shadow once he is up on the ground
-        t = 1.6 * i / 7   # (ending as he stands up on top, before the clip's last gesture)
-        # the clip climbs a wall 0.3 m ahead of him and stays there; the parapet is ~0.5 m ahead of where the climb
-        # starts (as in the old climb): his hands meet it, and as he comes over the top he moves on onto the ground
-        u = min(1.0, max(0.0, (t - 1.0) / 0.6)); u = u * u * (3 - 2 * u)
-        add(f'tclimb{i}_{v}', 'climb_wall', t, v, 'slung', False, pit=1.27, ground=t >= 1.5, fwd=0.2 + 0.55 * u)
+        # climbing out (and, played backwards, in), in two parts: up the wall face - hands flat on the parapet at chest
+        # height, pushing himself up - then over the edge - a knee on top, up onto his feet on the ground. A Text to
+        # Motion clip ('mantle'): his feet rise 1.42 m and he moves 0.5 m on, the parapet a step ahead of where he starts
+        t = 0.4 + 3.2 * i / 7   # (from when his hands are on the edge: the clip opens reaching up)
+        add(f'tclimb{i}_{v}', 'mantle', t, v, 'slung', False, pit=1.42, ground=t >= 2.8)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
     add(f'stand0_{v}', 'smoke', 2.94, v, 'orderL')                                    # at ease, the rifle grounded by his left foot, his left hand on it
