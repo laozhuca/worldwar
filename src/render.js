@@ -2505,32 +2505,72 @@ export class Renderer {
         // every man his own: a worn or faded uniform (helmet and all), and his own way of carrying his rifle on the march
         const cv = hsh(s.k, 21), vr = cv < 0.4 ? 0 : cv < 0.7 ? 1 : 2;
         if (climbing) {
-          // over the parapet (frames forwards) or down into the trench (backwards), rank by rank: the rank
-          // nearer where the squad is going first, the other after it; each man a little apart from his mates
-          // the groups that climb in turn: a rifle squad's ranks, an MG team's pairs, a battery crew's pairs
+          // over the parapet (out) or down into the trench (in), group by group (a rifle squad's two ranks, an MG
+          // team's pairs, a battery crew's pairs), the group nearer where the squad is going first. Every man
+          // climbs at the wall: getting out, the first rank climbs from where it stands and the rank behind steps
+          // up into its places (once the first is off the trench floor) and climbs from there; getting in, each
+          // rank comes down at the parapet in turn, the one waiting on top stepping up to the edge, and the one
+          // already down walking on to its own place in the trench
+          const c = u.climb, out = c.out, G = u.type === 'rifle' || u.type === 'mg' ? 2 : 3;
           const group = u.type === 'rifle' ? Math.floor(s.k / 3) : u.type === 'mg' ? s.k % 2 : Math.floor(s.k / 2);
-          const R = u.climb.rank || u.climb.dur, start = R * 0.8 * climbOrder(u, men, group);
-          const k = Math.max(0, Math.min(0.999, (u.climb.t - start) / R + (hsh(s.k, 5) - 0.5) * 0.15));
-          const f = Math.floor((u.climb.out ? k : 1 - k) * 8);
-          // the trench edge he is crossing lies along a tile side: w points from him to it (ahead of him
-          // climbing out; behind him climbing in, when he lowers himself down facing the wall he came over)
-          let wx = u.climb.hx, wy = u.climb.hy;
-          if (wx === undefined) { const ax = Math.abs(u.hx) >= Math.abs(u.hy); wx = ax ? Math.sign(u.hx) || 1 : 0; wy = ax ? 0 : Math.sign(u.hy) || 1; }
-          if (!u.climb.out) { wx = -wx; wy = -wy; }
-          // down in the trench (the first frames) a wall hides his legs: the edge he is climbing if it is the one
-          // nearer the camera (+x / +y), otherwise the trench's other wall, behind him; on top, nothing does
-          let clipped = false;
-          if (f <= 4) {
-            const ct = { x: u.climb.tx + 0.5, y: u.climb.ty + 0.5 }, tt = this.map && tileAt(this.map, ct.x, ct.y);
-            if (wx + wy > 0) { // climbing the camera-side edge: the trench's real rim there, or just ahead of a man already at it
-              const W = 0.22 + ((tt && [0, 0.08, 0.015, 0][tt.trench]) || 0);
-              const rim = wx ? ct.x + W : ct.y + W, me = wx ? s.mx : s.my;
-              clipped = this.edgeMask(ctx, s.mx, s.my, wx, wy, Math.max(0.1, rim - me));
-            } else clipped = this.trenchMask(ctx, ct.x, ct.y); // climbing the far edge: the near wall behind him, as when standing in it
+          const ord = climbOrder(u, men, group), L = c.dur / G, cs = ord * L, t = c.t;
+          // the trench edge he is crossing lies along a tile side: (hx, hy) the way across it, out or in
+          let hx = c.hx, hy = c.hy;
+          if (hx === undefined) { const ax = Math.abs(u.hx) >= Math.abs(u.hy); hx = ax ? Math.sign(u.hx) || 1 : 0; hy = ax ? 0 : Math.sign(u.hy) || 1; }
+          // where along the way across he stands in the formation, and the line the climbing is done from:
+          // the first rank's getting out (furthest along), the rank nearest the wall getting in
+          const along = (m) => m.fx * hx + m.fy * hy;
+          let aMin = Infinity, aMax = -Infinity; for (const m of men) { const a = along(m); if (a < aMin) aMin = a; if (a > aMax) aMax = a; }
+          const d = (out ? aMax : aMin) - along(s);
+          const own = { x: s.mx, y: s.my }, at = { x: s.mx + hx * d, y: s.my + hy * d }; // his own place, and his place at the wall
+          const k = Math.max(0, Math.min(0.999, (t - cs) / L + (hsh(s.k, 5) - 0.5) * 0.08));
+          const ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, v) => ({ x: a.x + (b.x - a.x) * v, y: a.y + (b.y - a.y) * v });
+          // a walk between two places over a time window: [where, how far, the way he faces]
+          const walk = (from, to, t0, t1) => { const v = ease(Math.max(0, Math.min(1, (t - t0) / Math.max(0.01, t1 - t0)))); const q = lerp(from, to, v), dd = Math.hypot(to.x - from.x, to.y - from.y); return { q, gone: dd * v, moving: v > 0 && v < 1 && dd > 0.01, fx: dd > 0.01 ? (to.x - from.x) / dd : hx, fy: dd > 0.01 ? (to.y - from.y) / dd : hy }; };
+          const stepFrame = (gone) => Math.floor((gone / 0.55) * 8 + hsh(s.k, 3) * 8) % 8;
+          let here = at, f = -1, still = null;
+          if (out) {
+            if (t < cs) { // still in the trench: waiting, then stepping up into the place at the wall the rank ahead has left
+              const w = walk(own, at, cs - 0.62 * L, cs - 0.04 * L);
+              still = { pn: 'twalk', fr: w.moving ? stepFrame(w.gone) : 0, q: w.q, fx: w.fx, fy: w.fy };
+            } else f = Math.floor(k * 8);
+          } else {
+            // on top he stands CLIMB_D back from his footing at the wall (as the climb's top frame draws him); waiting
+            // his turn a pace further back for each rank ahead of him
+            const top = { x: at.x - hx * CLIMB_D, y: at.y - hy * CLIMB_D }, back = { x: top.x - hx * 0.24 * ord, y: top.y - hy * 0.24 * ord };
+            if (t < cs) { // on top: waiting his turn, then stepping up to the edge
+              const w = walk(back, top, cs - 0.55 * L, cs - 0.05 * L);
+              if (w.moving || ord > 0) still = { pn: 'walk', fr: w.moving ? stepFrame(w.gone) : 0, q: w.q, fx: hx, fy: hy, top: true };
+              else f = 7;
+            } else if (t < cs + L) f = Math.floor((1 - k) * 8);
+            else { // down: on to his own place in the trench
+              const w = walk(at, own, cs + L, cs + 1.5 * L);
+              still = { pn: 'twalk', fr: w.moving ? stepFrame(w.gone) : 0, q: w.q, fx: w.moving ? w.fx : hx, fy: w.moving ? w.fy : hy };
+            }
           }
-          const ok = this.drawSoldier(ctx, nation, 'tclimb', f, wx, wy, s.x, s.y, null, vr);
-          if (clipped) ctx.restore();
-          if (ok) return;
+          if (still) {
+            const q = iso(still.q.x, still.q.y);
+            const ok = this.drawSoldier(ctx, nation, still.pn, still.fr, still.fx, still.fy, q.x, q.y, still.top ? null : still.q, vr);
+            if (ok) return;
+          } else {
+            const q = iso(here.x, here.y);
+            // the way he faces climbing: towards the wall (out: ahead; in: back towards the side he came from)
+            let wx = hx, wy = hy; if (!out) { wx = -wx; wy = -wy; }
+            // down in the trench (the first frames) a wall hides his legs: the edge he is climbing if it is the one
+            // nearer the camera (+x / +y), otherwise the trench's other wall, behind him; on top, nothing does
+            let clipped = false;
+            if (f <= 4) {
+              const ct = { x: c.tx + 0.5, y: c.ty + 0.5 }, tt = this.map && tileAt(this.map, ct.x, ct.y);
+              if (wx + wy > 0) { // climbing the camera-side edge: the trench's real rim there, or just ahead of a man already at it
+                const W = 0.22 + ((tt && [0, 0.08, 0.015, 0][tt.trench]) || 0);
+                const rim = wx ? ct.x + W : ct.y + W, me = wx ? here.x : here.y;
+                clipped = this.edgeMask(ctx, here.x, here.y, wx, wy, Math.max(0.1, rim - me));
+              } else clipped = this.trenchMask(ctx, ct.x, ct.y); // climbing the far edge: the near wall behind him, as when standing in it
+            }
+            const ok = this.drawSoldier(ctx, nation, 'tclimb', f, wx, wy, q.x, q.y, null, vr);
+            if (clipped) ctx.restore();
+            if (ok) return;
+          }
         }
         const g = GAIT[pose];
         if (g) {
