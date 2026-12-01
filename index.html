@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
   <meta name="theme-color" content="#15120d">
-  <link rel="stylesheet" href="style.css?v=f6729c73" />
+  <link rel="stylesheet" href="style.css?v=38fbe779" />
   <!-- stamp:begin (scripts/stamp.mjs) -->
   <script type="importmap">
   {
@@ -39,6 +39,9 @@
   <!-- stamp:end -->
 </head>
 <body>
+  <!-- the build this page is, for debugging: the deploy writes the commit in (.github/workflows/pages.yml); locally "dev" -->
+  <div id="build" aria-hidden="true" data-commit="__BUILD_COMMIT__" data-when="__BUILD_TIME__"></div>
+  <script>(function () { var b = document.getElementById('build'), c = b.dataset.commit, w = b.dataset.when; b.textContent = c.indexOf('__') === 0 ? 'build dev' : 'build ' + c + ' · ' + w; window.WORLDWAR_BUILD = b.textContent; console.info('WorldWar', b.textContent); })();</script>
   <div id="app">
     <canvas id="view"></canvas>
 

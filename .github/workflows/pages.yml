@@ -32,6 +32,9 @@ jobs:
           node scripts/stamp.mjs
           mkdir _site
           cp -r index.html style.css src zh assets _site/ && rm -rf _site/assets/*/manifest.json.bak
+          # the commit and time of this build, shown in the corner of the game (index.html #build)
+          when=$(date -u +'%Y-%m-%d %H:%M UTC')
+          sed -i "s/__BUILD_COMMIT__/${GITHUB_SHA::7}/; s/__BUILD_TIME__/$when/" _site/index.html _site/zh/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
