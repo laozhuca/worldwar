@@ -1,0 +1,1 @@
+{ "name": "worldwar-meshy-sprites", "private": true, "description": "Renders rigged Meshy characters to WorldWar sprites (dev only)", "dependencies": { "three": "0.170.0" } }
