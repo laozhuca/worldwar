@@ -2396,6 +2396,12 @@ export class Renderer {
     let da = want - u._fa; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (!u.climb) u._fa += da * Math.min(1, sdt * 4);
     const fx = Math.cos(u._fa), fy = Math.sin(u._fa);
+    // just over the parapet: the men stand a pace (the formation's depth) ahead of the unit's place, the first rank
+    // having walked on clear of the edge; that is eased away over a moment as the squad moves off, rather than jumped
+    if (u._climbWas && !u.climb && u._climbWas.out && u._climbGap) u._post = { t0: time, ...u._climbGap };
+    u._climbWas = u.climb; if (!u.climb) u._climbGap = null;
+    let postX = 0, postY = 0;
+    if (u._post) { const v = 1 - (time - u._post.t0) / 0.7; if (v > 0 && !u.climb) { const e = v * v * (3 - 2 * v); postX = u._post.hx * u._post.gap * e; postY = u._post.hy * u._post.gap * e; } else u._post = null; }
     for (let i = 0; i < count; i++) {
       const col = i % 3, row = Math.floor(i / 3); // rifle squads: two ranks of three
       const jx = Math.sin(u.seed * 100 + i * 7.3) * 0.06, jy = Math.cos(u.seed * 77 + i * 3.1) * 0.06;
@@ -2420,7 +2426,7 @@ export class Renderer {
       // climbing animation alone carries him over the parapet, while the unit itself moves on
       const cb = u.climb && u.climb.x0 !== undefined ? u.climb : null;
       const bx = cb ? cb.x0 + (cb.out ? 0 : cb.hx * CLIMB_D) : u.x, by = cb ? cb.y0 + (cb.out ? 0 : cb.hy * CLIMB_D) : u.y;
-      let mx = bx + ox + jx, my = by + oy + jy;
+      let mx = bx + ox + jx + postX, my = by + oy + jy + postY;
       // in a trench every man stands in the trench itself: a place in the formation that falls outside the
       // channel (beside a bend, or beyond its walls) is brought to the nearest point inside it
       if ((pose === 'trench' || pose === 'twalk') && this.map) ({ x: mx, y: my } = this.inChannel(mx, my, u.x, u.y));
@@ -2521,7 +2527,8 @@ export class Renderer {
           // the first rank's getting out (furthest along), the rank nearest the wall getting in
           const along = (m) => m.fx * hx + m.fy * hy;
           let aMin = Infinity, aMax = -Infinity; for (const m of men) { const a = along(m); if (a < aMin) aMin = a; if (a > aMax) aMax = a; }
-          const d = (out ? aMax : aMin) - along(s);
+          const d = (out ? aMax : aMin) - along(s), gap = aMax - aMin;
+          if (out) u._climbGap = { gap, hx, hy }; // (the depth the formation is carried on by, eased away when the climb ends)
           const own = { x: s.mx, y: s.my }, at = { x: s.mx + hx * d, y: s.my + hy * d }; // his own place, and his place at the wall
           const k = Math.max(0, Math.min(0.999, (t - cs) / L + (hsh(s.k, 5) - 0.5) * 0.08));
           const ease = (v) => v * v * (3 - 2 * v), lerp = (a, b, v) => ({ x: a.x + (b.x - a.x) * v, y: a.y + (b.y - a.y) * v });
@@ -2533,7 +2540,12 @@ export class Renderer {
             if (t < cs) { // still in the trench: waiting, then stepping up into the place at the wall the rank ahead has left
               const w = walk(own, at, cs - 0.62 * L, cs - 0.04 * L);
               still = { pn: 'twalk', fr: w.moving ? stepFrame(w.gone) : 0, q: w.q, fx: w.fx, fy: w.fy };
-            } else f = Math.floor(k * 8);
+            } else if (t < cs + L || ord === G - 1) f = Math.floor(k * 8);
+            else { // up and over: on a pace (the depth of the formation), clear of the edge for the rank climbing behind
+              const top = { x: at.x + hx * CLIMB_D, y: at.y + hy * CLIMB_D }, on = { x: top.x + hx * gap, y: top.y + hy * gap };
+              const w = walk(top, on, cs + L, cs + 1.6 * L);
+              still = { pn: 'walk', fr: w.moving ? stepFrame(w.gone) : 0, q: w.q, fx: hx, fy: hy, top: true };
+            }
           } else {
             // on top he stands CLIMB_D back from his footing at the wall (as the climb's top frame draws him); waiting
             // his turn a pace further back for each rank ahead of him
