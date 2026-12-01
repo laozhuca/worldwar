@@ -9,7 +9,7 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
   <meta name="theme-color" content="#15120d">
-  <link rel="stylesheet" href="style.css?v=83fde0c7" />
+  <link rel="stylesheet" href="style.css?v=4247d1f7" />
   <!-- stamp:begin (scripts/stamp.mjs) -->
   <script type="importmap">
   {
@@ -22,7 +22,7 @@
       "./src/config.js": "./src/config.js?v=199509ca",
       "./src/football.js": "./src/football.js?v=61f6015a",
       "./src/game.js": "./src/game.js?v=c2f9e374",
-      "./src/main.js": "./src/main.js?v=56a45902",
+      "./src/main.js": "./src/main.js?v=43e9cdf7",
       "./src/map.js": "./src/map.js?v=99de9315",
       "./src/model-view.js": "./src/model-view.js?v=50bbd868",
       "./src/path.js": "./src/path.js?v=23c490f7",
@@ -82,6 +82,17 @@
     <!-- a level's opening dialogue: the two speakers either side of the screen, each line in a speech bubble -->
     <div id="duo" class="hidden"><div class="side left"><img alt=""><div class="name"></div></div><div class="side right"><img alt=""><div class="name"></div></div><div class="bubble"></div><div class="narr"></div><div class="hint"></div></div>
     <div id="modehint" class="hidden"></div>
+    <!-- at the start of a battle on a touch screen: the game is best with a mouse and keyboard -->
+    <div id="input-tip" class="hidden" role="dialog" aria-modal="true" aria-labelledby="input-tip-h">
+      <div class="box">
+        <div class="ico" aria-hidden="true">🖱️ ⌨️</div>
+        <h3 id="input-tip-h">Best with a mouse and keyboard</h3>
+        <p>WORLDWAR is designed to be played with a mouse and keyboard: drag to select squads, right-click to send them, and use the shortcut keys for every order.</p>
+        <p class="muted">Touch works too: tap to select, tap the ground to move, pinch to zoom.</p>
+        <label><input type="checkbox" id="input-tip-never"> Don't show this again</label>
+        <button id="input-tip-ok" class="big">Continue</button>
+      </div>
+    </div>
     <!-- a headquarters being held for the victory: the countdown, wherever the camera is (click: go there) -->
     <button id="hq-alert" class="hidden"><b></b><span></span></button>
     <button id="pause-sign" class="hidden" title="Paused: click or press P to resume" aria-label="Resume"><span>❚❚</span><small>Paused</small></button>
@@ -388,6 +399,6 @@
       setTimeout(function () { fail(''); }, 20000);
     })();
   </script>
-  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=56a45902"></script>
+  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=43e9cdf7"></script>
 </body>
 </html>

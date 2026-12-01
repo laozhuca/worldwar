@@ -121,8 +121,28 @@ function truceEvent(s, ev) {
   if (ev.type === 'kick') { const c = renderer.screenToMap(renderer.vw / 2, renderer.vh / 2); sound.play('kick', Math.max(0, 1 - Math.hypot(ev.x - c.x, ev.y - c.y) / (28 / renderer.cam.zoom))); return true; }
   return false;
 }
+/**
+ * At the start of a battle (skirmish or campaign), on a device with no mouse: a note that the game is best with a
+ * mouse and keyboard. The battle waits while it is up; "Don't show this again" keeps it away for good.
+ */
+function inputTip() {
+  const el = document.getElementById('input-tip');
+  let never = false; try { never = localStorage.getItem('ww-input-tip') === 'off'; } catch {}
+  if (!el || never || matchMedia('(any-pointer: fine)').matches) return; // (a mouse is there: nothing to say)
+  setTimeout(() => { // (once the battle has been set going: it then waits for the note)
+    if (!app.started) return;
+    app.paused = true;
+    el.classList.remove('hidden');
+    document.getElementById('input-tip-ok').onclick = () => {
+      if (document.getElementById('input-tip-never').checked) { try { localStorage.setItem('ww-input-tip', 'off'); } catch {} }
+      el.classList.add('hidden');
+      app.paused = false;
+    };
+  }, 0);
+}
 function announce(state) {
   if (state.messages.some((m) => m.kind === 'side')) return;
+  inputTip();
   // a new battle: the trumpet sounds (the samples load with the battle, so wait for them briefly)
   const quiet = state.campaign && levelById(state.campaign.id) && levelById(state.campaign.id).quiet; // (no trumpet on Christmas Eve)
   if (sound.sampleLoad && !quiet) Promise.race([sound.sampleLoad, new Promise((r) => setTimeout(r, 3000))]).then(() => sound.play('trumpet', 1));

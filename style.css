@@ -1267,3 +1267,14 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
 #topbar #clock-speed, #clock-speed { font-size: 0.85em; font-weight: bold; color: #f0b84a; letter-spacing: 0.5px; }
 #topbar #clock-speed.slow, #clock-speed.slow { color: #9ab8d8; }
 #clock-speed.hidden { display: none; }
+
+/* the mouse-and-keyboard recommendation at the start of a battle (touch screens) */
+#input-tip { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(8, 7, 6, 0.6); }
+#input-tip.hidden { display: none; }
+#input-tip .box { max-width: min(460px, 88vw); padding: 26px 28px 22px; text-align: center; color: #eadfc8; font-family: Georgia, serif;
+  background: radial-gradient(ellipse at 50% 30%, #2c2a25, #191814); border: 1px solid rgba(239, 228, 203, 0.35); border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); }
+#input-tip .ico { font-size: 34px; margin-bottom: 8px; }
+#input-tip h3 { margin: 0 0 12px; font-weight: normal; letter-spacing: 2px; text-transform: uppercase; font-size: 18px; color: #fff3d6; }
+#input-tip p { margin: 0 0 10px; line-height: 1.5; font-size: 15px; }
+#input-tip label { display: block; margin: 14px 0 16px; font-size: 14px; color: #c9bc9f; cursor: pointer; }
+#input-tip button { min-width: 160px; }
