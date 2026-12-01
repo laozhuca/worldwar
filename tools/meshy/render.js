@@ -84,14 +84,14 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground }) => {
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
   R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
   R.man.updateMatrixWorld(true);
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }
-  R.holder.position.y = 0; floor.visible = !pit;
+  R.holder.position.y = 0; floor.visible = ground ?? !pit; // (the ground to cast his shadow on: not while he is down in a trench)
   if (snap) { R.holder.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (his lowest joint just above the ground)
   R.holder.position.y -= pit; // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);

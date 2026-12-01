@@ -21,8 +21,10 @@ for v in 'ab':
         add(f'walkt{i}_{v}', 'walk_basic', D['walk_basic'] * i / 8, v, 'slung')       # (a third gait)
         add(f'charge{i}_{v}', 'charge', D['charge'] * i / 8, v, 'forward', bayonet=True)
         add(f'twalk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung', pit=TWALK)        # along the trench floor
-        t = 3.9 * i / 7                                                                 # climbing out: the get-up motion, raised out of the trench
-        add(f'tclimb{i}_{v}', 'climb', t, v, 'slung', False, pit=0.85 * max(0.0, 1 - t / 2.4), snap=True)
+        # climbing out (and, played backwards, in): Meshy's Climbing Up Wall, from the trench floor (feet 1.27 m down)
+        # to standing on top at the edge; his shadow once he is up on the ground
+        t = 1.6 * i / 7   # (ending as he stands up on top, before the clip's last gesture)
+        add(f'tclimb{i}_{v}', 'climb_wall', t, v, 'slung', False, pit=1.27, ground=t >= 1.5)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
     add(f'stand0_{v}', 'fire', 0.15, v)

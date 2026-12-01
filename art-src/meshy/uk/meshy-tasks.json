@@ -43,5 +43,13 @@
   "helmet": "A tired soldier standing takes his steel helmet off with both hands, wipes his forehead with his sleeve, and puts the helmet back on his head.",
   "climb": "A soldier climbs out of a deep trench: he puts both hands on the edge above his chest, pulls himself up, gets one knee onto the edge, then the other foot, and stands up on top."
  },
- "walk_basic": "from the rigging task (basic_animations.walking)"
+ "walk_basic": "from the rigging task (basic_animations.walking)",
+ "climb_presets": {
+  "task": "01a233c7-1f4b-71d6-9885-48cb5035f821",
+  "action_ids": [
+   444,
+   435,
+   486
+  ]
+ }
 }
