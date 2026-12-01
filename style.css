@@ -813,6 +813,11 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
 #m-music:hover { color: #fff8e8; text-decoration: underline; text-underline-offset: 5px; }
 #m-music.off { color: #9d927c; }
 #overlay:not(.loading-mode):not(.exit-mode) #m-music { display: block; } /* (on every menu screen, not while loading or on the exit screen) */
+/* the other language's edition (English at /, Simplified Chinese at /zh/), beside it on the main menu */
+#m-lang { display: none; position: absolute; top: 18px; right: 130px; z-index: 3; padding: 4px 6px; color: #e6dbc3; font: 15px Georgia, serif;
+  letter-spacing: 2px; text-decoration: none; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, 0.8); }
+#m-lang:hover { color: #fff8e8; text-decoration: underline; text-underline-offset: 5px; }
+#overlay:not(.loading-mode):not(.exit-mode):has(#menu-panel:not(.hidden)) #m-lang { display: block; }
 /* the tutorial's opening scene: a wide picture above the first line */
 #story .pic.wide, #story.center .pic.wide { width: auto; max-width: min(500px, 70vw); height: min(370px, calc(100vh - 360px)); object-fit: contain; }
 @media (max-height: 640px) { #story .pic.wide, #story.center .pic.wide { width: auto; height: 40vh; } }

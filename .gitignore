@@ -8,3 +8,5 @@ build/
 
 # raw supplied 3D models (about 15 MB each); the game uses the shrunk copies in assets/models
 art-src/models/*.glb
+# the Simplified Chinese edition: built from src/ by scripts/stamp.mjs (and again by the deploy)
+/zh/

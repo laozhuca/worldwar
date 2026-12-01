@@ -3,6 +3,7 @@
 // old cached module with new ones. Run before committing: node scripts/stamp.mjs
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { buildZh } from './zh/build.mjs';
 
 const hash = (f) => createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 8);
 const mods = readdirSync('src').filter((f) => f.endsWith('.js')).sort();
@@ -17,3 +18,6 @@ html = html.replace(/href="style\.css(\?v=[^"]*)?"/, `href="style.css?v=${hash('
 html = html.replace(/src="src\/main\.js(\?v=[^"]*)?"/, `src="src/main.js?v=${hash('src/main.js')}"`);
 writeFileSync('index.html', html);
 console.log(`stamped ${mods.length} modules + style.css`);
+// the Simplified Chinese edition at /zh/, rebuilt from the English sources just stamped
+buildZh();
+console.log('built zh/ (the Simplified Chinese edition)');
