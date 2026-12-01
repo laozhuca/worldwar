@@ -4,6 +4,10 @@ A 2D isometric (45°) real-time strategy game about trench warfare in World War 
 Trenches, machine guns, barbed wire and artillery decide everything. Walk into no man's
 land unprepared and the machine guns will cut you down. To gain ground you must
 **bombard** (cut the wire, suppress the defenders) and then **charge** as the barrage lifts.
+
+**Trailer:** [watch the official trailer](promo/worldwar-trailer-720p.mp4) (1 min 56 s) · [online](https://laozhuca.github.io/worldwar/promo/worldwar-trailer-720p.mp4)
+
+[![WORLDWAR trailer](promo/poster.jpg)](promo/worldwar-trailer-720p.mp4)
 Then dig in, reinforce and wire the new line before the counter-attack comes.
 
 Runs in any modern browser. Plain JavaScript modules with no build step and no dependencies.
