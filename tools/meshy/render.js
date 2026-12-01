@@ -91,8 +91,9 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
   R.man.updateMatrixWorld(true);
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }
-  R.holder.position.y = -pit; floor.visible = !pit;
-  if (snap) { R.man.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (lying: his lowest joint just above the ground) // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
+  R.holder.position.y = 0; floor.visible = !pit;
+  if (snap) { R.holder.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (his lowest joint just above the ground)
+  R.holder.position.y -= pit; // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
   R.placeRifle(rifle, { flip, grip, bayonet });
   const SS = 3; renderer.setSize(w * SS, h * SS, false);

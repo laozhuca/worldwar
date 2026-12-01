@@ -22,7 +22,7 @@ for v in 'ab':
         add(f'charge{i}_{v}', 'charge', D['charge'] * i / 8, v, 'forward', bayonet=True)
         add(f'twalk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung', pit=TWALK)        # along the trench floor
         t = 3.9 * i / 7                                                                 # climbing out: the get-up motion, raised out of the trench
-        add(f'tclimb{i}_{v}', 'climb', t, v, 'slung', False, pit=0.85 * max(0.0, 1 - t / 2.4))
+        add(f'tclimb{i}_{v}', 'climb', t, v, 'slung', False, pit=0.85 * max(0.0, 1 - t / 2.4), snap=True)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
     add(f'stand0_{v}', 'fire', 0.15, v)
