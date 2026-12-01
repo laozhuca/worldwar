@@ -16,7 +16,6 @@ for v in 'ab':
     for i in range(8):
         add(f'walk{i}_{v}', WALK, D[WALK] * i / 8, v, 'slung')
         add(f'walks{i}_{v}', WALKFIRE, 1.2 * i / 8, v)          # (one stride cycle of the walking fire)
-        add(f'walkt{i}_{v}', CROUCH, D[CROUCH] * i / 8, v)
         add(f'charge{i}_{v}', CHARGE, D[CHARGE] * i / 8, v)
     for i in range(6): add(f'crawl{i}_{v}', CRAWL, 1.6 * i / 6, v)
     for i in range(4): add(f'fire{i}_{v}', KNEEL, [0.4, 1.0, 1.6, 2.2][i], v)
@@ -31,5 +30,9 @@ for v, clip in FALL.items():
         for f in range(6): add(f'fall_v{v}_d{d}_f{f}', clip, D[clip] * (0.12 + 0.88 * f / 5) * 0.999, 'a', 'none', False, -d * math.pi / 4)
 for v, clip in {0: FALLB, 1: FALLF, 2: FALLF}.items():
     for d in range(8): add(f'corpse_v{v}_d{d}', clip, D[clip] * 0.999, 'a', 'none', False, -d * math.pi / 4)
+# the third walk: Meshy's basic walking (uk_walking.glb, clip 0, 1.067 s), a different gait, rifle slung
+# (the Cautious Crouch Walk looked wrong for it); rendered in a second pass from that file: jobs with 'model'
+for v in 'ab':
+    for i in range(8): add(f'walkt{i}_{v}', 0, 1.0667 * i / 8, v, 'slung'); jobs[-1]['model'] = 'uk_walking.glb'
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')
