@@ -17,17 +17,20 @@ PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (th
 for v in 'ab':
     for i in range(8):
         add(f'walk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung')
-        add(f'walks{i}_{v}', 'walkfire', 1.2 * i / 8, v, 'hands', bayonet=True)       # (one stride of the walking fire, bayonet fixed)
+        add(f'walks{i}_{v}', 'walkfire', 1.2 * i / 8, v, 'forward', bayonet=True)     # (one stride of the walking fire, rifle levelled, bayonet fixed)
         add(f'walkt{i}_{v}', 'walk_basic', D['walk_basic'] * i / 8, v, 'slung')       # (a third gait)
         add(f'charge{i}_{v}', 'charge', D['charge'] * i / 8, v, 'forward', bayonet=True)
         add(f'twalk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung', pit=TWALK)        # along the trench floor
         # climbing out (and, played backwards, in): Meshy's Climbing Up Wall, from the trench floor (feet 1.27 m down)
         # to standing on top at the edge; his shadow once he is up on the ground
         t = 1.6 * i / 7   # (ending as he stands up on top, before the clip's last gesture)
-        add(f'tclimb{i}_{v}', 'climb_wall', t, v, 'slung', False, pit=1.27, ground=t >= 1.5)
+        # the clip climbs a wall 0.3 m ahead of him and stays there; the parapet is ~0.5 m ahead of where the climb
+        # starts (as in the old climb): his hands meet it, and as he comes over the top he moves on onto the ground
+        u = min(1.0, max(0.0, (t - 1.0) / 0.6)); u = u * u * (3 - 2 * u)
+        add(f'tclimb{i}_{v}', 'climb_wall', t, v, 'slung', False, pit=1.27, ground=t >= 1.5, fwd=0.2 + 0.55 * u)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
-    add(f'stand0_{v}', 'fire', 0.15, v)
+    add(f'stand0_{v}', 'smoke', 2.94, v, 'orderL')                                    # at ease, the rifle grounded by his left foot, his left hand on it
     add(f'trench0_{v}', 'fire', 1.0, v, pit=PIT)                                        # aiming over the parapet
     add(f'prone0_{v}', 'crawl', 0.0, v, snap=True)
     for i, t in enumerate([1.0, 2.2]): add(f'dig{i}_{v}', 'dig', t, v, 'spade')

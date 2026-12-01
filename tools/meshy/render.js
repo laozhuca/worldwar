@@ -66,8 +66,17 @@ R.placeRifle = (mode, opt = {}) => {
   const rh = wp(bone(/^RightHand$|RightHand$/)), lh = wp(bone(/^LeftHand$|LeftHand$/));
   const flip = opt.flip ? -1 : 1, grip = opt.grip ?? 0.22; // grip: how far along from the centre to the butt the right hand sits (fraction of length)
   let dir, at;
-  if (mode === 'hands') { dir = lh.clone().sub(rh).normalize(); at = rh.clone().addScaledVector(dir, grip * 1.13 * flip); }
-  else if (mode === 'upright') { dir = new THREE.Vector3(0, 1, 0); at = lh.clone().addScaledVector(dir, 0.12); }
+  const a1 = R.holder.rotation.y, ahead = new THREE.Vector3(Math.sin(a1), 0, Math.cos(a1));
+  if (mode === 'hands') { // in both hands: from the hand further back (at the small of the butt, the stock behind it) to the one further forward,
+    // whichever shoulder the motion aims from
+    const [rear, front] = rh.dot(ahead) <= lh.dot(ahead) ? [rh, lh] : [lh, rh];
+    dir = front.clone().sub(rear).normalize(); at = rear.clone().addScaledVector(dir, grip * 1.13 * flip);
+  }
+  else if (mode === 'order' || mode === 'orderL') { // grounded: upright, butt on the ground by his foot, that hand round the muzzle end
+    const h = mode === 'orderL' ? lh : rh; dir = new THREE.Vector3(0, 1, 0); at = new THREE.Vector3(h.x, 0.565 + 0.02, h.z).addScaledVector(ahead, 0.05);
+    if (h.y > 1.2) at.y += h.y - 1.2; // (a hand held higher lifts it off the ground rather than leaving the hand off it)
+  }
+  else if (mode === 'upright') { dir = new THREE.Vector3(0, 1, 0); at = lh.clone().addScaledVector(ahead, 0.1).add(new THREE.Vector3(0, 0.12, 0)); } // held up before him in the left hand
   else if (mode === 'forward') {
     const a0 = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a0), 0, Math.cos(a0));
     dir = fwd.clone().addScaledVector(lh.clone().sub(rh).normalize(), 0.35).add(new THREE.Vector3(0, -0.12, 0)).normalize();
@@ -84,7 +93,7 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0 }) => {
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
@@ -93,7 +102,8 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }
   R.holder.position.y = 0; floor.visible = ground ?? !pit; // (the ground to cast his shadow on: not while he is down in a trench)
   if (snap) { R.holder.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (his lowest joint just above the ground)
-  R.holder.position.y -= pit; // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
+  R.holder.position.y -= pit;
+  if (fwd) { const a = R.holder.rotation.y; R.holder.position.x += Math.sin(a) * fwd; R.holder.position.z += Math.cos(a) * fwd; } // (moved on, the way he faces) // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
   R.placeRifle(rifle, { flip, grip, bayonet });
   const SS = 3; renderer.setSize(w * SS, h * SS, false);
