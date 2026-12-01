@@ -3,12 +3,15 @@
 Writes jobs.json for sprites.cjs; sizes and anchors are the existing sprites' (assets/soldiers/uk/manifest.json)."""
 import json, sys
 man = json.load(open('assets/soldiers/uk/manifest.json'))
+man = {k: (dict(m, w=m['w'] * 4 // m['scale'], h=m['h'] * 4 // m['scale'], ax=m['ax'] * 4 // m['scale'], ay=m['ay'] * 4 // m['scale'], scale=4) if m['scale'] != 4 else m) for k, m in man.items()}  # (sizes at the old scale 4)
 # clips in art-src/meshy/uk/uk_anim1.glb: (index, duration s)
 CHARGE, WALK, WALKFIRE, CROUCH, VAULT, CRAWL, PRONE, KNEEL, FALLF, FALLB = range(10)
 D = [0.5, 1.1667, 3.2667, 1.1333, 0.8, 6.9, 6.4, 6.8667, 2.1667, 3.5]
+SCALE = 8  # render scale (sprite pixels per map pixel at zoom 1): twice the old sprites', for the detailed model
+X = SCALE / 4
 jobs = []
 def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0):
-    m = man[name]; jobs.append(dict(name=name, clip=clip, t=t, view=view, rifle=rifle, inPlace=inPlace, rot=rot, w=m['w'], h=m['h'], ax=m['ax'], ay=m['ay']))
+    m = man[name]; jobs.append(dict(name=name, clip=clip, t=t, view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE, w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X)))
 for v in 'ab':
     for i in range(8):
         add(f'walk{i}_{v}', WALK, D[WALK] * i / 8, v, 'slung')
