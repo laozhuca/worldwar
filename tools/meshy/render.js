@@ -21,12 +21,13 @@ cam.position.copy(T(0.61237, 0.61237, 0.5).multiplyScalar(20)); cam.up.copy(T(-0
 const loader = new GLTFLoader();
 const R = { clips: [], man: null, mixer: null, rifle: null };
 const load = (u) => new Promise((res, rej) => loader.load(u, res, undefined, rej));
-R.load = async (manUrl, rifleUrl, height = 1.75) => {
+R.load = async (manUrl, rifleUrl, height = 1.75, clipsUrl = null) => {
   const g = await load(manUrl);
   const man = g.scene; man.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material) o.material.metalness = 0; } });
   const box = new THREE.Box3().setFromObject(man), s = height / (box.max.y - box.min.y);
   const holder = new THREE.Group(); holder.add(man); man.scale.setScalar(s); man.position.y = -box.min.y * s; scene.add(holder);
   R.man = man; R.holder = holder; R.mixer = new THREE.AnimationMixer(man); R.clips = g.animations; R.bones = {};
+  if (clipsUrl) R.clips = (await (await fetch(clipsUrl)).json()).map((c) => THREE.AnimationClip.parse(c)); // (the motions, kept apart from the model)
   man.traverse((o) => { if (o.isBone) R.bones[o.name] = o; });
   if (rifleUrl) {
     const r = (await load(rifleUrl)).scene; r.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.metalness = 0; } });
@@ -37,18 +38,41 @@ R.load = async (manUrl, rifleUrl, height = 1.75) => {
     inner.rotation.y = Math.PI; // (the model's muzzle is at -X: turn it to +X, the way the rifle points)
     const rifle = new THREE.Group(); rifle.add(inner); inner.scale.setScalar(k); scene.add(rifle);
     R.rifle = rifle; R.rifleInner = inner; R.rifleAxis = ax; R.rifleBox = { sz, c, k };
+    // a Pattern 1907 bayonet fixed at the muzzle (17 in. blade), shown when the job asks for it
+    const steel = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, metalness: 0.6, roughness: 0.35 });
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.022, 0.006), steel); blade.position.set(1.13 / 2 + 0.16, -0.02, 0); blade.castShadow = true;
+    rifle.add(blade); R.bayonet = blade;
+    // an entrenching spade (GS shovel): ash shaft with a D-grip, steel blade; placed along the line of the hands
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: 0x6d6a64, metalness: 0.5, roughness: 0.5 });
+    const spade = new THREE.Group(), shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.95, 8), wood), plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.012), iron);
+    shaft.rotation.z = -Math.PI / 2; shaft.position.x = 0.475; plate.position.x = 0.95 + 0.13; plate.rotation.z = -Math.PI / 2;
+    for (const m of [shaft, plate]) { m.castShadow = true; spade.add(m); }
+    spade.matrixAutoUpdate = false; spade.visible = false; scene.add(spade); R.spade = spade;
   }
-  return { clips: g.animations.map((a) => [a.name, a.duration]), bones: Object.keys(R.bones), size: [box.min.toArray(), box.max.toArray()] };
+  return { clips: R.clips.map((a) => [a.name, a.duration]), bones: Object.keys(R.bones), size: [box.min.toArray(), box.max.toArray()] };
 };
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const bone = (re) => Object.values(R.bones).find((b) => re.test(b.name));
 // the rifle: held in both hands (from the right hand toward the left) when they are close enough, else slung on the right shoulder
+R.placeSpade = (on) => {
+  R.spade.visible = on; if (!on) return;
+  const rh = wp(bone(/RightHand$/)), lh = wp(bone(/LeftHand$/)), [hi, lo] = rh.y > lh.y ? [rh, lh] : [lh, rh];
+  const x = lo.clone().sub(hi).normalize(), ref = Math.abs(x.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const z = new THREE.Vector3().crossVectors(x, ref).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+  R.spade.matrix.makeBasis(x, y, z).setPosition(hi.clone().addScaledVector(x, -0.05)); R.spade.matrixWorldNeedsUpdate = true;
+};
 R.placeRifle = (mode, opt = {}) => {
-  if (!R.rifle) return; R.rifle.visible = mode !== 'none'; if (mode === 'none') return;
+  if (!R.rifle) return; R.rifle.visible = mode !== 'none' && mode !== 'spade'; R.placeSpade(mode === 'spade'); if (mode === 'spade') return; if (R.bayonet) R.bayonet.visible = !!opt.bayonet; if (mode === 'none') return;
   const rh = wp(bone(/^RightHand$|RightHand$/)), lh = wp(bone(/^LeftHand$|LeftHand$/));
   const flip = opt.flip ? -1 : 1, grip = opt.grip ?? 0.22; // grip: how far along from the centre to the butt the right hand sits (fraction of length)
   let dir, at;
   if (mode === 'hands') { dir = lh.clone().sub(rh).normalize(); at = rh.clone().addScaledVector(dir, grip * 1.13 * flip); }
+  else if (mode === 'upright') { dir = new THREE.Vector3(0, 1, 0); at = lh.clone().addScaledVector(dir, 0.12); }
+  else if (mode === 'forward') {
+    const a0 = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a0), 0, Math.cos(a0));
+    dir = fwd.clone().addScaledVector(lh.clone().sub(rh).normalize(), 0.35).add(new THREE.Vector3(0, -0.12, 0)).normalize();
+    at = rh.clone().addScaledVector(dir, grip * 1.13);
+  }
   else { // slung on the right shoulder: muzzle up, a little back, behind the shoulder
     const sh = wp(bone(/RightShoulder$/)), hip = wp(bone(/^Hips$|Hips$/)), a = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     const up = sh.clone().sub(hip).normalize(); dir = up.clone().multiplyScalar(0.95).addScaledVector(fwd, -0.3).normalize();
@@ -60,20 +84,24 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4 }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false }) => {
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
-  if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
+  if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
   R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
   R.man.updateMatrixWorld(true);
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }
-  R.placeRifle(rifle, { flip, grip });
+  R.holder.position.y = -pit; floor.visible = !pit;
+  if (snap) { R.man.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (lying: his lowest joint just above the ground) // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
+  R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
+  R.placeRifle(rifle, { flip, grip, bayonet });
   const SS = 3; renderer.setSize(w * SS, h * SS, false);
   Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
   renderer.render(scene, cam);
   const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(renderer.domElement, 0, 0, w, h);
   const url = c2.toDataURL('image/png'); // (rendered at 3x and scaled down, like the game's other sprites)
-  R.holder.position.set(0, 0, 0);
+  R.holder.position.set(0, 0, 0); floor.visible = true;
   return url;
 };
+R.exportClips = async (url, names) => { const g = await load(url); return g.animations.map((a, i) => { a.name = names[i] || a.name; return THREE.AnimationClip.toJSON(a); }); };
 window.R = R; window.THREE = THREE; window.ready = true;

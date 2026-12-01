@@ -15,5 +15,33 @@
   165,
   184,
   183
- ]
+ ],
+ "text_to_motion": {
+  "crawl": "01a233b8-a33b-7230-b84b-b5cec399ad71",
+  "fire": "01a233b8-a74d-74db-b1fc-9d6704a112b1",
+  "dig": "01a233b8-aafc-7132-b2d6-e748925c0ad5",
+  "smoke": "01a233b8-af69-73d3-ad8c-98732e9e8ae7",
+  "clean": "01a233b8-b454-7707-8a9e-d68067f34af6",
+  "helmet": "01a233b8-b86e-7459-adaf-c74c4b895e2d",
+  "climb": "01a233b8-bc29-75bc-b001-a351b3253f80"
+ },
+ "motion_animations": {
+  "crawl": "01a233b8-e9bd-72fb-8683-75fab86e4903",
+  "fire": "01a233b8-ee81-738f-8ddb-24b2419e9705",
+  "dig": "01a233b8-f27d-748f-b487-c9e52c84b1a5",
+  "smoke": "01a233b8-f69f-7311-ba4f-9694a827f893",
+  "clean": "01a233b8-fc3a-77a4-aad8-27f41e64c308",
+  "helmet": "01a233b9-2883-7599-adcc-9f21dc7d98ec",
+  "climb": "01a233b9-2c33-7290-9d09-c6a1d04b279b"
+ },
+ "motion_prompts": {
+  "crawl": "A soldier crawls forward flat on his belly on the ground, a rifle held in both hands in front of him, pulling with his elbows and pushing with his knees, head kept low. Steady repeating crawl cycle.",
+  "fire": "A soldier standing raises a bolt-action rifle to his right shoulder, aims along it, fires with a sharp recoil, pulls the bolt back and pushes it forward again, and aims again.",
+  "dig": "A man digs a trench with a spade held in both hands: he pushes the spade into the ground with his foot, levers it, lifts the earth and throws it to his left, then repeats.",
+  "smoke": "A soldier stands at ease, raises his right hand to his mouth to draw on a cigarette, lowers it and breathes out smoke, relaxed, weight on one leg.",
+  "clean": "A soldier stands holding a rifle upright in front of him with his left hand and rubs it down with a cloth in his right hand, looking at it.",
+  "helmet": "A tired soldier standing takes his steel helmet off with both hands, wipes his forehead with his sleeve, and puts the helmet back on his head.",
+  "climb": "A soldier climbs out of a deep trench: he puts both hands on the edge above his chest, pulls himself up, gets one knee onto the edge, then the other foot, and stands up on top."
+ },
+ "walk_basic": "from the rigging task (basic_animations.walking)"
 }

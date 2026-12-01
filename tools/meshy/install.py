@@ -7,10 +7,17 @@ src, nation = sys.argv[1], sys.argv[2]
 import json
 jobs = {j['name']: j for j in json.load(open(sys.argv[3]))} if len(sys.argv) > 3 else {}
 dst = f'assets/soldiers/{nation}'
+# a colour balance toward the old sprites' khaki: the render comes out a little short of green and long on blue
+# (old uniforms: G/R 0.90, B/R 0.66; the render 0.84, 0.69).  Measured with tools/meshy - see README.
+GRADE = {'uk': (1.0, 1.07, 0.95)}.get(nation, (1, 1, 1))
+def grade(im):
+    r, g, b, a = im.split()
+    r, g, b = (ch.point(lambda v, k=k: min(255, int(v * k + 0.5))) for ch, k in zip((r, g, b), GRADE))
+    return Image.merge('RGBA', (r, g, b, a))
 n = 0
 for f in sorted(os.listdir(src)):
     if not f.endswith('.png'): continue
-    im = Image.open(os.path.join(src, f)).convert('RGBA'); im.save(os.path.join(dst, f)); n += 1
+    im = grade(Image.open(os.path.join(src, f)).convert('RGBA')); im.save(os.path.join(dst, f)); n += 1
     base = f[:-4]
     for v, (bright, sat) in {1: (0.88, 0.9), 2: (1.08, 0.72)}.items():
         vf = f'{dst}/{base}_v{v}.png'
