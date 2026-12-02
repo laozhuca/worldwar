@@ -116,6 +116,29 @@ function drawPuddle(g, c, rx, ry, S, h) {
   g.restore();
 }
 
+/** A muzzle flash: a short tongue of flame along the line of fire (screen direction dx, dy), size px, strength a. */
+function muzzleFlash(ctx, x, y, dx, dy, size, a) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
+  const g = ctx.createRadialGradient(size * 0.3, 0, 0, size * 0.3, 0, size);
+  g.addColorStop(0, `rgba(255,250,225,${a})`); g.addColorStop(0.35, `rgba(255,205,110,${0.8 * a})`); g.addColorStop(1, 'rgba(255,120,30,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(size * 0.45, 0, size, size * 0.42, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+/** A bullet striking the ground: a little spurt of earth thrown up, falling back (k 0..1 over its life). */
+function dustSpurt(ctx, x, y, k, seed, snow) {
+  const clod = snow ? '225,228,235' : '78,64,50', haze = snow ? '240,240,244' : '150,134,112';
+  // a haze of dust rising and spreading
+  ctx.fillStyle = `rgba(${haze},${0.4 * (1 - k)})`;
+  ctx.beginPath(); ctx.ellipse(x, y - 1.5 - k * 3, 1.5 + k * 4.5, 1 + k * 2.6, 0, 0, TAU); ctx.fill();
+  // clods of earth thrown up and falling back
+  ctx.fillStyle = `rgba(${clod},${0.85 * (1 - k * k)})`;
+  for (let i = 0; i < 4; i++) {
+    const a = seed * 9 + i * 1.7, sp = 1 + ((seed * 7 + i * 0.37) % 1) * 1.6, up = 26 * k * (1 - k) * (0.6 + ((seed * 3 + i * 0.61) % 1) * 0.8);
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * sp * k * 3, y - up, 0.75, 0, TAU); ctx.fill();
+  }
+}
+const h1 = (a, b = 0) => frac(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -2494,10 +2517,14 @@ export class Renderer {
       let ok = false;
       ok = this.drawProp(ctx, 'mg_' + view, g.x, g.y, mirror);
       if (!ok) this.drawMG(ctx, p, u, time);
-      if (u.firing > 0) {
-        const d = iso(u.hx, u.hy), dl = Math.hypot(d.x, d.y) || 1;
-        ctx.fillStyle = 'rgba(255,220,120,0.95)';
-        ctx.beginPath(); ctx.arc(g.x + (d.x / dl) * 9, g.y + (d.y / dl) * 9 - 4.5, 2 + Math.random() * 2, 0, TAU); ctx.fill();
+      // firing: the muzzle flickers at the gun's rate (some eight rounds a second), and the water jacket steams
+      const since = time - (u.lastShot ?? -9);
+      if (u.firing > 0 || since < 1.2) {
+        const d = iso(u.hx, u.hy), dl = Math.hypot(d.x, d.y) || 1, m = iso(u.x + u.hx * 0.33, u.y + u.hy * 0.33), mx = m.x, my = m.y - 8;
+        if (u.firing > 0 && frac(time * 8 + u.seed) < 0.45) muzzleFlash(ctx, mx, my, d.x / dl, d.y / dl, 4 + h1(Math.floor(time * 8), u.seed) * 3, 0.95);
+        const sk = Math.min(1, since / 1.2);
+        ctx.fillStyle = `rgba(225,225,220,${0.18 * (1 - sk)})`;
+        ctx.beginPath(); ctx.arc(mx - (d.x / dl) * 5 + ((this.atmo.wind && this.atmo.wind.x) || 0.3) * sk * 8, my - 2 - sk * 10, 2 + sk * 6, 0, TAU); ctx.fill();
       }
     };
     const mgSet = u.type === 'mg' && !carried, mgLast = mgSet && useSpr && u.hx + u.hy > 0; // (drawn figures: the gun first, as before)
@@ -2708,19 +2735,23 @@ export class Renderer {
     men.forEach((s, i) => drawMan(ctx, s.x, s.y, u.team, pose, u.facing, phase + i * 1.7, u.digging && i % 2 === 0));
     }
 
-    // small-arms muzzle flashes
-    if (u.firing > 0 && u.type === 'rifle' && pose !== 'charge') {
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < men.length; i += 2) {
-        if (Math.sin(time * 40 + i) < 0.2) continue;
-        const s = men[i];
-        const hd = iso(u.hx, u.hy), hl = Math.hypot(hd.x, hd.y) || 1;
-        const fx = s.x + (useSpr ? (hd.x / hl) * 9 : u.facing * 7.5), fy = s.y + (useSpr ? (hd.y / hl) * 9 : 0) - (pose === 'trench' ? (useSpr ? 2 : 7) : 11);
-        const gr = ctx.createRadialGradient(fx, fy, 0, fx, fy, 5);
-        gr.addColorStop(0, 'rgba(255,240,180,0.95)'); gr.addColorStop(1, 'rgba(255,150,50,0)');
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(fx, fy, 5, 0, TAU); ctx.fill();
+    // rifle fire: each man fires on his own - at each volley about half of them, a little apart in time: a brief flash at
+    // the muzzle (where his rifle is: standing, down in a trench or lying), then a small puff of smoke drifting downwind
+    const sinceShot = time - (u.lastShot ?? -9);
+    if (u.type === 'rifle' && pose !== 'charge' && sinceShot < 1) {
+      const hd = iso(u.hx, u.hy), hl = Math.hypot(hd.x, hd.y) || 1, ux = hd.x / hl, uy = hd.y / hl;
+      const lift = pose === 'trench' ? 4 : pose === 'prone' || pose === 'crawl' ? 3 : 17; // muzzle height (px): aiming standing ~1.45 m
+      const vol = Math.floor((u.lastShot ?? 0) * 10);
+      for (let i = 0; i < men.length; i++) {
+        if (h1(vol, i + u.seed) < 0.5) continue; // (not this man, this time)
+        const s = men[i], at = h1(vol + 3, i) * 0.12, k = sinceShot - at; // (each a little after the order)
+        if (k < 0) continue;
+        const fx = s.x + (useSpr ? ux * 10 : u.facing * 7.5), fy = s.y + (useSpr ? uy * 10 : 0) - lift;
+        if (k < 0.05) muzzleFlash(ctx, fx, fy, ux, uy, 3.2, 0.9);
+        const pk = Math.min(1, k / 0.9);
+        ctx.fillStyle = `rgba(215,212,205,${0.22 * (1 - pk)})`;
+        ctx.beginPath(); ctx.arc(fx + ux * 3 * pk + ((this.atmo.wind && this.atmo.wind.x) || 0.3) * pk * 7, fy - pk * 5, 1.2 + pk * 3.5, 0, TAU); ctx.fill();
       }
-      ctx.globalCompositeOperation = 'source-over';
     }
 
     if (this.cinema) return; // (filming: no rings, labels or bars over the men)
@@ -2852,27 +2883,34 @@ export class Renderer {
     for (const e of state.effects) {
       const k = e.age / e.life;
       const seed = (e.x * 13.37 + e.y * 7.77) % 1;
-      if (e.type === 'tracer') {
-        const a = iso(e.x, e.y), b = iso(e.tx, e.ty);
-        if (e.deck) a.y -= e.deck; // fired from a ship's deck
-        ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 3; i++) {
-          const f0 = (k * 3 + i * 0.3) % 1, f1 = Math.min(1, f0 + 0.14);
-          const jx = Math.sin(e.age * 50 + i) * 6, jy = Math.cos(e.age * 40 + i) * 3;
-          const x0 = a.x + (b.x - a.x) * f0, y0 = a.y - 8 + (b.y - a.y) * f0;
-          const x1 = a.x + (b.x - a.x) * f1 + jx, y1 = a.y - 8 + (b.y - a.y) * f1 + jy;
-          ctx.strokeStyle = `rgba(255,170,70,${0.25 * (1 - k)})`; ctx.lineWidth = 3.5;
-          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-          ctx.strokeStyle = `rgba(255,235,170,${0.9 * (1 - k)})`; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        }
-        ctx.globalCompositeOperation = 'source-over';
-      } else if (e.type === 'volley') {
-        if (k > 0.6) continue;
-        const b = iso(e.tx, e.ty);
-        ctx.fillStyle = `rgba(150,130,100,${0.5 * (1 - k / 0.6)})`;
-        for (let i = 0; i < 4; i++) {
-          ctx.beginPath(); ctx.arc(b.x + Math.sin(i * 9 + e.x) * 11, b.y - 2 - k * 6 + Math.cos(i * 5 + e.y) * 4, 1.5 + k * 4, 0, TAU); ctx.fill();
+      if (e.type === 'tracer' || e.type === 'volley') {
+        const burst = e.type === 'tracer', dx = e.tx - e.x, dy = e.ty - e.y, dd = Math.hypot(dx, dy) || 1, hx = dx / dd, hy = dy / dd;
+        const m = iso(e.x + hx * (e.mg ? 0.33 : 0.12), e.y + hy * (e.mg ? 0.33 : 0.12)), mz = (e.mg ? 8 : 12) + (e.deck || 0); // the muzzle, and its height (px)
+        const snow = (this.S || 0) > 0.5;
+        const N = burst ? 8 : 5, gap = burst ? 0.05 : 0.03, flight = Math.min(0.12, 0.012 * dd + 0.02);
+        for (let j = 0; j < N; j++) {
+          const tj = j * gap + (burst ? 0 : h1(j, seed) * 0.1), ta = e.age - tj;
+          if (ta < 0) continue;
+          // where this round lands: scattered about the target (the beaten zone), a little long or short
+          const sa = h1(j, seed + 1) * TAU, sr = Math.sqrt(h1(j, seed + 2)) * (0.25 + dd * 0.03);
+          const hit = iso(e.tx + Math.cos(sa) * sr, e.ty + Math.sin(sa) * sr);
+          if (ta < flight) {
+            if (!burst || j % 3) continue; // (only the tracer rounds are seen in flight)
+            const f = ta / flight, f0 = Math.max(0, f - 16 / (Math.hypot(hit.x - m.x, hit.y - m.y + mz) || 1)); // (a streak some 16 px long, whatever the range)
+            const P = (q) => ({ x: m.x + (hit.x - m.x) * q, y: m.y - mz + (hit.y - (m.y - mz)) * q });
+            const p0 = P(f0), p1 = P(f);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(255,150,60,0.25)'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,225,160,0.9)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.lineCap = 'butt';
+            ctx.globalCompositeOperation = 'source-over';
+          } else {
+            const sk = (ta - flight) / 0.5;
+            if (sk < 1) dustSpurt(ctx, hit.x, hit.y, sk, h1(j, seed + 3), snow);
+          }
         }
       } else if (e.type === 'debris') { // smashed planks thrown up and tumbling down
         const c = iso(e.x, e.y);
@@ -2969,10 +3007,21 @@ export class Renderer {
         const p = iso(e.x, e.y);
         const f = e.facing || 1;
         if (e.hx !== undefined) {
-          const d = iso(e.hx, e.hy), dl = Math.hypot(d.x, d.y) || 1, mz = iso(e.x + e.hx * 0.33, e.y + e.hy * 0.33), mx = mz.x, my = mz.y - 15;
-          ctx.fillStyle = `rgba(200,200,190,${0.45 * (1 - k)})`;
-          ctx.beginPath(); ctx.arc(mx + (d.x / dl) * k * 12 + wind.x * k * 10, my - k * 14, 6 + k * 16, 0, TAU); ctx.fill();
-          if (k < 0.5) { ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createRadialGradient(mx, my, 0, mx, my, 14); gr.addColorStop(0, `rgba(255,245,200,${1 - k * 2})`); gr.addColorStop(1, 'rgba(255,140,40,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(mx, my, 14, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+          // the muzzle (a field gun's: the 18-pounder's, about 1.5 m ahead of the axle and 1 m up, at its drawn scale)
+          const d = iso(e.hx, e.hy), dl = Math.hypot(d.x, d.y) || 1, ux = d.x / dl, uy = d.y / dl, reach = e.gun ? 0.42 : 0.33;
+          const mz = iso(e.x + e.hx * reach, e.y + e.hy * reach), mx = mz.x, my = mz.y - (e.gun ? 17 : 15), t = e.age, wx = (wind && wind.x) || 0.3;
+          const soft = (x, y, r, col, al) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(0.6, `rgba(${col},${al * 0.6})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+          // the blast blows the dust off the ground in front, in a low fan
+          if (e.gun && t < 0.9) { const q = t / 0.9; for (let i = -1; i <= 1; i++) { const a = Math.atan2(uy, ux) + i * 0.5, r = 6 + q * 18; soft(mz.x + Math.cos(a) * r, mz.y + Math.sin(a) * r * 0.6 - q * 3, 5 + q * 9, '150,134,112', 0.3 * (1 - q)); } }
+          // smoke: thrown out ahead of the muzzle in a burst, slowing, then rising, spreading and drifting downwind
+          const n = e.gun ? 7 : 4;
+          for (let i = 0; i < n; i++) {
+            const q = Math.min(1, t / e.life), r1 = h1(i, e.x * 3.1 + e.y), r2 = h1(i, e.y * 2.3 + 1), out = (e.gun ? 10 + r1 * 22 : 6 + r1 * 12) * (1 - Math.pow(1 - Math.min(1, t * 4), 3));
+            const side = (r2 - 0.5) * (e.gun ? 14 : 8) * Math.min(1, t * 3);
+            soft(mx + ux * out - uy * side + wx * q * 14, my + uy * out + ux * side * 0.5 - q * (8 + r2 * 10), (e.gun ? 5 : 3) + q * (e.gun ? 13 : 8) + r1 * 3, '208,205,196', 0.5 * (1 - q) * (1 - q));
+          }
+          // the flash: a tongue of flame out of the muzzle, gone in a few hundredths of a second
+          if (t < 0.08) { const q = t / 0.08; muzzleFlash(ctx, mx, my, ux, uy, (e.gun ? 16 : 12) * (0.7 + q * 0.5), 1 - q * 0.8); }
           continue;
         }
         ctx.fillStyle = `rgba(200,200,190,${0.45 * (1 - k)})`;

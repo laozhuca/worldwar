@@ -974,7 +974,8 @@ function fire(state, u, target, t) {
     if (Math.abs(sx) > 0.05) u.facing = Math.sign(sx);
     if (d > 0.01) { u.hx = (target.x - u.x) / d; u.hy = (target.y - u.y) / d; }
   }
-  state.effects.push({ type: t.burst ? 'tracer' : 'volley', x: u.x, y: u.y, tx: target.x, ty: target.y, age: 0, life: t.burst ? 0.35 : 0.18, team: u.team, n: shots * ammoFactor, deck: u.deck || 0 });
+  // (the effect's life: long enough for the burst's rounds, or the volley's, to strike and their dust to settle)
+  state.effects.push({ type: t.burst ? 'tracer' : 'volley', x: u.x, y: u.y, tx: target.x, ty: target.y, age: 0, life: t.burst ? 0.75 : 0.55, team: u.team, n: shots * ammoFactor, deck: u.deck || 0, mg: u.type === 'mg' });
   state.events.push({ type: t.burst ? 'mg' : 'rifle', x: u.x, y: u.y, id: u.id });
 }
 
@@ -1109,7 +1110,7 @@ function launchShell(state, u, tx, ty) {
   const flight = 1.2 + d * 0.05;
   state.shells.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, t: flight, flight, team: u.team, fromX: u.x, fromY: u.y, incoming: rand() < 0.2 });
   if (d > 0.01) { u.hx = u.aimX = (tx - u.x) / d; u.hy = u.aimY = (ty - u.y) / d; }
-  state.effects.push({ type: 'gunflash', x: u.x, y: u.y, age: 0, life: 0.35, facing: u.facing, hx: u.hx, hy: u.hy });
+  state.effects.push({ type: 'gunflash', x: u.x, y: u.y, age: 0, life: 1.6, facing: u.facing, hx: u.hx, hy: u.hy, gun: true }); // (gun: a field gun's; the life is its smoke's)
   state.events.push({ type: 'artyfire', x: u.x, y: u.y });
 }
 
