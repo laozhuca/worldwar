@@ -180,11 +180,12 @@ R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spo
   G.g.visible = false; R.man.visible = true;
   return c2.toDataURL('image/png');
 };
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1 }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1, legsOut = false }) => {
   R.gunScale = gunScale;
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
+  if (legsOut) for (const n of ['LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']) if (R.bones[n]) R.bones[n].quaternion.identity(); // knees straightened: sat on the ground, legs out before him
   R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
   R.man.updateMatrixWorld(true);
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }

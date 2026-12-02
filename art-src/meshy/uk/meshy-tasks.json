@@ -151,5 +151,19 @@
   "prompts": {
    "mgsit": "A machine gunner sits on the ground behind a heavy machine gun on a low tripod, his legs stretched forward and apart either side of it, leaning forward, both hands gripping the two handles at chest height with his thumbs on the trigger, firing in short bursts, his shoulders shaking with the recoil."
   }
+ },
+ "mg2": {
+  "motion": {
+   "mgelbow": "01a2348c-a225-7522-bc47-7a74a4cb94b9",
+   "mgground": "01a2348c-a65a-75b4-b44c-b41458af5b74"
+  },
+  "anim": {
+   "mgelbow": "01a2348d-22ef-71c7-b7e1-78adfa9080cd",
+   "mgground": "01a2348d-4ebb-71b4-86d0-ef6aa4a8e1f3"
+  },
+  "prompts": {
+   "mgelbow": "A machine gunner lies on his stomach on the ground behind a machine gun, propped up high on his elbows with his chest and shoulders raised well off the ground and his head up looking along the sights, both hands raised gripping the gun's handles in front of his face, firing in short bursts.",
+   "mgground": "A machine gunner sits on the ground behind a low machine gun, his legs stretched out forward along the ground either side of it, leaning forward from the hips with his back bent, both hands gripping the gun's handles at shoulder height, looking along the sights, firing."
+  }
  }
 }

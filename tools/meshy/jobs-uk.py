@@ -67,8 +67,9 @@ for v in 'ab':
     for i, t in enumerate([2.8, 3.6, 1.2, 1.8]): add(f'gunload{i}_{v}', 'gunload', t, v, 'none', carry='shell')
     add(f'ears0_{v}', 'ears', 1.2, v, 'none')
     add(f'mgprone0_{v}', 'mgprone', 1.0, v, 'none', like='prone0_' + v)
-    # the MG's No. 1: kneeling behind the gun, his hands on its grips (placed at a gun drawn 1.235x the men's scale, as the
-    # game draws it, then the gun hidden); the sprite's anchor is the gun's own (its tripod), so the game draws him there
-    for i, t in enumerate([0.8, 1.6, 2.4, 3.2]): add(f'mggun{i}_{v}', 'mgwork', t, v, 'none', carry='mgguide', gunner=True, gunScale=1.2346, size=dict(w=500, h=420, ax=250, ay=300))
+    # the MG's No. 1: sat on the ground behind the gun, legs out either side of it, leaning forward with his hands on its
+    # grips (a Text to Motion clip sat on a chair: his knees straightened and lowered 0.55 m to the ground), placed at a
+    # gun drawn 1.235x the men's scale, as the game draws it, then the gun hidden; the sprite's anchor is the gun's own
+    for i, t in enumerate([0.8, 1.6, 2.4, 3.2]): add(f'mggun{i}_{v}', 'mgground', t, v, 'none', carry='mgguide', gunner=True, gunScale=1.2346, legsOut=True, pit=0.55, ground=True, size=dict(w=500, h=420, ax=250, ay=300))
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')
