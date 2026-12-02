@@ -27,6 +27,7 @@ for f in sorted(os.listdir(src)):
             out = rgb.convert('RGBA'); out.putalpha(a); out.save(vf); n += 1
 # record each new sprite's size, anchor and render scale in the nation's manifest (the variants share their pose's)
 mf = f'{dst}/manifest.json'; man = json.load(open(mf))
+for k in [j for j in jobs if j not in man]: man[k] = {}   # (new poses: added)
 for k in list(man):
     base = k[:-3] if k[-3:] in ('_v1', '_v2') else k
     if base in jobs: j = jobs[base]; man[k] = {'w': j['w'], 'h': j['h'], 'ax': j['ax'], 'ay': j['ay'], 'scale': j['scale']}

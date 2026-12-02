@@ -79,5 +79,19 @@
    "walkport": "A soldier walks forward at a steady pace, holding his rifle diagonally across his chest in both hands: right hand on the grip by his right hip, left hand on the fore-end in front of his left shoulder. A repeating walk cycle.",
    "walkhip": "A soldier advances at a steady walk with his rifle held in both hands at hip level, pointing forward and slightly upward, right hand at the grip, left hand under the fore-end, looking ahead. A repeating walk cycle."
   }
+ },
+ "wire": {
+  "motion": {
+   "wirecross": "01a23433-b6db-749f-b441-6fc90e4b8d8b",
+   "wiresnag": "01a23433-bba6-712f-bc56-8f3237447889"
+  },
+  "anim": {
+   "wirecross": "01a23434-1079-7145-b336-b0231a96191a",
+   "wiresnag": "01a23434-14b8-70b4-8758-0c02c89f281f"
+  },
+  "prompts": {
+   "wirecross": "A soldier picks his way slowly forward through a barbed wire entanglement: hunched forward, he lifts each leg high and steps carefully over the wire, putting his foot down slowly, holding his rifle up across his chest in both hands to keep it clear of the wire. A repeating forward movement.",
+   "wiresnag": "A soldier caught on barbed wire stops, bends down and pulls the wire off his trouser leg with his left hand, holding his rifle in his right hand, then lifts the leg free and steps forward over it."
+  }
  }
 }

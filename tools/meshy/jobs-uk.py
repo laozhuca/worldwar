@@ -10,7 +10,7 @@ X = SCALE / 4
 D = {c['name']: c['duration'] for c in json.load(open('art-src/meshy/uk/uk_clips.json'))}
 jobs = []
 def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, **extra):
-    m = man[name]
+    m = man.get(name) or man['walk0_' + view]   # (a pose the old sprites did not have: a walking man's frame)
     jobs.append(dict(name=name, clip=clip, t=min(t, D[clip] * 0.999), view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE,
                      w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X), **extra))
 PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (the old renderer's figures)
@@ -26,6 +26,10 @@ for v in 'ab':
         # Motion clip ('mantle'): his feet rise 1.42 m and he moves 0.5 m on, the parapet a step ahead of where he starts
         t = 0.4 + 3.2 * i / 7   # (from when his hands are on the edge: the clip opens reaching up)
         add(f'tclimb{i}_{v}', 'mantle', t, v, 'slung', False, pit=1.42, ground=t >= 2.8)
+    # through the wire: picking his way, stooped, high-stepping, the rifle held up (one two-step cycle, 1.67 s), and
+    # stopping to free a leg caught on the barbs (Text to Motion; his feet drift upward over the clips: snapped down)
+    for i in range(8): add(f'wire{i}_{v}', 'wirecross', 0.5 + 1.667 * i / 8, v, 'hands', snap=True)
+    for i, t in enumerate([0.8, 1.3, 1.8, 2.4]): add(f'wiresnag{i}_{v}', 'wiresnag', t, v, 'hands', snap=True)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
     add(f'stand0_{v}', 'smoke', 2.94, v, 'orderL')                                    # at ease, the rifle grounded by his left foot, his left hand on it

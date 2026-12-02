@@ -2592,6 +2592,17 @@ export class Renderer {
           fr = Math.floor((cyc - Math.floor(cyc)) * g[0]) % g[0];
           if (carried && pose === 'walk') pn = s.k === 0 ? 'carrymg' : s.k === 1 ? 'carrytri' : 'walk'; // the gun and its tripod carried
           if (pn === 'walk') { const st = hsh(s.k, 23); pn = st < 0.5 ? 'walk' : st < 0.75 ? 'walks' : 'walkt'; }
+          // in the wire (where he himself stands, man by man): no walking or running through it - he picks his way,
+          // stooped, lifting each leg high over the strands, rifle held up clear of them; every few strides he stops
+          // to free a leg caught on the barbs. The stride is short, and slows with the unit (the wire slows it)
+          if (u.type === 'rifle' && (pose === 'walk' || pose === 'charge') && !carried && this.map) {
+            const wt = tileAt(this.map, s.mx, s.my);
+            if (wt && wt.wire > 0) {
+              const wc = (u.roll || 0) / (0.24 * (0.9 + 0.2 * hsh(k, 2))) + hsh(k, 3), n = Math.floor(wc);
+              if ((n + Math.floor(hsh(k, 29) * 5)) % 5 === 0 && wt.wire > 50) { pn = 'wiresnag'; fr = Math.min(3, Math.floor((wc - n) * 4)); }
+              else { pn = 'wire'; fr = Math.floor((wc - n) * 8) % 8; }
+            }
+          }
         }
         // a crewman still on his way to his place walks there (unless the whole unit is on the move anyway)
         if (s.walkTo && !u.moving && !u.inTrench) {
@@ -2662,7 +2673,7 @@ export class Renderer {
           return;
         }
         if (!this.drawSoldier(ctx, nation, pn, fr, hx, hy, s.x, s.y, { x: s.mx, y: s.my }, vr)
-          && !((pn === 'walks' || pn === 'walkt') && this.drawSoldier(ctx, nation, 'walk', fr, hx, hy, s.x, s.y, null, vr))) drawMan(ctx, s.x, s.y, u.team, pose === 'crawl' ? 'prone' : pose, u.facing, phase + i * 1.7, false);
+          && !((pn === 'walks' || pn === 'walkt' || pn === 'wire' || pn === 'wiresnag') && this.drawSoldier(ctx, nation, 'walk', fr, hx, hy, s.x, s.y, null, vr))) drawMan(ctx, s.x, s.y, u.team, pose === 'crawl' ? 'prone' : pose, u.facing, phase + i * 1.7, false);
       });
       ctx.globalAlpha = 1;
       drawGunNow();
