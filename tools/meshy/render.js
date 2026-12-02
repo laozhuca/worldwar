@@ -106,19 +106,24 @@ R.loadGun = async (url, k = 6.2) => { // (k: model units to metres - the wheels 
   const H = { [-1]: hub(-1), [1]: hub(1) };
   let R0 = 0; for (let i = 0; i < n; i++) { const sd = Math.sign(pos.getZ(i)); if (pos.getZ(i) * sd > 0.75 * maxZ) R0 = Math.max(R0, Math.hypot(pos.getX(i) - H[sd][0], pos.getY(i) - H[sd][1])); }
   const onWheel = (i, side) => pos.getZ(i) * side > 0.7 * maxZ && Math.hypot(pos.getX(i) - H[side][0], pos.getY(i) - H[side][1]) < R0 * 1.04;
-  const parts = { body: [], [-1]: [], [1]: [] };
-  for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let put = 'body'; for (const sd of [-1, 1]) if (onWheel(a, sd) && onWheel(b, sd) && onWheel(c, sd)) put = sd; parts[put].push(a, b, c); }
+  const parts = { body: [], trail: [], [-1]: [], [1]: [] };
+  // the trail: everything behind the breech (the model's +X, beyond the axle by trailFrom), low and narrow, to the spade
+  const axX = (hub(-1)[0] + hub(1)[0]) / 2, trailX = axX + 0.12 * (pos.count ? 1 : 1);
+  for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let put = 'body'; for (const sd of [-1, 1]) if (onWheel(a, sd) && onWheel(b, sd) && onWheel(c, sd)) put = sd;
+    if (put === 'body' && pos.getX(a) > trailX && pos.getX(b) > trailX && pos.getX(c) > trailX) put = 'trail'; parts[put].push(a, b, c); }
   const part = (list) => { const g = new THREE.BufferGeometry(); for (const [k2, v] of Object.entries(geo.attributes)) g.setAttribute(k2, v); g.setIndex(list); const m = new THREE.Mesh(g, mesh.material); m.castShadow = true; return m; };
   if (mesh.material) mesh.material.metalness = 0;
   let minY = Infinity; for (let i = 0; i < n; i++) minY = Math.min(minY, pos.getY(i));
   const ay = (H[-1][1] + H[1][1]) / 2, ax = (H[-1][0] + H[1][0]) / 2; // the axle
   const model = new THREE.Group(); // model units, axle at the origin
   const body = part(parts.body); body.position.set(-ax, -ay, 0); model.add(body);
+  // split trail: two legs from the one, each hinged at the trail's root behind the breech, opened into a V when the gun is laid
+  const legs = [-1, 1].map((sd) => { const g2 = new THREE.Group(), m = part(parts.trail); m.position.set(-trailX, -ay, 0); g2.add(m); g2.position.set(trailX - ax, 0, sd * 0.012); g2.userData.side = sd; model.add(g2); return g2; });
   const wheels = [-1, 1].map((sd) => { const w = new THREE.Group(), m = part(parts[sd]); m.position.set(-H[sd][0], -H[sd][1], 0); w.add(m); w.position.set(H[sd][0] - ax, H[sd][1] - ay, 0); model.add(w); return w; });
   const tilt = new THREE.Group(); tilt.add(model); model.rotation.y = Math.PI / 2; // (its muzzle along -X: turned to +Z)
   tilt.scale.setScalar(k); tilt.position.y = (ay - minY) * k; // the axle at its height above the ground
   const g = new THREE.Group(); g.add(tilt); g.visible = false; scene.add(g);
-  R.gun = { g, tilt, wheels, R0: R0 * k, counts: { body: parts.body.length / 3, wheels: [parts[-1].length / 3, parts[1].length / 3] } };
+  R.gun = { g, tilt, wheels, legs, R0: R0 * k, counts: { body: parts.body.length / 3, trail: parts.trail.length / 3, wheels: [parts[-1].length / 3, parts[1].length / 3] } };
   return R.gun.counts;
 };
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
@@ -173,6 +178,7 @@ R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spo
   G.g.rotation.y = Math.PI - dir * Math.PI / 4; // as the men: heading dir x 45 degrees in map space
   for (const wh of G.wheels) wh.rotation.z = (frame / 8) * (Math.PI * 2 / spokes); // a spoke-pass over the 8 frames
   G.tilt.rotation.x = travel ? 0.22 : 0; // on the march the trail is lifted off the ground, the carriage tipped about its axle
+  for (const l of G.legs) l.rotation.y = travel ? 0 : l.userData.side * 0.3; // the trail split, its legs opened ~17 degrees each side when laid; closed on the march
   const SS = 3, PPM = scale * 45.2548 * 0.195; renderer.setSize(w * SS, h * SS, false);
   Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
   renderer.render(scene, cam);
