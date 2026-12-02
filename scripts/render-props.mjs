@@ -127,16 +127,35 @@ if (isMainThread) {
   const prefix = process.argv[2] || '';
   // a prefix, or /regex/ (e.g. "/trench_m.*_d/" for the damaged trench tiles)
   const re = prefix.startsWith('/') && prefix.endsWith('/') && prefix.length > 2 ? new RegExp(prefix.slice(1, -1)) : null;
-  const todo = jobs().filter((j) => { const n = (j.dir ? j.dir + '/' : '') + j.name; return re ? re.test(n) : n.startsWith(prefix); });
+  let todo = jobs().filter((j) => { const n = (j.dir ? j.dir + '/' : '') + j.name; return re ? re.test(n) : n.startsWith(prefix); });
   const manifests = {};
   const man = (dir) => {
     if (!manifests[dir]) { const p = join(ASSETS, dir, 'manifest.json'); mkdirSync(join(ASSETS, dir), { recursive: true }); manifests[dir] = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {}; }
     return manifests[dir];
   };
+  const saveManifests = () => { for (const [d, m] of Object.entries(manifests)) writeFileSync(join(ASSETS, d, 'manifest.json'), JSON.stringify(Object.fromEntries(Object.keys(m).sort().map((k) => [k, m[k]])), null, 1) + '\n'); };
+  // resuming a run that was cut short (SINCE=<unix seconds>): the images written since then are kept - only their
+  // manifest entries are made again (the size and anchor follow from the scene's bounds) - and the rest rendered
+  if (process.env.SINCE) {
+    const since = +process.env.SINCE * 1000, { statSync } = await import('node:fs');
+    const core = await import('../tools/render3d/core.mjs'), scenes = await import('../tools/render3d/scenes.mjs'), sc2 = await import('../tools/render3d/scenery.mjs');
+    const make = { trench: scenes.trenchScene, wire: scenes.wireScene, trunk: scenes.trunkScene, log: scenes.logScene, debris: scenes.debrisScene, hq: scenes.hqScene, bunker: scenes.bunkerScene, rock: scenes.rockScene, boulder: scenes.boulderScene, crag: scenes.cragScene, boat: scenes.boatScene, boatpiece: scenes.boatPieceScene, clyde: scenes.clydeScene, birch: scenes.birchScene, knoll: scenes.knollScene, scree: scenes.screeScene, bridge: scenes.bridgeScene, hedge: sc2.hedgeScene, scrub: sc2.scrubScene, reeds: sc2.reedsScene, palm: sc2.palmScene, pole: sc2.poleScene, tower: sc2.towerScene, wall: sc2.wallScene, duck: sc2.duckScene, rail: sc2.railScene, setts: sc2.settsScene };
+    const rest = [];
+    for (const j of todo) {
+      const d = j.dir || 'props', f = join(ASSETS, d, j.name + '.png');
+      if (!make[j.kind] || !existsSync(f) || statSync(f).mtimeMs < since) { rest.push(j); continue; }
+      const scale = j.scale || SCALE, k = core.PX_PER_UNIT * scale, [x0, y0, z0, x1, y1, z1] = make[j.kind](...j.args).bounds;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const [sx, sy] = core.project(x, y, z, k); minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy); }
+      man(d)[j.name] = { w: Math.ceil(maxX - minX) + 4, h: Math.ceil(maxY - minY) + 4, ax: Math.ceil(-minX) + 2, ay: Math.ceil(-minY) + 2, scale };
+    }
+    console.log(`kept ${todo.length - rest.length} rendered since then; ${rest.length} to render`);
+    todo = rest; saveManifests();
+  }
   const t0 = Date.now();
   let next = 0, done = 0, bytes = 0;
   const n = Math.max(1, Math.min(cpus().length, todo.length));
-  await new Promise((resolve) => {
+  if (todo.length) await new Promise((resolve) => {
     for (let k = 0; k < n; k++) {
       const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
       const feed = () => { if (next < todo.length) w.postMessage(todo[next++]); else w.terminate(); };
@@ -149,13 +168,14 @@ if (isMainThread) {
         bytes += buf.length;
         done++;
         process.stdout.write(`\r${done}/${todo.length} ${name}                `);
+        if (done % 25 === 0) saveManifests(); // (as it goes: a run cut short keeps what it made)
         if (done === todo.length) resolve();
         feed();
       });
       feed();
     }
   });
-  for (const [d, m] of Object.entries(manifests)) writeFileSync(join(ASSETS, d, 'manifest.json'), JSON.stringify(Object.fromEntries(Object.keys(m).sort().map((k) => [k, m[k]])), null, 1) + '\n');
+  saveManifests();
   console.log(`\nrendered ${todo.length} props (${(bytes / 1024).toFixed(0)} KB) in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 } else {
   const core = await import('../tools/render3d/core.mjs');
