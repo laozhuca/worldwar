@@ -9,7 +9,17 @@ jobs = {j['name']: j for j in json.load(open(sys.argv[3]))} if len(sys.argv) > 3
 dst = f'assets/soldiers/{nation}'
 # a colour balance toward the old sprites' khaki: the render comes out a little short of green and long on blue
 # (old uniforms: G/R 0.90, B/R 0.66; the render 0.84, 0.69).  Measured with tools/meshy - see README.
-GRADE = {'uk': (1.0, 1.07, 0.95)}.get(nation, (1, 1, 1))
+GRADE = {'uk': (1.0, 1.07, 0.95)}.get(nation)
+if GRADE is None:
+    # the other nations: a balance (only - brightness is kept) toward the colours of the sprites they replace, measured
+    # on a few poses before those are overwritten
+    import numpy as np
+    def ratios(p):
+        a = np.asarray(Image.open(p).convert('RGBA')).astype(float); px = a[a[..., 3] > 200][:, :3]; px = px[px.sum(1) > 60]; m = px.mean(0); return m / m[0]
+    poses = [q for q in ('stand0_a', 'walk2_a', 'fire0_b', 'walk5_b') if os.path.exists(f'{dst}/{q}.png') and os.path.exists(f'{src}/{q}.png')]
+    k = sum(ratios(f'{dst}/{q}.png') / ratios(f'{src}/{q}.png') for q in poses) / max(1, len(poses)) if poses else np.ones(3)
+    GRADE = tuple(float(min(1.1, max(0.9, v))) for v in k)
+    print(nation, 'colour balance', [round(v, 3) for v in GRADE])
 def grade(im):
     r, g, b, a = im.split()
     r, g, b = (ch.point(lambda v, k=k: min(255, int(v * k + 0.5))) for ch, k in zip((r, g, b), GRADE))

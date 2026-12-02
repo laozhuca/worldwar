@@ -1,0 +1,4 @@
+# working copies of the art-src/meshy sources (served from here while rendering)
+*.glb
+uk_clips.json
+package-lock.json

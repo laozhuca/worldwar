@@ -16,3 +16,17 @@ The clips are the Meshy animations (presets and Text to Motion), taken out of Me
 full copy of the model) by `export-clips.cjs` and applied to the one rigged model.
 
 `meshy.py` is a small API client (the key comes from the environment's network proxy, never from code).
+
+## The other nations
+
+Each nation's man is made from its reference art (`art-src/soldier-<nation>.webp`) the same way, and animated with
+the British clips (every Meshy rig has the same skeleton, so `uk_clips.json` fits them all, and no motion is bought
+again). The sprite jobs are the British ones (`jobs-uk.py`).
+
+    python3 tools/meshy/make-nation.py germany        # A-pose image, model, remesh, rig -> art-src/meshy/germany/germany_rigged.glb
+    cp art-src/meshy/germany/germany_rigged.glb tools/meshy/
+    node tools/meshy/sprites.cjs germany_rigged.glb /tmp/jobs.json /tmp/out_germany uk_clips.json
+    python3 tools/meshy/install.py /tmp/out_germany germany /tmp/jobs.json && node scripts/pack-atlases.mjs soldiers-germany
+
+`install.py` balances each nation's colours toward the sprites being replaced (measured before it overwrites them).
+The fusiliers marins (`marins`) have no reference art of their own: they are made from the French one, in navy blue.
