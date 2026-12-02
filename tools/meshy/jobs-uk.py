@@ -32,7 +32,7 @@ for v in 'ab':
     for i, t in enumerate([0.8, 1.3, 1.8, 2.4]): add(f'wiresnag{i}_{v}', 'wiresnag', t, v, 'hands', snap=True)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
     for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
-    add(f'stand0_{v}', 'smoke', 2.94, v, 'orderL')                                    # at ease, the rifle grounded by his left foot, his left hand on it
+    add(f'stand0_{v}', 'clean', 0.05, v, 'orderL')                                    # standing up straight at ease, the rifle grounded by his left foot, his left hand on it (the smoking clip stoops)
     add(f'trench0_{v}', 'fire', 1.0, v, pit=PIT)                                        # aiming over the parapet
     add(f'prone0_{v}', 'crawl', 0.0, v, snap=True)
     for i, t in enumerate([1.0, 2.2]): add(f'dig{i}_{v}', 'dig', t, v, 'spade')
