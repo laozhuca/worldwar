@@ -15,7 +15,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/g
   for (const model of models) {
     await p.goto(`http://localhost:${port}/index.html` + (process.env.Q || '')); await p.waitForFunction(() => window.ready);
     console.log(model, JSON.stringify(await p.evaluate(([m, c]) => R.load(m, 'rifle.glb', 1.92, c || null), [model, clips])).slice(0, 120));
-    for (const j of jobs.filter((j) => (j.model || man) === model)) { const url = await p.evaluate((j) => R.frame(j), j); fs.writeFileSync(`${out}/${j.name}.png`, Buffer.from(url.split(',')[1], 'base64')); }
+    if (process.env.GUN) console.log('gun', JSON.stringify(await p.evaluate((u) => R.loadGun(u), process.env.GUN)));
+    for (const j of jobs.filter((j) => (j.model || man) === model)) { const url = await p.evaluate((j) => (j.gun ? R.gunFrame(j) : R.frame(j)), j); fs.writeFileSync(`${out}/${j.name}.png`, Buffer.from(url.split(',')[1], 'base64')); }
   }
   await b.close(); srv.close();
 })();

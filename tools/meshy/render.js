@@ -94,6 +94,33 @@ R.placeProps = (carry) => {
     basis(g, gap.length() > 0.2 ? fwd.clone().addScaledVector(gap.normalize(), 0.25).normalize() : fwd.clone(), rh.clone().lerp(lh, 0.5).addScaledVector(fwd, 0.05));
   }
 };
+// the field gun (a Meshy 18-pounder): one mesh, its two wheels split off (the triangles out at the sides, within the
+// wheel's radius of its hub) so they can turn on the axle; muzzle along +Z, the axle at the origin's height above ground
+R.loadGun = async (url, k = 6.2) => { // (k: model units to metres - the wheels 0.74 m in radius, as the old gun's)
+  const src = (await load(url)).scene; let mesh = null; src.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  const geo = mesh.geometry, pos = geo.attributes.position, n = pos.count;
+  const idx = geo.index ? geo.index.array : Array.from({ length: n }, (_, i) => i);
+  // the wheels: vertices beyond 75% of the half-width; their hub, the centre of those
+  let maxZ = 0; for (let i = 0; i < n; i++) maxZ = Math.max(maxZ, Math.abs(pos.getZ(i)));
+  const hub = (side) => { let x = 0, y = 0, c = 0; for (let i = 0; i < n; i++) if (pos.getZ(i) * side > 0.75 * maxZ) { x += pos.getX(i); y += pos.getY(i); c++; } return [x / c, y / c]; };
+  const H = { [-1]: hub(-1), [1]: hub(1) };
+  let R0 = 0; for (let i = 0; i < n; i++) { const sd = Math.sign(pos.getZ(i)); if (pos.getZ(i) * sd > 0.75 * maxZ) R0 = Math.max(R0, Math.hypot(pos.getX(i) - H[sd][0], pos.getY(i) - H[sd][1])); }
+  const onWheel = (i, side) => pos.getZ(i) * side > 0.7 * maxZ && Math.hypot(pos.getX(i) - H[side][0], pos.getY(i) - H[side][1]) < R0 * 1.04;
+  const parts = { body: [], [-1]: [], [1]: [] };
+  for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let put = 'body'; for (const sd of [-1, 1]) if (onWheel(a, sd) && onWheel(b, sd) && onWheel(c, sd)) put = sd; parts[put].push(a, b, c); }
+  const part = (list) => { const g = new THREE.BufferGeometry(); for (const [k2, v] of Object.entries(geo.attributes)) g.setAttribute(k2, v); g.setIndex(list); const m = new THREE.Mesh(g, mesh.material); m.castShadow = true; return m; };
+  if (mesh.material) mesh.material.metalness = 0;
+  let minY = Infinity; for (let i = 0; i < n; i++) minY = Math.min(minY, pos.getY(i));
+  const ay = (H[-1][1] + H[1][1]) / 2, ax = (H[-1][0] + H[1][0]) / 2; // the axle
+  const model = new THREE.Group(); // model units, axle at the origin
+  const body = part(parts.body); body.position.set(-ax, -ay, 0); model.add(body);
+  const wheels = [-1, 1].map((sd) => { const w = new THREE.Group(), m = part(parts[sd]); m.position.set(-H[sd][0], -H[sd][1], 0); w.add(m); w.position.set(H[sd][0] - ax, H[sd][1] - ay, 0); model.add(w); return w; });
+  const tilt = new THREE.Group(); tilt.add(model); model.rotation.y = Math.PI / 2; // (its muzzle along -X: turned to +Z)
+  tilt.scale.setScalar(k); tilt.position.y = (ay - minY) * k; // the axle at its height above the ground
+  const g = new THREE.Group(); g.add(tilt); g.visible = false; scene.add(g);
+  R.gun = { g, tilt, wheels, R0: R0 * k, counts: { body: parts.body.length / 3, wheels: [parts[-1].length / 3, parts[1].length / 3] } };
+  return R.gun.counts;
+};
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const bone = (re) => Object.values(R.bones).find((b) => re.test(b.name));
 // the rifle: held in both hands (from the right hand toward the left) when they are close enough, else slung on the right shoulder
@@ -140,6 +167,19 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
+R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spokes = 14 }) => {
+  R.man.visible = false; if (R.rifle) R.rifle.visible = false; for (const p of Object.values(R.props)) p.visible = false;
+  const G = R.gun; G.g.visible = true;
+  G.g.rotation.y = Math.PI - dir * Math.PI / 4; // as the men: heading dir x 45 degrees in map space
+  for (const wh of G.wheels) wh.rotation.z = (frame / 8) * (Math.PI * 2 / spokes); // a spoke-pass over the 8 frames
+  G.tilt.rotation.x = travel ? 0.22 : 0; // on the march the trail is lifted off the ground, the carriage tipped about its axle
+  const SS = 3, PPM = scale * 45.2548 * 0.195; renderer.setSize(w * SS, h * SS, false);
+  Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(renderer.domElement, 0, 0, w, h);
+  G.g.visible = false; R.man.visible = true;
+  return c2.toDataURL('image/png');
+};
 R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1 }) => {
   R.gunScale = gunScale;
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
