@@ -1141,7 +1141,7 @@ export class Renderer {
     // this.cinema (set from outside, for filming the game): no bars, labels or markers over the field
     // the low sun at dawn and dusk: shadows point away from it, longer the lower it is
     // rain clouds hide the sun: a shower dims the shadows, heavy rain removes them
-    const tw = this.atmo.twilight(state), overcast = Math.min(1, this.atmo.rain(state) * 1.6);
+    const tw = this.atmo.twilight(state), overcast = Math.min(1, this.atmo.rainShown(state) * 1.6);
     this.sunShadow = tw.lowness > 0.02 && overcast < 0.98
       ? { angle: Math.atan2(-tw.dir[1], -tw.dir[0]), len: 30 + 140 * tw.lowness, alpha: 0.68 * tw.lowness * (1 - this.atmo.darkness(state)) * (1 - overcast) }
       : null;

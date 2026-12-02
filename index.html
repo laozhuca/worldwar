@@ -15,19 +15,19 @@
   {
     "imports": {
       "./src/ai.js": "./src/ai.js?v=c50f2598",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=9bf4688f",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=db0116f4",
       "./src/audio.js": "./src/audio.js?v=3430dc25",
       "./src/battlefields.js": "./src/battlefields.js?v=ac82cb64",
       "./src/campaign.js": "./src/campaign.js?v=db4c1223",
       "./src/config.js": "./src/config.js?v=199509ca",
       "./src/football.js": "./src/football.js?v=61f6015a",
       "./src/game.js": "./src/game.js?v=8f79891d",
-      "./src/main.js": "./src/main.js?v=43e9cdf7",
+      "./src/main.js": "./src/main.js?v=afb04cb8",
       "./src/map.js": "./src/map.js?v=99de9315",
       "./src/model-view.js": "./src/model-view.js?v=50bbd868",
       "./src/path.js": "./src/path.js?v=23c490f7",
       "./src/relief.js": "./src/relief.js?v=74f1dfb1",
-      "./src/render.js": "./src/render.js?v=59fdab8d",
+      "./src/render.js": "./src/render.js?v=c2b68577",
       "./src/save.js": "./src/save.js?v=a1d5bf24",
       "./src/truce.js": "./src/truce.js?v=dbba457c",
       "./src/tutorial.js": "./src/tutorial.js?v=811c9861",
@@ -73,6 +73,7 @@
         <div class="gm-row"><span>Soldier voices</span><div class="gm-speed"><input type="range" class="gm-vol" data-vol="voice" min="0" max="1" step="0.05" aria-label="Soldier voices volume"><b></b></div></div>
         <div class="gm-row"><span>Music</span><div class="gm-speed"><input type="range" class="gm-vol" data-vol="music" min="0" max="1" step="0.05" aria-label="Music volume"><b></b></div></div>
         <div class="gm-row"><span>Sound</span><div class="gm-speed"><input type="range" class="gm-vol" data-vol="sfx" min="0" max="1" step="0.05" aria-label="Sound effects volume"><b></b></div></div>
+        <div class="gm-row"><span>Weather</span><button class="gm-tog" id="gm-weather" title="Rain, snow, blowing dust and mist on the battlefield (the battle itself is the same either way)"></button></div>
         <div class="gm-row"><span>Mute all</span><button class="gm-tog" id="gm-mute"></button></div>
         <button id="gm-help" class="gm-big">Instructions</button>
         <button id="gm-main" class="gm-big gm-quit">Back to main menu</button>
@@ -403,6 +404,6 @@
       setTimeout(function () { fail(''); }, 20000);
     })();
   </script>
-  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=43e9cdf7"></script>
+  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=afb04cb8"></script>
 </body>
 </html>

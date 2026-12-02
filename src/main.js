@@ -448,6 +448,7 @@ function paintGameMenu() {
   const pv = document.getElementById('gm-preview'); if (pv) pv.style.filter = FILM[film] || 'none';
   for (const el of gm.querySelectorAll('.gm-vol')) { const v = sound[el.dataset.vol + 'Vol']; el.value = v; el.style.setProperty('--fill', `${v * 100}%`); el.nextElementSibling.textContent = `${Math.round(v * 100)}%`; el.classList.toggle('muted', sound.muted); }
   const mb = document.getElementById('gm-mute'); mb.textContent = sound.muted ? 'On' : 'Off'; mb.classList.toggle('off', !sound.muted);
+  const wb = document.getElementById('gm-weather'), won = renderer.atmo.weatherOn; wb.textContent = won ? 'On' : 'Off'; wb.classList.toggle('off', !won);
   const L = app.state.campaign && levelById(app.state.campaign.id);
   document.getElementById('gm-sub').textContent = app.state.tutorial ? 'Tutorial' : L ? `${levelTag(L)} · ${L.title}` : app.state.battlefield ? battlefieldOf(app.state.battlefield).name : '';
 }
@@ -485,6 +486,8 @@ byId('gm-speed').addEventListener('input', (e) => setSpeed(+e.target.value)); //
 gm.querySelectorAll('[data-film]').forEach((b) => b.addEventListener('click', () => setFilm(+b.dataset.film)));
 gm.querySelectorAll('.gm-vol').forEach((el) => el.addEventListener('input', () => setLevel(el.dataset.vol, +el.value)));
 byId('gm-mute').addEventListener('click', toggleMute);
+// the weather drawn or not (rain, snow, dust, mist): the player's choice, remembered
+byId('gm-weather').addEventListener('click', () => { const A = renderer.atmo; A.weatherOn = !A.weatherOn; try { localStorage.setItem('ww-weather', A.weatherOn ? 'on' : 'off'); } catch {} paintGameMenu(); });
 byId('m-music').addEventListener('click', toggleMute);
 byId('gm-resume').addEventListener('click', () => closeGameMenu());
 // (a screen opened from the game menu comes back to it: its Back, or saving, returns to the menu over the battle)

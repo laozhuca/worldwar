@@ -35,6 +35,8 @@ export class Atmosphere {
     this.drops = [];
     this.flakes = [];
     this.shake = 0;
+    // the player's choice (the game menu): rain, snowfall, blowing dust and mist drawn or not
+    this.weatherOn = (() => { try { return localStorage.getItem('ww-weather') !== 'off'; } catch { return true; } })();
     // Mud-season showers: rain starts and stops at random; level eases towards 1 while it rains
     this.shower = { raining: false, timer: 30 + Math.random() * 90, level: 0, peak: 1 };
     this.wind = { x: 0.8, y: 0.25 };
@@ -98,6 +100,8 @@ export class Atmosphere {
     if (state.weather) return state.weather.rain || 0; // (a skirmish battlefield's own weather)
     return season.precip === 'showers' ? this.shower.level : 0;
   }
+  /** The rain as drawn: none when the player has turned the weather off (the game menu); the battle is unchanged. */
+  rainShown(state) { return this.weatherOn ? this.rain(state) : 0; }
   /** Winter snowfall strength: heavier and lighter spells. */
   snowfall(state) {
     const t = state.time;
@@ -157,12 +161,12 @@ export class Atmosphere {
     }
     sh.level += ((sh.raining ? sh.peak : 0) - sh.level) * Math.min(1, simDt / 6); // fades in and out over a few seconds
     if (sh.level < 0.002) sh.level = 0;
-    const rainAmt = this.rain(state);
+    const rainAmt = this.rainShown(state);
     const W = state.weather;
     if (W && W.wind) { this.wind.x = W.wind.x; this.wind.y = W.wind.y; }
     // snow (or, in the desert, blowing dust: the same specks, tawny and driven flat by the wind)
-    this.dust = !!(W && W.dust > 0.02);
-    const snowAmt = W ? (this.dust ? W.dust * 0.8 : W.snow || 0) : season.precip === 'snow' ? 0.3 + this.snowfall(state) * 0.7 : 0;
+    this.dust = this.weatherOn && !!(W && W.dust > 0.02);
+    const snowAmt = !this.weatherOn ? 0 : W ? (this.dust ? W.dust * 0.8 : W.snow || 0) : season.precip === 'snow' ? 0.3 + this.snowfall(state) * 0.7 : 0;
     const wantFlakes = Math.floor(snowAmt * 360);
     while (this.flakes.length < wantFlakes) this.flakes.push(this.newFlake(r, true));
     if (this.flakes.length > wantFlakes) this.flakes.length = wantFlakes;
@@ -247,9 +251,9 @@ export class Atmosphere {
 
   /** Drawn in world space after units. */
   drawWorld(ctx, state) {
-    // drifting ground mist
+    // drifting ground mist (not when the weather is off)
     const dark = this.darkness(state);
-    const mist = 0.08 + dark * 0.1 + this.golden(state) * 0.03 + this.rain(state) * 0.07;
+    const mist = this.weatherOn ? 0.08 + dark * 0.1 + this.golden(state) * 0.03 + this.rain(state) * 0.07 : 0;
     const tw = this.twilight(state);
     // (only the patches on screen; each a cached soft disc of the mist's colour, stretched flat, not a new gradient)
     const base = dark > 0.3 ? [140, 152, 180] : [196, 204, 214], m = Math.min(0.7, tw.strength * 1.4);
@@ -258,7 +262,7 @@ export class Atmosphere {
     const corners = [[0, 0], [cw, 0], [0, ch], [cw, ch]].map(([x, y]) => V.transformPoint(new DOMPoint(x, y)));
     const vx0 = Math.min(...corners.map((q) => q.x)), vx1 = Math.max(...corners.map((q) => q.x)), vy0 = Math.min(...corners.map((q) => q.y)), vy1 = Math.max(...corners.map((q) => q.y));
     const ga = ctx.globalAlpha;
-    for (const f of this.fog) {
+    for (const f of mist > 0 ? this.fog : []) {
       const p = iso(f.x, f.y);
       const rx = f.r * 48, ry = f.r * 22;
       if (p.x + rx < vx0 || p.x - rx > vx1 || p.y + ry < vy0 || p.y - ry > vy1) continue;
@@ -313,7 +317,7 @@ export class Atmosphere {
     // dawn and dusk: the twilight colour graded over the scene, warm light from the low sun's side
     // of the screen and cool violet shade on the far side
     const tw = this.twilight(state);
-    const sunlit = 1 - Math.min(0.85, this.rain(state) * 1.3); // under rain clouds the low sun's glow fades too
+    const sunlit = 1 - Math.min(0.85, this.rainShown(state) * 1.3); // under rain clouds the low sun's glow fades too
     if (tw.strength * sunlit > 0.01) {
       const [cr, cg, cb] = tw.col, s = tw.strength * sunlit;
       ctx.save();
@@ -340,7 +344,7 @@ export class Atmosphere {
       ctx.fillStyle = h; ctx.fillRect(0, 0, r.vw, r.vh);
       ctx.restore();
     }
-    const rain = this.rain(state);
+    const rain = this.rainShown(state);
     if (rain > 0.01) { ctx.fillStyle = `rgba(40,48,60,${0.18 * rain})`; ctx.fillRect(0, 0, r.vw, r.vh); }
 
     // night: darkness layer with light holes cut out
