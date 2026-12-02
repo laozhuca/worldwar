@@ -2486,7 +2486,9 @@ export class Renderer {
     const drawGunNow = () => { if (!gunDrawn) { gunDrawn = true; if (!this.drawGun3D(ctx, p, u, time) && !this.drawGunArt(ctx, p, u)) this.drawGun(ctx, p, u, time); } };
     if (!useSpr) drawGunNow();
     const carried = u.type === 'mg' && u.order && !(u.packing > 0); // on the move the gun and tripod are on the men's shoulders
-    if (u.type === 'mg' && !carried) {
+    // the gun set up: drawn by depth with its crew - after the men lying behind it when it points towards the camera
+    // (they lie further off), before them when it points away (they lie nearer) - so it is not hidden under them
+    const drawMGNow = () => {
       const { view, mirror } = Renderer.viewFor(u.hx, u.hy);
       const g = iso(u.x + u.hx * 0.12, u.y + u.hy * 0.12);
       let ok = false;
@@ -2497,7 +2499,9 @@ export class Renderer {
         ctx.fillStyle = 'rgba(255,220,120,0.95)';
         ctx.beginPath(); ctx.arc(g.x + (d.x / dl) * 9, g.y + (d.y / dl) * 9 - 4.5, 2 + Math.random() * 2, 0, TAU); ctx.fill();
       }
-    }
+    };
+    const mgSet = u.type === 'mg' && !carried, mgLast = mgSet && useSpr && u.hx + u.hy > 0; // (drawn figures: the gun first, as before)
+    if (mgSet && !mgLast) drawMGNow();
     if (useSpr) {
       // Steps advance with ground actually covered (so men slow their stride in wire and mud) rather than
       // on a clock; each man has his own phase and a slightly different stride, so a squad never marches in lockstep.
@@ -2629,7 +2633,7 @@ export class Renderer {
         }
         else if (pose === 'stand') {
           if ((u.digging || u.burying) && i % 2 === 0) { pn = 'dig'; fr = Math.floor(phase / 2 + i) % 2; }
-          else if (u.type === 'mg') pn = 'prone';
+          else if (u.type === 'mg') pn = 'mgprone'; // (lying at the gun's grips; the old prone pose for armies without it)
           else if (u.target && (u.firing > 0 || u.type === 'rifle')) {
             pn = 'fire';
             // the shot and the bolt: 1 the kick, 2 bolt drawn back, 3 bolt home, 0 aiming (each man a little apart)
@@ -2682,10 +2686,12 @@ export class Renderer {
           return;
         }
         if (!this.drawSoldier(ctx, nation, pn, fr, hx, hy, s.x, s.y, { x: s.mx, y: s.my }, vr)
-          && !((pn === 'walks' || pn === 'walkt' || pn === 'wire' || pn === 'wiresnag') && this.drawSoldier(ctx, nation, 'walk', fr, hx, hy, s.x, s.y, null, vr))) drawMan(ctx, s.x, s.y, u.team, pose === 'crawl' ? 'prone' : pose, u.facing, phase + i * 1.7, false);
+          && !((pn === 'walks' || pn === 'walkt' || pn === 'wire' || pn === 'wiresnag') && this.drawSoldier(ctx, nation, 'walk', fr, hx, hy, s.x, s.y, null, vr))
+          && !(pn === 'mgprone' && this.drawSoldier(ctx, nation, 'prone', 0, hx, hy, s.x, s.y, null, vr))) drawMan(ctx, s.x, s.y, u.team, pose === 'crawl' ? 'prone' : pose, u.facing, phase + i * 1.7, false);
       });
       ctx.globalAlpha = 1;
       drawGunNow();
+      if (mgLast) drawMGNow();
     }
     if (useSpr) { /* figures drawn above */ } else {
     if (pose !== 'trench') {

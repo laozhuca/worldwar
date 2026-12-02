@@ -8,7 +8,7 @@ Sources (models, references, Meshy task ids) are in `art-src/meshy/<nation>/`.
     cd tools/meshy && npm install            # three.js
     cd tools/meshy && python3 -m http.server 8765 &   # serves index.html + render.js
     python3 tools/meshy/jobs-uk.py /tmp/jobs.json      # which clip and moment makes each sprite
-    cp art-src/meshy/uk/{uk_rigged.glb,rifle.glb,uk_clips.json} tools/meshy/   # (served from here; not committed twice)
+    cp art-src/meshy/uk/{uk_rigged.glb,rifle.glb,uk_clips.json} art-src/meshy/props/{vickers,tripod}.glb tools/meshy/   # (served from here; not committed twice)
     node tools/meshy/sprites.cjs uk_rigged.glb /tmp/jobs.json /tmp/out uk_clips.json
     python3 tools/meshy/install.py /tmp/out uk /tmp/jobs.json && node scripts/pack-atlases.mjs soldiers-uk
 

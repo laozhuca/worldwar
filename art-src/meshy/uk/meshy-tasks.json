@@ -107,5 +107,38 @@
    "hangfold": "A soldier walking forward is hit by a bullet, jerks, and slumps forward from the waist over a waist-high fence in front of him: his chest, head and arms hang limp down over it, his knees sag, and he stays hanging there motionless.",
    "hangknee": "A soldier is shot and sinks forward onto a low barbed wire fence, caught on it: he hangs there on his knees with his head, chest and arms slumped forward over the wire, limp and motionless."
   }
+ },
+ "crew": {
+  "motion": {
+   "carry": "01a2345e-3111-7485-b01c-4db71f7c6471",
+   "mgwork": "01a2345e-34e5-72c0-a648-7d50c7e5e89d",
+   "gunload": "01a2345e-3b7b-7251-be42-96a9a61e7338",
+   "ears": "01a2345e-3f9a-7587-a3da-c827d95d5579",
+   "mgprone": "01a2345e-4311-7185-aa3d-e5be9ac4977c"
+  },
+  "anim": {
+   "carry": "01a2345e-97ba-7337-bb5b-8493a429f9e8",
+   "mgwork": "01a2345e-c3e4-7712-907e-0f2ac8b213b1",
+   "gunload": "01a2345e-c7b1-7738-82f0-d190cff88118",
+   "ears": "01a2345e-cbbf-71fd-9b3d-ae3e514494c6",
+   "mgprone": "01a2345e-d022-776f-9d1e-142a8cc53d2c"
+  },
+  "prompts": {
+   "carry": "A soldier walks forward at a steady pace carrying a heavy machine gun balanced on his right shoulder, his right hand up holding it steady, his left arm swinging. A repeating walk cycle.",
+   "mgwork": "A soldier kneels on one knee and works with both hands at a heavy mounting on the ground just in front of him, adjusting it and tightening it, leaning over it.",
+   "gunload": "An artillery loader bends down and picks up a heavy shell from the ground with both hands, lifts it to his chest, steps forward and pushes it into the breech of a field gun in front of him with both hands, then steps back.",
+   "ears": "A soldier crouches down beside a field gun and covers both ears with his hands, his head turned away and shoulders hunched, bracing as the gun fires.",
+   "mgprone": "A machine gunner lies flat on his stomach with both hands forward gripping the two handles of a machine gun in front of his face, firing it, his shoulders shaking with the recoil."
+  }
+ },
+ "props": {
+  "images": {
+   "vickers": "01a2345e-3110-768b-8045-c1e7819ee303",
+   "tripod": "01a2345e-3413-721e-92ec-6452646fc566"
+  },
+  "models": {
+   "vickers": "01a2345e-ccfd-71d1-a78e-6bcfdccdc599",
+   "tripod": "01a2345e-d41f-7774-ad39-91ec410e0530"
+  }
  }
 }

@@ -27,6 +27,10 @@ R.load = async (manUrl, rifleUrl, height = 1.75, clipsUrl = null) => {
   const box = new THREE.Box3().setFromObject(man), s = height / (box.max.y - box.min.y);
   const holder = new THREE.Group(); holder.add(man); man.scale.setScalar(s); man.position.y = -box.min.y * s; scene.add(holder);
   R.man = man; R.holder = holder; R.mixer = new THREE.AnimationMixer(man); R.clips = g.animations; R.bones = {};
+  if (!R.props.vickers && window.WITH_PROPS !== false) {
+    await R.loadProp('vickers', 'vickers.glb', 1.1, { flip: true });                  // a Vickers is 1.1 m long
+    const ts = await R.loadProp('tripod', 'tripod.glb', 0.9, { sy: 0.5 }); R.tripodH = ts.size[1]; // the low Mk IV tripod
+  }
   if (clipsUrl) R.clips = (await (await fetch(clipsUrl)).json()).map((c) => THREE.AnimationClip.parse(c)); // (the motions, kept apart from the model)
   man.traverse((o) => { if (o.isBone) R.bones[o.name] = o; });
   if (rifleUrl) {
@@ -50,6 +54,42 @@ R.load = async (manUrl, rifleUrl, height = 1.75, clipsUrl = null) => {
     spade.matrixAutoUpdate = false; spade.visible = false; scene.add(spade); R.spade = spade;
   }
   return { clips: R.clips.map((a) => [a.name, a.duration]), bones: Object.keys(R.bones), size: [box.min.toArray(), box.max.toArray()] };
+};
+// props: the Vickers gun and its tripod (Meshy models), and a shell (made here), carried or set up
+R.props = {};
+R.loadProp = async (key, url, len, { flip = false, sy = 1 } = {}) => {
+  const r = (await load(url)).scene; r.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (o.material) o.material.metalness = 0; } });
+  const b = new THREE.Box3().setFromObject(r), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  const inner = new THREE.Group(); inner.add(r); r.position.sub(c); if (flip) inner.rotation.y = Math.PI;
+  const k = len / Math.max(sz.x, sz.z); inner.scale.set(k, k * sy, k);
+  const g = new THREE.Group(); g.add(inner); g.matrixAutoUpdate = false; g.visible = false; scene.add(g); R.props[key] = g;
+  return { size: [sz.x * k, sz.y * k * sy, sz.z * k] };
+};
+{ // an 18-pounder shell: brass case, steel body, copper band (along +X)
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb48a3c, metalness: 0.5, roughness: 0.4 }), steel = new THREE.MeshStandardMaterial({ color: 0x5f5d58, metalness: 0.4, roughness: 0.5 });
+  const g = new THREE.Group(), cas = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.28, 12), brass), body = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.2, 12), steel), nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.12, 12), steel);
+  for (const [m, x] of [[cas, -0.16], [body, 0.08], [nose, 0.24]]) { m.rotation.z = -Math.PI / 2; m.position.x = x; m.castShadow = true; g.add(m); }
+  g.matrixAutoUpdate = false; g.visible = false; scene.add(g); R.props.shell = g;
+}
+const basis = (g, x, at) => { const ref = Math.abs(x.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), z = new THREE.Vector3().crossVectors(x, ref).normalize(), y = new THREE.Vector3().crossVectors(z, x); g.matrix.makeBasis(x, y, z).setPosition(at); g.matrixWorldNeedsUpdate = true; };
+R.placeProps = (carry) => {
+  for (const g of Object.values(R.props)) g.visible = false;
+  if (!carry) return;
+  const a = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), up = new THREE.Vector3(0, 1, 0);
+  if (carry === 'mgset') { // the gun set up on its tripod (no man): the tripod on the ground, the gun on its crosshead, pointing ahead
+    const t = R.props.tripod, v = R.props.vickers; t.visible = v.visible = true;
+    basis(t, fwd.clone(), new THREE.Vector3(0, R.tripodH / 2, 0)); basis(v, fwd.clone(), new THREE.Vector3(0, R.tripodH - 0.03, 0).addScaledVector(fwd, 0.1)); return; // (seated on the crosshead)
+  }
+  const w = (n) => wp(R.bones[n]), sh = w('RightShoulder'), arm = w('RightArm'), rh = w('RightHand'), lh = w('LeftHand');
+  if (carry === 'vickers' || carry === 'tripod') { // on the right shoulder, pointing on and a little up, the hand up steadying it
+    const g = R.props[carry]; g.visible = true;
+    const top = arm.clone().lerp(sh, 0.3).add(new THREE.Vector3(0, carry === 'vickers' ? 0.1 : 0.12, 0));
+    basis(g, fwd.clone().multiplyScalar(0.96).addScaledVector(up, carry === 'vickers' ? 0.28 : 0.5).normalize(), top.addScaledVector(fwd, carry === 'vickers' ? 0.12 : 0.02));
+  }
+  if (carry === 'shell') { // in both hands: along the line of the hands when they hold it apart, else pointing ahead
+    const g = R.props.shell; g.visible = true; const gap = lh.clone().sub(rh);
+    basis(g, gap.length() > 0.2 ? fwd.clone().addScaledVector(gap.normalize(), 0.25).normalize() : fwd.clone(), rh.clone().lerp(lh, 0.5).addScaledVector(fwd, 0.05));
+  }
 };
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const bone = (re) => Object.values(R.bones).find((b) => re.test(b.name));
@@ -97,7 +137,7 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0 }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false }) => {
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
@@ -109,13 +149,13 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   R.holder.position.y -= pit;
   if (fwd) { const a = R.holder.rotation.y; R.holder.position.x += Math.sin(a) * fwd; R.holder.position.z += Math.cos(a) * fwd; } // (moved on, the way he faces) // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
-  R.placeRifle(rifle, { flip, grip, bayonet });
+  R.placeRifle(noman ? 'none' : rifle, { flip, grip, bayonet }); R.placeProps(carry); R.man.visible = !noman;
   const SS = 3; renderer.setSize(w * SS, h * SS, false);
   Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
   renderer.render(scene, cam);
   const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(renderer.domElement, 0, 0, w, h);
   const url = c2.toDataURL('image/png'); // (rendered at 3x and scaled down, like the game's other sprites)
-  R.holder.position.set(0, 0, 0); floor.visible = true;
+  R.holder.position.set(0, 0, 0); floor.visible = true; R.man.visible = true;
   return url;
 };
 R.exportClips = async (url, names) => { const g = await load(url); return g.animations.map((a, i) => { a.name = names[i] || a.name; return THREE.AnimationClip.toJSON(a); }); };

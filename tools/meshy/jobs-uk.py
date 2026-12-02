@@ -55,5 +55,17 @@ for v, clip in {0: 'fall_backward', 1: 'fall_forward', 2: 'fall_forward'}.items(
 for d in range(8):
     for f in range(6): add(f'fallw_d{d}_f{f}', 'hangfold', 1.2 + 1.8 * f / 5, 'a', 'none', True, -d * math.pi / 4, like='fall_v1_d0_f0', pit=0.35, ground=True)
     add(f'corpsew_d{d}', 'hangfold', 3.9, 'a', 'none', True, -d * math.pi / 4, like='fall_v1_d0_f0', pit=0.35, ground=True)
+# the MG team and the gun crews: the Vickers and its tripod carried on the shoulder (a walk with a load on the right
+# shoulder, stride 1.1 s), kneeling at a mounting (setting up, packing up, laying planks), the loader (0 stooping for
+# the shell, 1 lifting it, 2 carrying it, 3 ramming it home), hands over ears as the gun fires, and the MG gunner
+# lying at the gun's grips (Text to Motion clips; the gun, the tripod and the shell are props)
+for v in 'ab':
+    for i in range(8):
+        add(f'carrymg{i}_{v}', 'carry', 1.0 + 1.1 * i / 8, v, 'slung', carry='vickers')
+        add(f'carrytri{i}_{v}', 'carry', 1.0 + 1.1 * i / 8, v, 'slung', carry='tripod')
+    for i, t in enumerate([0.8, 1.6, 2.4, 3.2]): add(f'mgwork{i}_{v}', 'mgwork', t, v, 'none')
+    for i, t in enumerate([2.8, 3.6, 1.2, 1.8]): add(f'gunload{i}_{v}', 'gunload', t, v, 'none', carry='shell')
+    add(f'ears0_{v}', 'ears', 1.2, v, 'none')
+    add(f'mgprone0_{v}', 'mgprone', 1.0, v, 'none', like='prone0_' + v)
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')
