@@ -140,7 +140,11 @@ R.placeSpade = (on) => {
 };
 R.placeRifle = (mode, opt = {}) => {
   if (!R.rifle) return; R.rifle.visible = mode !== 'none' && mode !== 'spade'; R.placeSpade(mode === 'spade'); if (mode === 'spade') return; if (R.bayonet) R.bayonet.visible = !!opt.bayonet; if (mode === 'none') return;
-  const rh = wp(bone(/^RightHand$|RightHand$/)), lh = wp(bone(/^LeftHand$|LeftHand$/));
+  // where each hand grips: the palm, some 7.5 cm on from the wrist joint (the hand bone's +Y, toward the fingers) - the
+  // rig has no finger bones, so a rifle through the wrists left the open hands standing off it
+  const palm = (b, d = 0.075) => { const q = new THREE.Quaternion(); b.getWorldQuaternion(q); return wp(b).add(new THREE.Vector3(0, 1, 0).applyQuaternion(q).multiplyScalar(d)); }; // (world units: metres)
+  const RH = bone(/^RightHand$|RightHand$/), LH = bone(/^LeftHand$|LeftHand$/);
+  const rh = palm(RH), lh = palm(LH);
   const flip = opt.flip ? -1 : 1, grip = opt.grip ?? 0.22; // grip: how far along from the centre to the butt the right hand sits (fraction of length)
   let dir, at;
   const a1 = R.holder.rotation.y, ahead = new THREE.Vector3(Math.sin(a1), 0, Math.cos(a1));
