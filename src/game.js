@@ -1066,6 +1066,10 @@ function fallen(state, u, blast, shooter) {
     body.dir = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
     const dur = [0.8, 0.8, 0.9, 1.25, 1.2][kind] * (shooter.kind === 'mg' ? 0.85 : 1);
     body.fall = { k: kind, dur, mg: shooter.kind === 'mg' };
+    // caught on the wire: shot down where he stands in an entanglement, he slumps forward over it and hangs there
+    // (facing the way he was going); the fall above stays for armies without the sprites, and for when the wire goes
+    const wt = tileAt(state.map, x0, y0);
+    if (wt && wt.wire > 0) { const hd = Math.atan2(u.hy || 0, u.hx || 0) || 0; body.hang = { dir: ((Math.round(hd / (Math.PI / 4)) % 8) + 8) % 8 }; }
   }
   body.bleed = blast ? 1.6 : 1; // how big the pool of blood under him grows
   state.decals.push(body);

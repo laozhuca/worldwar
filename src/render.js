@@ -1337,6 +1337,7 @@ export class Renderer {
     const f = Math.min(FRAMES - 1, Math.floor(Math.pow(k, 0.8) * FRAMES));
     let jx = 0;
     if (b.fall.mg && k < 0.45) jx = Math.sin(age * 90) * 1.6 * (1 - k / 0.45); // struck by the burst
+    if (this.hungOnWire(b) && this.drawFrame(ctx, 'soldiers-' + nat, `fallw_d${b.hang.dir}_f${f}`, x + jx, y, 1.35)) return true; // slumping over the wire
     return this.drawFrame(ctx, 'soldiers-' + nat, `fall_v${b.fall.k ?? b.v}_d${b.dir}_f${f}`, x + jx, y, 1.35);
   }
 
@@ -1359,10 +1360,18 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** A man shot down in the wire hangs on it while the wire is there; once it is cut or blown away he lies on the ground. */
+  hungOnWire(b) {
+    if (!b.hang || !this.map) return false;
+    const t = tileAt(this.map, b.x, b.y);
+    return !!(t && t.wire > 0);
+  }
+
   /** One body sprite (anchored on the ground at x, y). */
   drawCorpse(ctx, nat, b, x, y) {
     if (!this.hasArmy(nat)) return false;
     if (b.part) return this.drawFrame(ctx, 'soldiers-' + nat, `part_${b.part}_d${b.part === 'helmet' ? 0 : b.dir}`, x, y, 1.35);
+    if (this.hungOnWire(b) && this.drawFrame(ctx, 'soldiers-' + nat, `corpsew_d${b.hang.dir}`, x, y, 1.35)) return true; // hanging on the wire
     if (b.v != null && this.drawFrame(ctx, 'soldiers-' + nat, `corpse_v${b.v}_d${b.dir}`, x, y, 1.35)) return true;
     const v = b.view ?? (b.dir ?? 0) % 4; // older saves / sprite sheets without corpses
     return this.drawSoldier(ctx, nat, 'dead', 0, [1, 0, -1, 0][v], [0, -1, 0, 1][v], x, y);
