@@ -9,25 +9,38 @@ jobs = {j['name']: j for j in json.load(open(sys.argv[3]))} if len(sys.argv) > 3
 dst = f'assets/soldiers/{nation}'
 # a colour balance toward the old sprites' khaki: the render comes out a little short of green and long on blue
 # (old uniforms: G/R 0.90, B/R 0.66; the render 0.84, 0.69).  Measured with tools/meshy - see README.
-GRADE = {'uk': (1.0, 1.07, 0.95)}.get(nation)
-if GRADE is None:
-    # the other nations: a balance (only - brightness is kept) toward the colours of the sprites they replace, measured
-    # on a few poses before those are overwritten
-    import numpy as np
-    def ratios(p):
-        a = np.asarray(Image.open(p).convert('RGBA')).astype(float); px = a[a[..., 3] > 200][:, :3]; px = px[px.sum(1) > 60]; m = px.mean(0); return m / m[0]
-    poses = [q for q in ('stand0_a', 'walk2_a', 'fire0_b', 'walk5_b') if os.path.exists(f'{dst}/{q}.png') and os.path.exists(f'{src}/{q}.png')]
-    k = sum(ratios(f'{dst}/{q}.png') / ratios(f'{src}/{q}.png') for q in poses) / max(1, len(poses)) if poses else np.ones(3)
-    GRADE = tuple(float(min(1.1, max(0.9, v))) for v in k)
-    print(nation, 'colour balance', [round(v, 3) for v in GRADE])
+# (the same for every nation: it corrects the render's lighting, which is the same for all - matching each nation to its
+# old sprites instead was tried, and their colours, a red fez and all, pulled the uniforms off)
+GRADE = (1.0, 1.07, 0.95)
 def grade(im):
     r, g, b, a = im.split()
     r, g, b = (ch.point(lambda v, k=k: min(255, int(v * k + 0.5))) for ch, k in zip((r, g, b), GRADE))
     return Image.merge('RGBA', (r, g, b, a))
+# brightness and saturation: each nation's own (its old sprites' - their uniforms' look), moved as the British were by
+# the new renders (1.17x as bright, 0.88x as saturated as the old British); measured on a few poses before they are
+# overwritten (or, with OLD=<git revision>, as they were at that revision)
+import numpy as np, subprocess, io
+from PIL import ImageEnhance as IE
+def stats(im):
+    a = np.asarray(im.convert('RGBA')).astype(float) / 255; px = a[a[..., 3] > 0.8][:, :3]; px = px[px.sum(1) > 0.25]
+    mx, mn = px.max(1), px.min(1); return px.mean(), ((mx - mn) / np.maximum(mx, 1e-3)).mean()
+def old(q):
+    if os.environ.get('OLD'): return Image.open(io.BytesIO(subprocess.run(['git', 'show', f"{os.environ['OLD']}:{dst}/{q}.png"], capture_output=True, check=True).stdout))
+    return Image.open(f'{dst}/{q}.png')
+BRIGHT = SAT = 1.0
+if nation != 'uk':
+    poses = [q for q in ('stand0_a', 'walk2_a', 'fire0_b', 'walk5_b', 'charge3_a') if os.path.exists(f'{src}/{q}.png')]
+    o = np.array([stats(old(q)) for q in poses]).mean(0); m = np.array([stats(grade(Image.open(f'{src}/{q}.png'))) for q in poses]).mean(0)
+    BRIGHT = float(np.clip(o[0] * 1.17 / m[0], 0.75, 1.2)); SAT = float(np.clip(o[1] * 0.88 / m[1], 0.8, 1.6))
+    print(nation, 'brightness x%.2f, saturation x%.2f' % (BRIGHT, SAT))
+def tone(im):
+    if BRIGHT == SAT == 1.0: return im
+    rgb, a = im.convert('RGB'), im.getchannel('A'); rgb = IE.Color(IE.Brightness(rgb).enhance(BRIGHT)).enhance(SAT)
+    out = rgb.convert('RGBA'); out.putalpha(a); return out
 n = 0
 for f in sorted(os.listdir(src)):
     if not f.endswith('.png'): continue
-    im = grade(Image.open(os.path.join(src, f)).convert('RGBA')); im.save(os.path.join(dst, f)); n += 1
+    im = tone(grade(Image.open(os.path.join(src, f)).convert('RGBA'))); im.save(os.path.join(dst, f)); n += 1
     base = f[:-4]
     for v, (bright, sat) in {1: (0.88, 0.9), 2: (1.08, 0.72)}.items():
         vf = f'{dst}/{base}_v{v}.png'

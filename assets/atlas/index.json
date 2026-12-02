@@ -2,13 +2,13 @@
  "props-bare": 13,
  "props-snow": 8,
  "units": 10,
- "soldiers-austria": 6,
- "soldiers-france": 6,
- "soldiers-germany": 8,
- "soldiers-italy": 6,
- "soldiers-marins": 6,
- "soldiers-ottoman": 6,
- "soldiers-russia": 6,
+ "soldiers-austria": 26,
+ "soldiers-france": 26,
+ "soldiers-germany": 28,
+ "soldiers-italy": 26,
+ "soldiers-marins": 26,
+ "soldiers-ottoman": 26,
+ "soldiers-russia": 26,
  "soldiers-uk": 28,
- "soldiers-usa": 6
+ "soldiers-usa": 26
 }

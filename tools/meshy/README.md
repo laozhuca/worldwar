@@ -28,5 +28,6 @@ again). The sprite jobs are the British ones (`jobs-uk.py`).
     node tools/meshy/sprites.cjs germany_rigged.glb /tmp/jobs.json /tmp/out_germany uk_clips.json
     python3 tools/meshy/install.py /tmp/out_germany germany /tmp/jobs.json && node scripts/pack-atlases.mjs soldiers-germany
 
-`install.py` balances each nation's colours toward the sprites being replaced (measured before it overwrites them).
+`install.py` gives every nation the British colour balance (it corrects the render's lighting), and each its old
+sprites' brightness and saturation, moved as the British ones were (measured before they are overwritten).
 The fusiliers marins (`marins`) have no reference art of their own: they are made from the French one, in navy blue.
