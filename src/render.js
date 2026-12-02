@@ -228,11 +228,20 @@ export class Renderer {
     // the frame list is always revalidated, and the sheets are fetched by content version, so an update
     // never pairs a cached old sheet with new frames
     const p = retry(() => fetch(base + group + '.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }))
-      .then((meta) => Promise.all(Array.from({ length: meta.sheets }, (_, i) => retry((n) => loadImage(`${base}${group}-${i}.webp?v=${meta.v || 0}${n ? '&r=' + n : ''}`))))
-        .then((sheets) => {
-          this.atlas[group] = { frames: meta.frames, sheets };
-          if (group.startsWith('props')) this.groundDrawn = false; // redraw the ground with the real props
-        }))
+      .then((meta) => {
+        // each sheet comes full size and at a half and a quarter (scripts/pack-atlases.mjs): the two smaller sets are
+        // loaded now - zoomed out they are all the screen can show - and a full-size sheet only once a closer view
+        // draws from it (until it arrives, the half one stands in)
+        const n = meta.sheets, lods = meta.lods || 1, SFX = ['', 'h', 'q'];
+        const url = (i, l, r) => `${base}${group}-${i}${SFX[l]}.webp?v=${meta.v || 0}${r ? '&r=' + r : ''}`;
+        const A = { frames: meta.frames, lods, url, group, lv: Array.from({ length: lods }, () => new Array(n)), want: Array.from({ length: lods }, () => new Array(n)) };
+        const now = lods > 1 ? [lods - 1, lods - 2] : [0];
+        return Promise.all(now.flatMap((l) => Array.from({ length: n }, (_, i) => { A.want[l][i] = true; return retry((r) => loadImage(url(i, l, r))).then((im) => { A.lv[l][i] = im; }); })))
+          .then(() => {
+            this.atlas[group] = A;
+            if (group.startsWith('props')) this.groundDrawn = false; // redraw the ground with the real props
+          });
+      })
       .catch((e) => { console.warn('Sprite sheet unavailable:', group, e.message); delete this.atlasLoading[group]; });
     this.atlasLoading[group] = p;
     return p;
@@ -252,10 +261,33 @@ export class Renderer {
     const A = this.atlas && this.atlas[group], f = A && A.frames[name];
     if (!f) return false;
     const s = k / f.scale;
+    // from the smallest copy of its sheet that still has a pixel for each one on screen (the same picture, a
+    // fraction of the memory and sampling); a finer one not yet loaded is asked for, and the nearest loaded used
+    let L = 0;
+    if (A.lods > 1) {
+      const m = ctx.getTransform(), px = Math.hypot(m.a, m.b) * s * 1.02; // (screen pixels per full-size sheet pixel)
+      L = this.sheetLevel(A, Math.min(A.lods - 1, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0), f.s);
+    }
+    const q = 1 << L;
     if (mirror) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); x = 0; y = 0; }
-    ctx.drawImage(A.sheets[f.s], f.x, f.y, f.w, f.h, x - f.ax * s, y - f.ay * s, f.w * s, f.h * s);
+    ctx.drawImage(A.lv[L][f.s], f.x / q, f.y / q, f.w / q, f.h / q, x - f.ax * s, y - f.ay * s, f.w * s, f.h * s);
     if (mirror) ctx.restore();
     return true;
+  }
+
+  /** The level of sheet i to draw from, wanting level L: that one if loaded (else fetched), meanwhile the nearest loaded. */
+  sheetLevel(A, L, i) {
+    if (A.lv[L][i]) return L;
+    if (!A.want[L][i]) {
+      A.want[L][i] = true;
+      retry((r) => loadImage(A.url(i, L, r))).then((im) => {
+        A.lv[L][i] = im;
+        if (A.group.startsWith('props') && this.hi) this.hi.dirty = true; // (the sharp ground drawn meanwhile: drawn again)
+      }).catch(() => { A.want[L][i] = false; });
+    }
+    for (let l = L - 1; l >= 0; l--) if (A.lv[l][i]) return l;
+    for (let l = L + 1; l < A.lods; l++) if (A.lv[l][i]) return l;
+    return A.lods - 1;
   }
 
   /** Load the PNG textures; until they arrive the vector fallback is drawn. */
@@ -702,7 +734,7 @@ export class Renderer {
     const hw = this.vw / 2 / z, hh = this.vh / 2 / z, xa = this.M * (c.x - hw), xb = this.M * (c.x + hw);
     const v = { x: Math.min(xa, xb) + this.OX, y: c.y - hh + this.OY, w: hw * 2, h: hh * 2 };
     const H = this.hi;
-    if (H && H.k === k && v.x >= H.r.x && v.y >= H.r.y && v.x + v.w <= H.r.x + H.r.w && v.y + v.h <= H.r.y + H.r.h) return; // (still good)
+    if (H && !H.dirty && H.k === k && v.x >= H.r.x && v.y >= H.r.y && v.x + v.w <= H.r.x + H.r.w && v.y + v.h <= H.r.y + H.r.h) return; // (still good)
     // wait for the camera to rest (scrolling or zooming, the coarse image does)
     const key = `${c.x.toFixed(1)}|${c.y.toFixed(1)}|${z.toFixed(3)}`;
     if (key !== this._hiKey) { this._hiKey = key; this._hiAt = now; return; }
@@ -1142,7 +1174,10 @@ export class Renderer {
     ctx.fillRect(0, 0, this.vw, this.vh);
     ctx.setTransform(d * z * this.M, 0, 0, d * z, d * (this.vw / 2 - this.cam.x * z + shx), d * (this.vh / 2 - this.cam.y * z + shy));
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.ground, -this.OX, -this.OY, this.gw, this.gh);
+    // the whole field's image, unless the sharp one of the part in view covers the screen (one full-screen layer, not two)
+    const Hc = this.hi, hw0 = this.vw / 2 / z + 2, hh0 = this.vh / 2 / z + 2, vx0 = Math.min(this.M * (this.cam.x - hw0), this.M * (this.cam.x + hw0)) + this.OX, vy0 = this.cam.y - hh0 + this.OY;
+    const covered = Hc && !Hc.dirty && vx0 >= Hc.r.x && vy0 >= Hc.r.y && vx0 + 2 * hw0 <= Hc.r.x + Hc.r.w && vy0 + 2 * hh0 <= Hc.r.y + Hc.r.h;
+    if (!covered) ctx.drawImage(this.ground, -this.OX, -this.OY, this.gw, this.gh);
     if (this.hi) ctx.drawImage(this.hi.c, this.hi.r.x - this.OX, this.hi.r.y - this.OY, this.hi.r.w, this.hi.r.h); // (the part in view, sharp)
     this.drawSurf(ctx, state.map);
     this.drawBridges(ctx, state.map, state.units);

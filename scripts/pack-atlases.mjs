@@ -3,6 +3,9 @@
 //   node scripts/pack-atlases.mjs
 // Output: assets/atlas/<group>-<n>.webp + assets/atlas/<group>.json
 //   frames[name] = { s: sheet index, x, y, w, h, ax, ay, scale }
+// and each sheet at half and a quarter of the size (<group>-<n>h.webp, <group>-<n>q.webp; the same layout scaled -
+// sprites are placed on multiples of 4 pixels so they stay aligned): the game draws from the smallest one that still
+// has a pixel for every pixel on screen, so zoomed out it decodes and samples a quarter or a sixteenth as much
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
@@ -12,7 +15,7 @@ import { createRequire } from 'node:module';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const A = join(root, 'assets');
 const OUT = join(A, 'atlas');
-const SHEET = 2048, PAD = 2, QUALITY = 0.9;
+const SHEET = 2048, PAD = 4, QUALITY = 0.9, LODS = 3; // (full, half, quarter)
 
 const groups = {};
 const props = JSON.parse(readFileSync(join(A, 'props', 'manifest.json'), 'utf8'));
@@ -35,8 +38,9 @@ function pack(items) {
   let sheet = null, x = 0, y = 0, rowH = 0;
   const newSheet = () => { sheet = { items: [], w: 0, h: 0 }; sheets.push(sheet); x = 0; y = 0; rowH = 0; };
   newSheet();
+  const up4 = (v) => Math.ceil(v / 4) * 4; // (every sprite at a multiple of 4: aligned in the half and quarter sheets)
   for (const it of items) {
-    const w = it.w + PAD, h = it.h + PAD;
+    const w = up4(it.w + PAD), h = up4(it.h + PAD);
     if (x + w > SHEET) { x = 0; y += rowH; rowH = 0; }
     if (y + h > SHEET) newSheet();
     it.x = x; it.y = y; it.s = sheets.length - 1;
@@ -67,20 +71,26 @@ for (const [g, items] of Object.entries(groups)) {
   for (let s = 0; s < sheets.length; s++) {
     const sh = sheets[s];
     const payload = sh.items.map((it) => ({ x: it.x, y: it.y, url: 'data:image/png;base64,' + readFileSync(it.file).toString('base64') }));
-    const url = await page.evaluate(async ({ w, h, payload, q }) => {
+    const urls = await page.evaluate(async ({ w, h, payload, q, lods }) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d');
       for (const p of payload) { const i = new Image(); i.src = p.url; await i.decode(); x.drawImage(i, p.x, p.y); }
-      return c.toDataURL('image/webp', q);
-    }, { w: sh.w, h: sh.h, payload, q: QUALITY });
-    const buf = Buffer.from(url.split(',')[1], 'base64');
-    writeFileSync(join(OUT, `${g}-${s}.webp`), buf);
-    total += buf.length;
+      const out = [c.toDataURL('image/webp', q)];
+      // the smaller copies: halved step by step (each a good 2:1 filter)
+      let src = c;
+      for (let l = 1; l < lods; l++) {
+        const d = document.createElement('canvas'); d.width = Math.ceil(w / 2 ** l); d.height = Math.ceil(h / 2 ** l);
+        const dx = d.getContext('2d'); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
+        dx.drawImage(src, 0, 0, src.width / 2, src.height / 2); out.push(d.toDataURL('image/webp', q)); src = d;
+      }
+      return out;
+    }, { w: sh.w, h: sh.h, payload, q: QUALITY, lods: LODS });
+    urls.forEach((url, l) => { const buf = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(join(OUT, `${g}-${s}${['', 'h', 'q'][l]}.webp`), buf); total += buf.length; });
     for (const it of sh.items) frames[it.name] = { s, x: it.x, y: it.y, w: it.w, h: it.h, ax: it.ax, ay: it.ay, scale: it.scale };
   }
   // v: a content hash, added to the sheet URLs so browsers never pair a cached old sheet with new frames
-  const v = createHash('sha1').update(Buffer.concat(sheets.map((_, i) => readFileSync(join(OUT, `${g}-${i}.webp`))))).digest('hex').slice(0, 10);
-  writeFileSync(join(OUT, g + '.json'), JSON.stringify({ sheets: sheets.length, v, frames }) + '\n');
+  const v = createHash('sha1').update(Buffer.concat(sheets.flatMap((_, i) => ['', 'h', 'q'].map((l) => readFileSync(join(OUT, `${g}-${i}${l}.webp`)))))).digest('hex').slice(0, 10);
+  writeFileSync(join(OUT, g + '.json'), JSON.stringify({ sheets: sheets.length, v, lods: LODS, frames }) + '\n');
   index[g] = sheets.length;
   console.log(`${g}: ${items.length} sprites -> ${sheets.length} sheet(s)`);
 }
