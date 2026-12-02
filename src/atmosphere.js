@@ -230,29 +230,42 @@ export class Atmosphere {
     return Math.max(0, 240 - (f.age - 1) * 24);
   }
 
+  /** A disc of colour c ("r,g,b"), opaque at its centre fading to nothing at its rim (as the mist's radial gradient). */
+  softDisc(c) {
+    const C = this._discs || (this._discs = new Map());
+    let d = C.get(c);
+    if (!d) {
+      if (C.size > 12) C.clear();
+      d = document.createElement('canvas'); d.width = d.height = 256;
+      const g = d.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      gr.addColorStop(0, `rgba(${c},1)`); gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 128, 0, TAU); g.fill();
+      C.set(c, d);
+    }
+    return d;
+  }
+
   /** Drawn in world space after units. */
   drawWorld(ctx, state) {
     // drifting ground mist
     const dark = this.darkness(state);
     const mist = 0.08 + dark * 0.1 + this.golden(state) * 0.03 + this.rain(state) * 0.07;
     const tw = this.twilight(state);
+    // (only the patches on screen; each a cached soft disc of the mist's colour, stretched flat, not a new gradient)
+    const base = dark > 0.3 ? [140, 152, 180] : [196, 204, 214], m = Math.min(0.7, tw.strength * 1.4);
+    const c = base.map((v, j) => Math.round(v + (tw.col[j] - v) * m)).join(',');
+    const disc = this.softDisc(c), V = ctx.getTransform().inverse(), cw = ctx.canvas.width, ch = ctx.canvas.height;
+    const corners = [[0, 0], [cw, 0], [0, ch], [cw, ch]].map(([x, y]) => V.transformPoint(new DOMPoint(x, y)));
+    const vx0 = Math.min(...corners.map((q) => q.x)), vx1 = Math.max(...corners.map((q) => q.x)), vy0 = Math.min(...corners.map((q) => q.y)), vy1 = Math.max(...corners.map((q) => q.y));
+    const ga = ctx.globalAlpha;
     for (const f of this.fog) {
       const p = iso(f.x, f.y);
       const rx = f.r * 48, ry = f.r * 22;
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rx);
-      // mist takes on the twilight colours at dawn and dusk
-      const base = dark > 0.3 ? [140, 152, 180] : [196, 204, 214], m = Math.min(0.7, tw.strength * 1.4);
-      const c = base.map((v, j) => Math.round(v + (tw.col[j] - v) * m)).join(',');
-      g.addColorStop(0, `rgba(${c},${mist * f.a})`);
-      g.addColorStop(1, `rgba(${c},0)`);
-      ctx.fillStyle = g;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.scale(1, ry / rx);
-      ctx.translate(-p.x, -p.y);
-      ctx.beginPath(); ctx.arc(p.x, p.y, rx, 0, TAU); ctx.fill();
-      ctx.restore();
+      if (p.x + rx < vx0 || p.x - rx > vx1 || p.y + ry < vy0 || p.y - ry > vy1) continue;
+      ctx.globalAlpha = ga * mist * f.a; // (mist takes on the twilight colours at dawn and dusk)
+      ctx.drawImage(disc, p.x - rx, p.y - ry, rx * 2, ry * 2);
     }
+    ctx.globalAlpha = ga;
     // flares
     for (const f of this.flares) {
       const p = iso(f.x, f.y);
@@ -344,6 +357,7 @@ export class Atmosphere {
       for (const s of lights) {
         const p = r.mapToScreen(s.x, s.y, s.z);
         const rad = s.rad * z;
+        if (p.x + rad < 0 || p.x - rad > r.vw || p.y + rad < 0 || p.y - rad > r.vh) continue; // (off screen)
         const g = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
         g.addColorStop(0, `rgba(0,0,0,${Math.min(1, s.s)})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -363,6 +377,7 @@ export class Atmosphere {
       if (strength < 0.01) continue;
       const p = r.mapToScreen(s.x, s.y, s.z);
       const rad = s.rad * z * 0.7;
+      if (p.x + rad < 0 || p.x - rad > r.vw || p.y + rad < 0 || p.y - rad > r.vh) continue;
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
       g.addColorStop(0, s.warm ? `rgba(255,150,60,${strength})` : `rgba(220,230,255,${strength * 0.7})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -384,16 +399,20 @@ export class Atmosphere {
     if (this.dust && state.weather) { ctx.fillStyle = `rgba(170,140,96,${0.22 * state.weather.dust})`; ctx.fillRect(0, 0, r.vw, r.vh); } // a dust haze
     if (this.flakes.length) {
       ctx.fillStyle = this.dust ? 'rgba(196,168,120,0.6)' : 'rgba(235,240,246,0.75)';
-      for (const k of this.flakes) { ctx.beginPath(); ctx.arc(k.x, k.y, k.s, 0, TAU); ctx.fill(); }
+      ctx.beginPath(); for (const k of this.flakes) { ctx.moveTo(k.x + k.s, k.y); ctx.arc(k.x, k.y, k.s, 0, TAU); } ctx.fill(); // (one fill for them all)
     }
 
     // film grain
-    if (!this.grainPattern) this.grainPattern = ctx.createPattern(this.noise, 'repeat');
+    // (the noise tiled once into a sheet a tile larger than the screen, then drawn each frame at a random offset: the same
+    // jittering grain as a pattern fill of the whole screen, at the cost of one plain image)
+    const gw = Math.ceil(r.vw) + 160, gh = Math.ceil(r.vh) + 160, G = this.grainSheet || (this.grainSheet = document.createElement('canvas'));
+    if (G.width !== gw || G.height !== gh) {
+      G.width = gw; G.height = gh;
+      const gc = G.getContext('2d'); gc.fillStyle = gc.createPattern(this.noise, 'repeat'); gc.fillRect(0, 0, gw, gh);
+    }
     ctx.save();
     ctx.globalAlpha = 0.5;
-    ctx.translate(Math.random() * 160, Math.random() * 160);
-    ctx.fillStyle = this.grainPattern;
-    ctx.fillRect(-160, -160, r.vw + 320, r.vh + 320);
+    ctx.drawImage(G, Math.random() * 160 - 160, Math.random() * 160 - 160);
     ctx.restore();
   }
 }
