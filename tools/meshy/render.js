@@ -76,9 +76,12 @@ R.placeProps = (carry) => {
   for (const g of Object.values(R.props)) g.visible = false;
   if (!carry) return;
   const a = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), up = new THREE.Vector3(0, 1, 0);
-  if (carry === 'mgset') { // the gun set up on its tripod (no man): the tripod on the ground, the gun on its crosshead, pointing ahead
-    const t = R.props.tripod, v = R.props.vickers; t.visible = v.visible = true;
-    basis(t, fwd.clone(), new THREE.Vector3(0, R.tripodH / 2, 0)); basis(v, fwd.clone(), new THREE.Vector3(0, R.tripodH - 0.03, 0).addScaledVector(fwd, 0.1)); return; // (seated on the crosshead)
+  if (carry === 'mgset' || carry === 'mgguide') { // the gun set up on its tripod: the tripod on the ground, the gun on its crosshead,
+    // pointing ahead, at scale gs (the size the game draws it beside the men); 'mgguide' places it for the gunner only, unseen
+    const t = R.props.tripod, v = R.props.vickers, gs = R.gunScale || 1; t.visible = v.visible = carry === 'mgset';
+    basis(t, fwd.clone(), new THREE.Vector3(0, (R.tripodH / 2) * gs, 0)); basis(v, fwd.clone(), new THREE.Vector3(0, (R.tripodH - 0.03) * gs, 0).addScaledVector(fwd, 0.1 * gs));
+    for (const g of [t, v]) { g.matrix.scale(new THREE.Vector3(gs, gs, gs)); g.matrixWorldNeedsUpdate = true; }
+    return;
   }
   const w = (n) => wp(R.bones[n]), sh = w('RightShoulder'), arm = w('RightArm'), rh = w('RightHand'), lh = w('LeftHand');
   if (carry === 'vickers' || carry === 'tripod') { // on the right shoulder, pointing on and a little up, the hand up steadying it
@@ -137,7 +140,8 @@ R.placeRifle = (mode, opt = {}) => {
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
 // a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1 }) => {
+  R.gunScale = gunScale;
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
@@ -147,7 +151,12 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   R.holder.position.y = 0; floor.visible = ground ?? !pit; // (the ground to cast his shadow on: not while he is down in a trench)
   if (snap) { R.holder.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (his lowest joint just above the ground)
   R.holder.position.y -= pit;
-  if (fwd) { const a = R.holder.rotation.y; R.holder.position.x += Math.sin(a) * fwd; R.holder.position.z += Math.cos(a) * fwd; } // (moved on, the way he faces) // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
+  if (fwd) { const a = R.holder.rotation.y; R.holder.position.x += Math.sin(a) * fwd; R.holder.position.z += Math.cos(a) * fwd; } // (moved on, the way he faces)
+  if (gunner) { // at the gun: his hands (their midpoint) on the Vickers' grips, at the back of the gun, the gun at the origin
+    R.holder.updateMatrixWorld(true); const a = R.holder.rotation.y, f = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+    const mid = wp(R.bones.LeftHand).add(wp(R.bones.RightHand)).multiplyScalar(0.5), grip = f.clone().multiplyScalar((0.1 - 0.5) * gunScale);
+    R.holder.position.x += grip.x - mid.x; R.holder.position.z += grip.z - mid.z;
+  } // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
   R.placeRifle(noman ? 'none' : rifle, { flip, grip, bayonet }); R.placeProps(carry); R.man.visible = !noman;
   const SS = 3; renderer.setSize(w * SS, h * SS, false);

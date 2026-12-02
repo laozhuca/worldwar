@@ -140,5 +140,16 @@
    "vickers": "01a2345e-ccfd-71d1-a78e-6bcfdccdc599",
    "tripod": "01a2345e-d41f-7774-ad39-91ec410e0530"
   }
+ },
+ "mgsit": {
+  "motion": {
+   "mgsit": "01a23475-1a21-73ac-9ae4-ebd9d72be319"
+  },
+  "anim": {
+   "mgsit": "01a23475-9699-7230-8819-ee04a2d653d9"
+  },
+  "prompts": {
+   "mgsit": "A machine gunner sits on the ground behind a heavy machine gun on a low tripod, his legs stretched forward and apart either side of it, leaning forward, both hands gripping the two handles at chest height with his thumbs on the trigger, firing in short bursts, his shoulders shaking with the recoil."
+  }
  }
 }

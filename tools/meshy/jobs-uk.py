@@ -11,8 +11,8 @@ D = {c['name']: c['duration'] for c in json.load(open('art-src/meshy/uk/uk_clips
 jobs = []
 def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, like=None, **extra):
     m = man.get(name) or man[like or 'walk0_' + view]   # (a pose the old sprites did not have: the size of a like one)
-    jobs.append(dict(name=name, clip=clip, t=min(t, D[clip] * 0.999), view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE,
-                     w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X), **extra))
+    size = extra.pop('size', None) or dict(w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X))
+    jobs.append(dict(name=name, clip=clip, t=min(t, D[clip] * 0.999), view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE, **size, **extra))
 PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (the old renderer's figures)
 for v in 'ab':
     for i in range(8):
@@ -67,5 +67,8 @@ for v in 'ab':
     for i, t in enumerate([2.8, 3.6, 1.2, 1.8]): add(f'gunload{i}_{v}', 'gunload', t, v, 'none', carry='shell')
     add(f'ears0_{v}', 'ears', 1.2, v, 'none')
     add(f'mgprone0_{v}', 'mgprone', 1.0, v, 'none', like='prone0_' + v)
+    # the MG's No. 1: kneeling behind the gun, his hands on its grips (placed at a gun drawn 1.235x the men's scale, as the
+    # game draws it, then the gun hidden); the sprite's anchor is the gun's own (its tripod), so the game draws him there
+    for i, t in enumerate([0.8, 1.6, 2.4, 3.2]): add(f'mggun{i}_{v}', 'mgwork', t, v, 'none', carry='mgguide', gunner=True, gunScale=1.2346, size=dict(w=500, h=420, ax=250, ay=300))
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')

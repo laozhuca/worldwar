@@ -2633,7 +2633,14 @@ export class Renderer {
         }
         else if (pose === 'stand') {
           if ((u.digging || u.burying) && i % 2 === 0) { pn = 'dig'; fr = Math.floor(phase / 2 + i) % 2; }
-          else if (u.type === 'mg') pn = 'mgprone'; // (lying at the gun's grips; the old prone pose for armies without it)
+          else if (u.type === 'mg') {
+            pn = 'mgprone'; // (the rest of the team lying by the gun; the old prone pose for armies without it)
+            // No. 1 kneels behind the gun, his hands on its grips: his sprite is anchored on the gun's own point
+            if (s.k === 0 && !u.order) {
+              const g = iso(u.x + u.hx * 0.12, u.y + u.hy * 0.12), f = u.firing > 0 ? 1 + (Math.floor(time * 12) % 2) * 2 : Math.floor(time * 0.7 + u.seed * 3) % 2 ? 0 : 2;
+              if (this.drawSoldier(ctx, nation, 'mggun', f, u.hx, u.hy, g.x, g.y, null, vr)) return;
+            }
+          }
           else if (u.target && (u.firing > 0 || u.type === 'rifle')) {
             pn = 'fire';
             // the shot and the bolt: 1 the kick, 2 bolt drawn back, 3 bolt home, 0 aiming (each man a little apart)
