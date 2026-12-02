@@ -108,9 +108,11 @@ R.loadGun = async (url, k = 6.2) => { // (k: model units to metres - the wheels 
   const onWheel = (i, side) => pos.getZ(i) * side > 0.7 * maxZ && Math.hypot(pos.getX(i) - H[side][0], pos.getY(i) - H[side][1]) < R0 * 1.04;
   const parts = { body: [], trail: [], [-1]: [], [1]: [] };
   // the trail: everything behind the breech (the model's +X, beyond the axle by trailFrom), low and narrow, to the spade
-  const axX = (hub(-1)[0] + hub(1)[0]) / 2, trailX = axX + 0.12 * (pos.count ? 1 : 1);
+  // from its root just behind the axle, and only what lies low there (the trail runs back low; the breech above is not trail)
+  const axX = (hub(-1)[0] + hub(1)[0]) / 2, axY = (hub(-1)[1] + hub(1)[1]) / 2, trailX = axX + 0.03;
+  const low = (i) => pos.getX(i) > trailX && (pos.getY(i) < axY + 0.01 || pos.getX(i) > axX + 0.2);
   for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; let put = 'body'; for (const sd of [-1, 1]) if (onWheel(a, sd) && onWheel(b, sd) && onWheel(c, sd)) put = sd;
-    if (put === 'body' && pos.getX(a) > trailX && pos.getX(b) > trailX && pos.getX(c) > trailX) put = 'trail'; parts[put].push(a, b, c); }
+    if (put === 'body' && low(a) && low(b) && low(c)) put = 'trail'; parts[put].push(a, b, c); }
   const part = (list) => { const g = new THREE.BufferGeometry(); for (const [k2, v] of Object.entries(geo.attributes)) g.setAttribute(k2, v); g.setIndex(list); const m = new THREE.Mesh(g, mesh.material); m.castShadow = true; return m; };
   if (mesh.material) mesh.material.metalness = 0;
   let minY = Infinity; for (let i = 0; i < n; i++) minY = Math.min(minY, pos.getY(i));
@@ -178,7 +180,7 @@ R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spo
   G.g.rotation.y = Math.PI - dir * Math.PI / 4; // as the men: heading dir x 45 degrees in map space
   for (const wh of G.wheels) wh.rotation.z = (frame / 8) * (Math.PI * 2 / spokes); // a spoke-pass over the 8 frames
   G.tilt.rotation.x = travel ? 0.22 : 0; // on the march the trail is lifted off the ground, the carriage tipped about its axle
-  for (const l of G.legs) l.rotation.y = travel ? 0 : l.userData.side * 0.3; // the trail split, its legs opened ~17 degrees each side when laid; closed on the march
+  for (const l of G.legs) l.rotation.y = travel ? 0 : -l.userData.side * 0.3; // the trail split from its root, its legs opened ~17 degrees out to each side when laid; closed on the march
   const SS = 3, PPM = scale * 45.2548 * 0.195; renderer.setSize(w * SS, h * SS, false);
   Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
   renderer.render(scene, cam);
