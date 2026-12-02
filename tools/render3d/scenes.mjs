@@ -264,52 +264,131 @@ export function trenchScene(mask, level, snow, v = 0, dmg = 0) {
 }
 
 // ===================================================================== barbed wire
+/**
+ * A tile of barbed-wire entanglement, as the armies strung it on the Western Front: a double-apron fence - a centre
+ * row of posts (1.2 m, every half tile, ~2.5 m) strung with strands at three heights and laced corner to corner
+ * between them, and on each side an apron of wire sloping from the post tops to short anchor pickets - with a
+ * concertina coil along the front. Every strand carries its barbs. All of it repeats every half tile, so a belt of
+ * tiles runs on unbroken (the variants differ only in their posts - wood or iron screw pickets - and in the coil's
+ * bends inside the tile). Damaged: posts leaning, snapped or down, strands slack, cut and trailing on the ground,
+ * the coil crushed and torn open.
+ * Units: tiles (1 tile ~ 5 m); a along the belt, b across it, z up.
+ */
 export function wireScene(dir, variant, damaged, snow) {
   const seed = variant * 17 + (damaged ? 101 : 0);
   const A = (x, y) => (dir === 'x' ? x : y), B = (x, y) => (dir === 'x' ? y : x);
-  const frames = damaged ? [-0.15 + hash(seed, 1) * 0.2] : [-0.3, 0.3];
-  const zc = damaged ? 0.07 : 0.15, R0 = damaged ? 0.095 : 0.135, pitch = damaged ? 0.12 : 0.1, tube = 0.0032;
-  const legs = [];
-  for (const a0 of frames) {
-    const tilt = damaged ? 0.7 + hash(seed, a0) * 0.5 : 0; // fallen frame leans over
-    const top = 0.36 * (damaged ? 0.55 : 1);
-    legs.push([a0, -0.15, 0, a0 + 0.02, 0.1 + tilt * 0.1, top * (1 - tilt * 0.3)]);
-    legs.push([a0, 0.15, 0, a0 - 0.02, -0.1 + tilt * 0.12, top * (1 - tilt * 0.3)]);
-    if (!damaged) legs.push([a0 - 0.05, 0, 0.19, a0 + 0.05, 0, 0.19]);
-  }
+  const P = 0.5, H = 0.24, AB = 0.34, AZ = 0.045; // post spacing, post height, apron reach and anchor height
+  const COIL_B = 0.2, COIL_Z = 0.07, COIL_R = 0.068, PITCH = 0.05; // the concertina (20 loops a tile)
+  const WIRE = 0.0019, BARB = 0.0045, BARB_R = 0.0013, BARB_SP = 0.045;
+  const iron = variant === 1 && !damaged; // (screw pickets: thinner, iron)
+  const R = (k, j) => hash(seed, k * 13.7 + 3, j);
+  // the elements of one span (from the post at p0 = 0.25 + 0.5k to the next): segments [ax,az,bx,bz... in (a,b,z)], typed
+  const spans = new Map();
+  const topOf = (k) => { // a post's top (damaged: down, snapped or leaning, each post its own way)
+    const p0 = 0.25 + P * k;
+    if (!damaged) return [p0, 0, H + 0.01];
+    const f = R(k, 1);
+    if (f < 0.3) return [p0 + (R(k, 2) - 0.5) * 0.2, (R(k, 3) - 0.5) * 0.35, 0.025]; // down
+    if (f < 0.55) return [p0, 0, H * (0.35 + R(k, 4) * 0.3)]; // snapped
+    return [p0 + (R(k, 5) - 0.5) * 0.08, (R(k, 6) - 0.5) * 0.18, H * 0.92]; // leaning
+  };
+  const spanOf = (k) => {
+    if (spans.has(k)) return spans.get(k);
+    const p0 = 0.25 + P * k, p1 = p0 + P, segs = [];
+    const add = (type, a0, b0, z0, a1, b1, z1, r = WIRE) => segs.push({ type, a0, b0, z0, a1, b1, z1, r });
+    // the post at p0 (the next span draws the one at p1)
+    const top = topOf(k), T1 = top;
+    add('post', p0, 0, -0.01, top[0], top[1], top[2], iron ? 0.0075 : 0.011);
+    for (const sd of [-1, 1]) add('anchor', p0, sd * AB, -0.01, p0, sd * AB, AZ, 0.0055);
+    // a strand from (a0,b0,z0) to (a1,b1,z1) sagging by s in the middle (two segments); damaged: slack to the ground,
+    // and sometimes cut
+    const strand = (a0, b0, z0, a1, b1, z1, sag, j) => {
+      if (damaged) {
+        if (R(k, 20 + j) < 0.3) return; // cut
+        // slack: dragged down and aside, kinked, trailing on the ground in places
+        const pts = [[a0, b0, z0]];
+        for (let i = 1; i < 4; i++) { const f = i / 4; pts.push([a0 + (a1 - a0) * f + (R(k, 80 + j * 5 + i) - 0.5) * 0.06, b0 + (b1 - b0) * f + (R(k, 60 + j * 5 + i) - 0.5) * 0.2, Math.max(0.005, z0 + (z1 - z0) * f - (0.05 + R(k, 40 + j * 5 + i) * 0.15) * Math.sin(Math.PI * f))]); }
+        if (R(k, 70 + j) < 0.4) pts.push([a1 + (R(k, 71 + j) - 0.5) * 0.1, b1 + (R(k, 72 + j) - 0.5) * 0.25, 0.006]); // snapped: its end on the ground
+        else pts.push([a1, b1, z1]);
+        for (let i = 0; i + 1 < pts.length; i++) add('wire', ...pts[i], ...pts[i + 1]);
+        return;
+      }
+      const am = (a0 + a1) / 2, bm = (b0 + b1) / 2, zm = Math.max(0.006, (z0 + z1) / 2 - sag);
+      add('wire', a0, b0, z0, am, bm, zm); add('wire', am, bm, zm, a1, b1, z1);
+    };
+    const h1 = topOf(k + 1)[2], hz = (t) => (damaged ? Math.min(t, T1[2] * t / H) : t), hz1 = (t) => (damaged ? Math.min(t, h1 * t / H) : t); // (a strand's height on a snapped post)
+    // the centre fence: three strands, and the lacing corner to corner
+    [0.05, 0.13, 0.21].forEach((z, j) => strand(p0, 0, hz(z), p1, 0, hz1(z), 0.01, j));
+    strand(p0, 0, hz(0.03), p1, 0, hz1(0.22), 0.006, 3); strand(p0, 0, hz(0.22), p1, 0, hz1(0.03), 0.006, 4);
+    // the aprons: a wire from the post top down to each anchor, and strands along each apron
+    for (const sd of [-1, 1]) {
+      if (!(damaged && R(k, 7 + sd) < 0.35)) add('wire', T1[0], T1[1], T1[2] - 0.006, p0, sd * AB, AZ - 0.004);
+      [0.35, 0.7].forEach((t, j) => strand(p0, sd * AB * t, hz(H + (AZ - H) * t), p1, sd * AB * t, hz1(H + (AZ - H) * t), 0.008, 10 + j * 2 + (sd > 0 ? 1 : 0)));
+    }
+    const out = { segs, p0 };
+    spans.set(k, out); return out;
+  };
+  // distance to a segment, with its barbs (a twisted pair of short spikes every BARB_SP along it)
+  const segD = (g, a, b, z) => {
+    const da = g.a1 - g.a0, db = g.b1 - g.b0, dz = g.z1 - g.z0, L2 = da * da + db * db + dz * dz, L = Math.sqrt(L2);
+    const t = clamp(((a - g.a0) * da + (b - g.b0) * db + (z - g.z0) * dz) / L2, 0, 1);
+    const qa = a - g.a0 - da * t, qb = b - g.b0 - db * t, qz = z - g.z0 - dz * t, d = Math.hypot(qa, qb, qz);
+    if (g.type !== 'wire') return d - g.r;
+    let dd = d - g.r;
+    if (d < 0.02) { // the barbs nearest: two spikes across the wire, at right angles to it and to each other
+      const s0 = Math.round((t * L) / BARB_SP) * BARB_SP / L;
+      const ca = a - (g.a0 + da * s0), cb = b - (g.b0 + db * s0), cz = z - (g.z0 + dz * s0);
+      const ua = da / L, ub = db / L, uz = dz / L;
+      // n1: across the wire, level; n2: across both
+      let n1a = -ub, n1b = ua, n1z = 0; const n1l = Math.hypot(n1a, n1b) || 1; n1a /= n1l; n1b /= n1l; if (Math.hypot(ua, ub) < 0.2) { n1a = 1; n1b = 0; }
+      const n2a = ub * n1z - uz * n1b, n2b = uz * n1a - ua * n1z, n2z = ua * n1b - ub * n1a;
+      const spike = (na, nb, nz) => { const along = ca * ua + cb * ub + cz * uz, s = clamp(ca * na + cb * nb + cz * nz, -BARB, BARB);
+        return Math.hypot(ca - na * s - ua * along * 0.6, cb - nb * s - ub * along * 0.6, cz - nz * s - uz * along * 0.6) - BARB_R; };
+      dd = Math.min(dd, spike(n1a, n1b, n1z), spike(n2a, n2b, n2z));
+    }
+    return dd;
+  };
+  const spanNear = (a) => { const k = Math.floor((a - 0.25) / P); return [spanOf(k - 1), spanOf(k), spanOf(k + 1)]; };
+  const parts = (a, b, z) => { // nearest wire, post (wood or iron) and anchor
+    let w = 1, p = 1;
+    if (Math.abs(b) > AB + 0.06 || z > H + 0.05) return { w, p };
+    for (const S of spanNear(a)) for (const g of S.segs) {
+      if (g.type === 'wire') { const lo = Math.min(g.a0, g.a1) - 0.03, hi = Math.max(g.a0, g.a1) + 0.03; if (a < lo || a > hi) continue; w = Math.min(w, segD(g, a, b, z)); }
+      else p = Math.min(p, segD(g, a, b, z));
+    }
+    return { w, p };
+  };
+  // the concertina: loops of wire round an axis along the belt; their bends vary inside the tile only (so it joins on)
   const coil = (a, b, z) => {
-    const c = (z - zc) * (damaged ? 1.5 : 1);
-    const rho = Math.hypot(b, c);
-    const R = R0 * (1 + 0.22 * (vnoise(a * 22 + seed, Math.atan2(c, b) * 1.3, 0) - 0.5));
-    if (Math.abs(rho - R) > 0.05) return Math.abs(rho - R) - 0.04;
-    if (damaged && vnoise(a * 9 + seed, 3, 0) > 0.66) return 0.02;
-    const phi = Math.atan2(c, b) / TAU;
-    const k = Math.round(a / pitch - phi);
-    const da = a - pitch * (phi + k);
-    const wob = (vnoise(k * 1.7 + seed, phi * 5, 1) - 0.5) * pitch * 1.1; // loops are bent and uneven
-    return Math.hypot(rho - R, (da - wob) * 0.9) - tube;
+    const squash = damaged ? 0.45 + R(9, 1) * 0.2 : 1;
+    const c = (z - COIL_Z * squash) / squash, bb = b - COIL_B;
+    const rho = Math.hypot(bb, c);
+    const win = Math.cos(Math.PI * clamp(a, -0.5, 0.5)) ** 2; // 0 at the tile's edges
+    const s = ((a % P) + P) % P;
+    const Rr = COIL_R * (1 + 0.3 * (vnoise(s * 40, Math.atan2(c, bb) * 1.3, 0) - 0.5) + 0.2 * win * (vnoise(a * 30 + seed * 3.1, 5, 1) - 0.5));
+    if (Math.abs(rho - Rr) > 0.04) return Math.abs(rho - Rr) - 0.03;
+    if (damaged && vnoise(a * 9 + seed, 3, 0) > 0.62) return 0.02; // torn open
+    const phi = Math.atan2(c, bb) / TAU, kk = Math.round(a / PITCH - phi), da = a - PITCH * (phi + kk);
+    const wob = (vnoise((((kk % 10) + 10) % 10) * 1.7, phi * 5, 1) - 0.5) * PITCH * 1.6 + win * (vnoise(kk * 2.3 + seed, phi * 4, 2) - 0.5) * PITCH * 0.9; // (the loops bent and crossing, as a concertina's are)
+    return (Math.hypot(rho - Rr, da - wob) - WIRE) * 0.8 * Math.min(1, squash * 1.2);
   };
-  const strand = (a, b, z) => Math.min(Math.hypot(b - 0.01, z - (0.3 - 0.03 * (1 - 4 * a * a)) * (damaged ? 0.5 : 1)), Math.hypot(b + 0.09, z - 0.08 + 0.02 * (1 - 4 * a * a))) - 0.0026;
-  const wood = (x, y, z) => {
-    let d = 1;
-    const a = A(x, y), b = B(x, y);
-    for (const L of legs) d = Math.min(d, sdCapsule(a, b, z, L[0], L[1], L[2], L[3], L[4], L[5], 0.02, 0.016));
-    return d;
-  };
-  const wireD = (x, y, z) => { const a = A(x, y), b = B(x, y); return Math.min(coil(a, b, z), damaged ? 1 : strand(a, b, z)); };
-  const sdf = (x, y, z) => Math.min(z, wood(x, y, z), wireD(x, y, z));
+  const sdf = (x, y, z) => { const a = A(x, y), b = B(x, y), q = parts(a, b, z); return Math.min(z, q.w, q.p, coil(a, b, z)); };
   const shade = (x, y, z, nx, ny, nz) => {
-    const a = A(x, y);
+    const a = A(x, y), b = B(x, y);
     if (Math.abs(a) > 0.5) return { kind: 'none' };
-    const dz = z, dw = wood(x, y, z), dr = wireD(x, y, z);
-    if (dz <= dw && dz <= dr) return { kind: 'catcher' };
-    if (dw < dr && snowAt(x, y, z, nz, snow, 0.55)) return { kind: 'solid', col: C.snow, spec: 0.1 };
-    if (dr <= dw && snow && nz > 0.8 && vnoise(x * 200, y * 200, z * 200) > 0.6) return { kind: 'solid', col: C.snow };
-    if (dw < dr) return { kind: 'solid', col: mix3(C.barkDark, C.bark, fbm(x * 60, y * 60, z * 60)), spec: 0.03 };
-    return { kind: 'solid', col: mix3(C.rust, C.rustLight, fbm(x * 90, y * 90, z * 90, 2)), spec: 0.5, shin: 40, alpha: 0.78 };
+    const q = parts(a, b, z), cw = coil(a, b, z), wire = Math.min(q.w, cw);
+    if (z <= wire && z <= q.p) return { kind: 'catcher' };
+    if (q.p < wire) { // posts and pickets
+      if (snowAt(x, y, z, nz, snow, 0.5)) return { kind: 'solid', col: C.snow, spec: 0.1 };
+      if (iron || Math.abs(b) > AB - 0.02) return { kind: 'solid', col: mix3([0.16, 0.12, 0.1], C.rust, fbm(x * 80, y * 80, z * 80, 2)), spec: 0.25, shin: 20 };
+      return { kind: 'solid', col: mix3(C.post, C.woodDark, fbm(x * 60, y * 60, z * 60) * 0.7), spec: 0.03 }; // (weathered timber)
+    }
+    if (snow && nz > 0.75 && vnoise(x * 220, y * 220, z * 220) > 0.62) return { kind: 'solid', col: C.snow };
+    const n = fbm(x * 90, y * 90, z * 90, 2); // (old iron: dark oxide, rust breaking through)
+    return { kind: 'solid', col: n < 0.5 ? mix3([0.13, 0.09, 0.07], C.rust, n * 2) : mix3(C.rust, C.rustLight, (n - 0.5) * 1.4), spec: 0.35, shin: 30, alpha: 0.9 };
   };
-  const ext = dir === 'x' ? [-0.52, -0.3, 0.52, 0.45] : [-0.3, -0.52, 0.45, 0.52];
-  return { bounds: [ext[0], ext[1], -0.01, ext[2], ext[3], 0.38], sdf, shade, supersample: 4 };
+  const ext = dir === 'x' ? [-0.52, -0.42, 0.52, 0.42] : [-0.42, -0.52, 0.42, 0.52];
+  return { bounds: [ext[0], ext[1], -0.01, ext[2], ext[3], H + 0.04], sdf, shade, supersample: 4 };
 }
 
 // ===================================================================== stumps & dead trees
