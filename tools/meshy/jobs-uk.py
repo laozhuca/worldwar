@@ -16,11 +16,11 @@ def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, **extra):
 PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (the old renderer's figures)
 for v in 'ab':
     for i in range(8):
-        add(f'walk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung')
+        add(f'walk{i}_{v}', 'walkhip', 1.0 + 1.3 * i / 8, v, 'hands', bayonet=True)       # rifle carried low in both hands (one stride: 1.3 s)
         add(f'walks{i}_{v}', 'walkfire', 1.2 * i / 8, v, 'forward', bayonet=True)     # (one stride of the walking fire, rifle levelled, bayonet fixed)
-        add(f'walkt{i}_{v}', 'walk_basic', D['walk_basic'] * i / 8, v, 'slung')       # (a third gait)
+        add(f'walkt{i}_{v}', 'walkport', 1.0 + 1.2667 * i / 8, v, 'hands', bayonet=True)  # (a third gait: the rifle up at the ready; stride 1.27 s)
         add(f'charge{i}_{v}', 'charge', D['charge'] * i / 8, v, 'forward', bayonet=True)
-        add(f'twalk{i}_{v}', 'walk', D['walk'] * i / 8, v, 'slung', pit=TWALK)        # along the trench floor
+        add(f'twalk{i}_{v}', 'walkhip', 1.0 + 1.3 * i / 8, v, 'hands', bayonet=True, pit=TWALK)   # along the trench floor
         # climbing out (and, played backwards, in), in two parts: up the wall face - hands flat on the parapet at chest
         # height, pushing himself up - then over the edge - a knee on top, up onto his feet on the ground. A Text to
         # Motion clip ('mantle'): his feet rise 1.42 m and he moves 0.5 m on, the parapet a step ahead of where he starts

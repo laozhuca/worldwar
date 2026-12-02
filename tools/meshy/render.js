@@ -72,6 +72,10 @@ R.placeRifle = (mode, opt = {}) => {
     const [rear, front] = rh.dot(ahead) <= lh.dot(ahead) ? [rh, lh] : [lh, rh];
     dir = front.clone().sub(rear).normalize(); at = rear.clone().addScaledVector(dir, grip * 1.13 * flip);
   }
+  else if (mode === 'port') { // at the port: across the chest, from the lower hand (at the small of the butt) up to the higher (muzzle up)
+    const [lo, hi] = rh.y <= lh.y ? [rh, lh] : [lh, rh];
+    dir = hi.clone().sub(lo).normalize(); at = lo.clone().addScaledVector(dir, grip * 1.13 * flip);
+  }
   else if (mode === 'order' || mode === 'orderL') { // grounded: upright, butt on the ground by his foot, that hand round the muzzle end
     const h = mode === 'orderL' ? lh : rh; dir = new THREE.Vector3(0, 1, 0); at = new THREE.Vector3(h.x, 0.565 + 0.02, h.z).addScaledVector(ahead, 0.05);
     if (h.y > 1.2) at.y += h.y - 1.2; // (a hand held higher lifts it off the ground rather than leaving the hand off it)

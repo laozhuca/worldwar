@@ -65,5 +65,19 @@
    "mantle1": "A soldier stands in a trench facing its chest-high wall. He puts both hands flat on top of the wall, jumps and pushes himself up on straight arms until his hips are level with the top, swings his right knee up onto the top, brings his left foot up, and stands up on top of the wall.",
    "mantle2": "A man climbs out of a deep ditch: he places his forearms and hands on the edge at chest height, pulls and pushes his body up and forward over the edge, gets one knee onto the ground above, then the other foot, and rises to stand on the ground above the ditch."
   }
+ },
+ "walk_rifle": {
+  "motion": {
+   "walkport": "01a2340c-743f-717a-997a-d883a4c2759e",
+   "walkhip": "01a2340c-77fe-710a-ade4-e1d6958255aa"
+  },
+  "anim": {
+   "walkport": "01a2340c-cc75-7170-bfb0-84803b190248",
+   "walkhip": "01a2340c-d047-71f0-bfcd-53a33bfe61b4"
+  },
+  "prompts": {
+   "walkport": "A soldier walks forward at a steady pace, holding his rifle diagonally across his chest in both hands: right hand on the grip by his right hip, left hand on the fore-end in front of his left shoulder. A repeating walk cycle.",
+   "walkhip": "A soldier advances at a steady walk with his rifle held in both hands at hip level, pointing forward and slightly upward, right hand at the grip, left hand under the fore-end, looking ahead. A repeating walk cycle."
+  }
  }
 }
