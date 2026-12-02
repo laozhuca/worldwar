@@ -2378,8 +2378,10 @@ export class Renderer {
     const hsh = (k, j) => { const v = Math.sin(u.seed * 1000 + k * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
     const men = [];
     const count = u.type === 'artillery' ? u.men : u.men;
-    // a squad opens out on the move (wider still at the charge) and closes up again when it halts, smoothly
-    const spreadTo = moving && u.type === 'rifle' && pose !== 'twalk' ? (pose === 'charge' ? 1.9 : 1.7) : 1; // in a trench they keep close
+    // a rifle squad keeps close in a trench and spreads out in the open: a few paces apart standing, wider on
+    // the move, widest at the charge; it opens and closes smoothly, the men walking to their new places
+    const inTr = (u.inTrench && !u.overTop) || pose === 'trench' || pose === 'twalk';
+    const spreadTo = u.type !== 'rifle' || inTr || u.solo ? 1 : moving ? (pose === 'charge' ? 2.8 : pose === 'crawl' ? 2.4 : 2.5) : 2.2;
     const sdt = Math.min(0.5, Math.max(0, time - (u._spT ?? time)));
     u._spT = time;
     if (!u.climb) u._sp = (u._sp ?? spreadTo) + (spreadTo - (u._sp ?? spreadTo)) * Math.min(1, sdt * 1.5); // held while climbing
@@ -2634,7 +2636,7 @@ export class Renderer {
         // behind), turning now and then; anything to shoot at turns them all back to the front
         let hx = u.hx, hy = u.hy;
         // closing up after a halt: each man walks (not glides) in to his place in the ranks
-        const closing = u.type === 'rifle' && pn === 'stand' && !moving && SP > 1.03;
+        const closing = u.type === 'rifle' && pn === 'stand' && !moving && SP > spreadTo + 0.03;
         if (closing && Math.hypot(s.fx, s.fy) > 0.08) {
           const l = Math.hypot(s.fx, s.fy);
           const cyc = time * 1.1 + hsh(s.k, 3);
