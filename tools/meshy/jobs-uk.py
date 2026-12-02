@@ -9,8 +9,8 @@ SCALE = 8  # render scale (sprite pixels per map pixel at zoom 1): twice the old
 X = SCALE / 4
 D = {c['name']: c['duration'] for c in json.load(open('art-src/meshy/uk/uk_clips.json'))}
 jobs = []
-def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, **extra):
-    m = man.get(name) or man['walk0_' + view]   # (a pose the old sprites did not have: a walking man's frame)
+def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, like=None, **extra):
+    m = man.get(name) or man[like or 'walk0_' + view]   # (a pose the old sprites did not have: the size of a like one)
     jobs.append(dict(name=name, clip=clip, t=min(t, D[clip] * 0.999), view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE,
                      w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X), **extra))
 PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (the old renderer's figures)
@@ -49,5 +49,11 @@ for v, clip in FALL.items():
         for f in range(6): add(f'fall_v{v}_d{d}_f{f}', clip, D[clip] * (0.12 + 0.88 * f / 5), 'a', 'none', False, -d * math.pi / 4)
 for v, clip in {0: 'fall_backward', 1: 'fall_forward', 2: 'fall_forward'}.items():
     for d in range(8): add(f'corpse_v{v}_d{d}', clip, D[clip], 'a', 'none', False, -d * math.pi / 4)
+# shot down in the wire: he slumps forward over it and hangs there, facing the way he was going (Text to Motion: the
+# blow at 1.2 s, folded over by 3.0 s, his feet off the ground, his weight on the wire); lowered 0.35 m to the height
+# of an entanglement; his rifle dropped
+for d in range(8):
+    for f in range(6): add(f'fallw_d{d}_f{f}', 'hangfold', 1.2 + 1.8 * f / 5, 'a', 'none', True, -d * math.pi / 4, like='fall_v1_d0_f0', pit=0.35, ground=True)
+    add(f'corpsew_d{d}', 'hangfold', 3.9, 'a', 'none', True, -d * math.pi / 4, like='fall_v1_d0_f0', pit=0.35, ground=True)
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')

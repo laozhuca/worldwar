@@ -93,5 +93,19 @@
    "wirecross": "A soldier picks his way slowly forward through a barbed wire entanglement: hunched forward, he lifts each leg high and steps carefully over the wire, putting his foot down slowly, holding his rifle up across his chest in both hands to keep it clear of the wire. A repeating forward movement.",
    "wiresnag": "A soldier caught on barbed wire stops, bends down and pulls the wire off his trouser leg with his left hand, holding his rifle in his right hand, then lifts the leg free and steps forward over it."
   }
+ },
+ "hang": {
+  "motion": {
+   "hangfold": "01a2343c-f0ec-7014-baf1-b7b81c00c930",
+   "hangknee": "01a2343c-f505-7138-80d8-59703867489c"
+  },
+  "anim": {
+   "hangfold": "01a2343d-4a14-77cf-861d-2eb44ae72248",
+   "hangknee": "01a2343d-4ed4-71ee-bc65-3225c0d29d97"
+  },
+  "prompts": {
+   "hangfold": "A soldier walking forward is hit by a bullet, jerks, and slumps forward from the waist over a waist-high fence in front of him: his chest, head and arms hang limp down over it, his knees sag, and he stays hanging there motionless.",
+   "hangknee": "A soldier is shot and sinks forward onto a low barbed wire fence, caught on it: he hangs there on his knees with his head, chest and arms slumped forward over the wire, limp and motionless."
+  }
  }
 }
