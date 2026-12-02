@@ -13,6 +13,7 @@ def add(name, clip, t, view='a', rifle='hands', inPlace=True, rot=0.0, like=None
     m = man.get(name) or man[like or 'walk0_' + view]   # (a pose the old sprites did not have: the size of a like one)
     size = extra.pop('size', None) or dict(w=round(m['w'] * X), h=round(m['h'] * X), ax=round(m['ax'] * X), ay=round(m['ay'] * X))
     jobs.append(dict(name=name, clip=clip, t=min(t, D[clip] * 0.999), view=view, rifle=rifle, inPlace=inPlace, rot=rot, scale=SCALE, **size, **extra))
+AIM = math.radians(67.6)   # (the firing clip's rifle, measured off his facing)
 PIT, TWALK = 1.12, 1.22   # in a trench: the parapet this far above his feet (the old renderer's figures)
 for v in 'ab':
     for i in range(8):
@@ -31,9 +32,11 @@ for v in 'ab':
     for i in range(8): add(f'wire{i}_{v}', 'wirecross', 0.5 + 1.667 * i / 8, v, 'hands', snap=True)
     for i, t in enumerate([0.8, 1.3, 1.8, 2.4]): add(f'wiresnag{i}_{v}', 'wiresnag', t, v, 'hands', snap=True)
     for i in range(6): add(f'crawl{i}_{v}', 'crawl', 3.9 * i / 6, v, 'hands', snap=True)
-    for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v)    # 0 aiming, 1 the kick, 2-3 the bolt
+    # aiming (Text to Motion: he stands side-on, his rifle 67.6 degrees off the way the clip faces him): turned so the
+    # rifle points the way he faces in the game
+    for i, t in enumerate([1.0, 1.45, 2.3, 2.8]): add(f'fire{i}_{v}', 'fire', t, v, rot=AIM)    # 0 aiming, 1 the kick, 2-3 the bolt
     add(f'stand0_{v}', 'clean', 0.05, v, 'orderL')                                    # standing up straight at ease, the rifle grounded by his left foot, his left hand on it (the smoking clip stoops)
-    add(f'trench0_{v}', 'fire', 1.0, v, pit=PIT)                                        # aiming over the parapet
+    add(f'trench0_{v}', 'fire', 1.0, v, pit=PIT, rot=AIM)                                        # aiming over the parapet
     add(f'prone0_{v}', 'crawl', 0.0, v, snap=True)
     for i, t in enumerate([1.0, 2.2]): add(f'dig{i}_{v}', 'dig', t, v, 'spade')
     for idle, rifle in (('smoke', 'slung'), ('clean', 'upright'), ('helmet', 'slung')):

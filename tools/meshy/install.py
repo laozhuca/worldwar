@@ -28,7 +28,11 @@ def old(q):
     if os.environ.get('OLD'): return Image.open(io.BytesIO(subprocess.run(['git', 'show', f"{os.environ['OLD']}:{dst}/{q}.png"], capture_output=True, check=True).stdout))
     return Image.open(f'{dst}/{q}.png')
 BRIGHT = SAT = 1.0
-if nation != 'uk':
+# (as measured when each was first installed: kept, so re-rendered poses match the rest)
+TONE = {'germany': (0.84, 1.05), 'france': (1.07, 1.27), 'usa': (0.94, 0.90), 'russia': (0.96, 0.86), 'austria': (0.96, 1.15),
+        'italy': (0.75, 0.97), 'ottoman': (0.80, 1.23), 'marins': (0.75, 1.53)}
+if nation in TONE: BRIGHT, SAT = TONE[nation]
+elif nation != 'uk':
     poses = [q for q in ('stand0_a', 'walk2_a', 'fire0_b', 'walk5_b', 'charge3_a') if os.path.exists(f'{src}/{q}.png')]
     o = np.array([stats(old(q)) for q in poses]).mean(0); m = np.array([stats(grade(Image.open(f'{src}/{q}.png'))) for q in poses]).mean(0)
     BRIGHT = float(np.clip(o[0] * 1.17 / m[0], 0.75, 1.2)); SAT = float(np.clip(o[1] * 0.88 / m[1], 0.8, 1.6))
