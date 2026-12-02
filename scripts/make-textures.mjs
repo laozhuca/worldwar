@@ -1,4 +1,6 @@
-// Generates the game's seamless PNG textures into assets/textures/.
+// Generates the game's seamless textures: PNGs into art-src/textures/ (not committed), then, with
+//   python3 scripts/textures-webp.py
+// the WebP copies the game loads, in assets/textures/.
 // Zero dependencies: periodic fractal noise + a tiny rasteriser + a PNG encoder on node:zlib.
 //   node scripts/make-textures.mjs
 import { deflateSync } from 'node:zlib';
@@ -6,7 +8,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'textures');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'art-src', 'textures');
 mkdirSync(OUT, { recursive: true });
 
 // ---------------------------------------------------------------- PNG encoder
@@ -84,42 +86,52 @@ function fbm(r, periods, persistence = 0.55, sx = 1, sy = 1) {
   };
 }
 
+/** A texture drawn in the units of its nominal size (w x h) but stored at q times the resolution: everything is placed
+ *  and sized as at q = 1, only finer. */
 class Tex {
-  constructor(w, h) { this.w = w; this.h = h; this.d = new Float32Array(w * h * 3); }
+  constructor(w, h, q = 1) { this.q = q; this.w = w * q; this.h = h * q; this.d = new Float32Array(this.w * this.h * 3); }
   fill(fn) {
+    const q = this.q;
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      const c = fn(x / this.w, y / this.h, x, y);
+      const c = fn(x / this.w, y / this.h, x / q, y / q);
       const i = (y * this.w + x) * 3;
       this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2];
     }
   }
-  blend(x, y, c, a) {
+  _blend(x, y, c, a) {
     x = ((x % this.w) + this.w) % this.w; y = ((y % this.h) + this.h) % this.h;
     const i = (y * this.w + x) * 3;
     this.d[i] = lerp(this.d[i], c[0], a); this.d[i + 1] = lerp(this.d[i + 1], c[1], a); this.d[i + 2] = lerp(this.d[i + 2], c[2], a);
   }
+  /** One nominal pixel (q x q stored ones). */
+  blend(x, y, c, a) { const q = this.q; for (let j = 0; j < q; j++) for (let k = 0; k < q; k++) this._blend(Math.floor(x) * q + k, Math.floor(y) * q + j, c, a); }
   add(x, y, c, a) {
-    x = ((x % this.w) + this.w) % this.w; y = ((y % this.h) + this.h) % this.h;
-    const i = (y * this.w + x) * 3;
-    this.d[i] += c[0] * a; this.d[i + 1] += c[1] * a; this.d[i + 2] += c[2] * a;
+    const q = this.q;
+    for (let j = 0; j < q; j++) for (let k = 0; k < q; k++) {
+      let xx = Math.floor(x) * q + k, yy = Math.floor(y) * q + j;
+      xx = ((xx % this.w) + this.w) % this.w; yy = ((yy % this.h) + this.h) % this.h;
+      const i = (yy * this.w + xx) * 3;
+      this.d[i] += c[0] * a; this.d[i + 1] += c[1] * a; this.d[i + 2] += c[2] * a;
+    }
   }
   /** Anti-aliased disc (or ellipse with sy) that wraps around the edges. */
   disc(cx, cy, r, c, alpha = 1, sy = 1) {
+    const q = this.q; cx *= q; cy *= q; r *= q;
     const ry = r * sy;
     for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) {
       for (let x = Math.floor(cx - r - 1); x <= Math.ceil(cx + r + 1); x++) {
         const dx = (x + 0.5 - cx) / r, dy = (y + 0.5 - cy) / ry;
         const d = Math.sqrt(dx * dx + dy * dy) * r;
         const cov = clamp(r + 0.5 - d);
-        if (cov > 0) this.blend(x, y, c, cov * alpha);
+        if (cov > 0) this._blend(x, y, c, cov * alpha);
       }
     }
   }
   line(x0, y0, x1, y1, width, c, alpha = 1) {
-    const len = Math.hypot(x1 - x0, y1 - y0);
+    const q = this.q, len = Math.hypot(x1 - x0, y1 - y0) * q;
     const n = Math.max(1, Math.ceil(len * 1.5));
-    const r = Math.max(0.5, width / 2), a = alpha * Math.min(1, width) / 1.5;
-    for (let i = 0; i <= n; i++) this.disc(lerp(x0, x1, i / n), lerp(y0, y1, i / n), r, c, a);
+    const r = Math.max(0.5, width * q / 2), a = alpha * Math.min(1, width * q) / 1.5;
+    for (let i = 0; i <= n; i++) this.disc(lerp(x0, x1, i / n), lerp(y0, y1, i / n), r / q, c, a);
   }
   save(name) {
     const out = Buffer.alloc(this.w * this.h * 4);
@@ -139,12 +151,14 @@ class Tex {
 
 /** Height field with wrap-around bumps; gives textures real relief once lit. */
 class Height {
-  constructor(w, h, fn) {
-    this.w = w; this.h = h; this.d = new Float32Array(w * h);
-    if (fn) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.d[y * w + x] = fn(x / w, y / h);
+  constructor(w, h, fn, q = 1) {
+    this.q = q; this.w = w * q; this.h = h * q; this.d = new Float32Array(this.w * this.h);
+    if (fn) for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) this.d[y * this.w + x] = fn(x / this.w, y / this.h);
   }
-  at(x, y) { x = ((x % this.w) + this.w) % this.w; y = ((y % this.h) + this.h) % this.h; return this.d[y * this.w + x]; }
+  _at(x, y) { x = ((x % this.w) + this.w) % this.w; y = ((y % this.h) + this.h) % this.h; return this.d[y * this.w + x]; }
+  at(x, y) { return this._at(Math.floor(x * this.q + 1e-6), Math.floor(y * this.q + 1e-6)); }
   bump(cx, cy, r, amp, sy = 1) {
+    const q = this.q; cx *= q; cy *= q; r *= q;
     const ry = r * sy;
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
       const dx = (x - cx) / r, dy = (y - cy) / ry, d = dx * dx + dy * dy;
@@ -153,10 +167,11 @@ class Height {
       this.d[yy * this.w + xx] += amp * (1 - d) * (1 - d);
     }
   }
-  /** Directional light from the upper-left: returns 1 on flat ground, more or less on slopes. */
+  /** Directional light from the upper-left: returns 1 on flat ground, more or less on slopes (the slope per nominal pixel). */
   light(x, y, k) {
-    const gx = this.at(x + 1, y) - this.at(x - 1, y), gy = this.at(x, y + 1) - this.at(x, y - 1);
-    return clamp(1 + (gx * 0.7 + gy * 0.7) * -k, 0.35, 1.7);
+    const q = this.q, ix = Math.floor(x * q + 1e-6), iy = Math.floor(y * q + 1e-6);
+    const gx = this._at(ix + 1, iy) - this._at(ix - 1, iy), gy = this._at(ix, iy + 1) - this._at(ix, iy - 1);
+    return clamp(1 + (gx * 0.7 + gy * 0.7) * -k * q, 0.35, 1.7);
   }
   normalize() {
     let lo = Infinity, hi = -Infinity;
@@ -164,12 +179,14 @@ class Height {
     for (let i = 0; i < this.d.length; i++) this.d[i] = (this.d[i] - lo) / (hi - lo || 1);
   }
 }
+// the ground textures are stored at Q times their nominal size (the game shrinks their patterns to match): finer detail
+const Q = 2;
 const lit = (c, s) => (s >= 1 ? mix(c, [c[0] * 1.5 + 25, c[1] * 1.5 + 25, c[2] * 1.5 + 28], (s - 1) * 0.9) : [c[0] * s, c[1] * s, c[2] * s]);
 
 function mud() {
-  const r = rng(11), W = 512, t = new Tex(W, W);
+  const r = rng(11), W = 512, t = new Tex(W, W, Q);
   const n = fbm(r, [4, 8, 16, 32, 64]);
-  const H = new Height(W, W, (u, v) => n(u, v) * 0.9);
+  const H = new Height(W, W, (u, v) => n(u, v) * 0.9, Q);
   for (let i = 0; i < 2600; i++) H.bump(r() * W, r() * W, 2 + r() * r() * 9, (r() - 0.35) * 0.22);
   for (let i = 0; i < 40; i++) { // boot and wheel ruts
     const x = r() * W, y = r() * W, a = r() * Math.PI, l = 20 + r() * 60;
@@ -194,9 +211,9 @@ function mud() {
 }
 
 function earth() {
-  const r = rng(22), W = 512, t = new Tex(W, W);
+  const r = rng(22), W = 512, t = new Tex(W, W, Q);
   const n = fbm(r, [8, 16, 32, 64]);
-  const H = new Height(W, W, (u, v) => n(u, v) * 0.6);
+  const H = new Height(W, W, (u, v) => n(u, v) * 0.6, Q);
   for (let i = 0; i < 2400; i++) H.bump(r() * W, r() * W, 2 + r() * r() * 13, (r() * 0.9 + 0.1) * 0.3);
   H.normalize();
   t.fill((u, v, x, y) => lit(mix([13, 13, 16], [56, 52, 52], H.at(x, y)), H.light(x, y, 20)));
@@ -210,14 +227,14 @@ function earth() {
 }
 
 function snow() {
-  const r = rng(33), W = 512, t = new Tex(W, W);
+  const r = rng(33), W = 512, t = new Tex(W, W, Q);
   const n = fbm(r, [3, 6, 12, 24]);
   const warp = fbm(r, [4, 8]);
-  const H = new Height(W, W, (u, v) => n(u, v) + Math.sin((v * 3 + u + warp(u, v) * 1.6) * Math.PI * 2) * 0.06);
+  const H = new Height(W, W, (u, v) => n(u, v) + Math.sin((v * 3 + u + warp(u, v) * 1.6) * Math.PI * 2) * 0.06, Q);
   for (let i = 0; i < 500; i++) H.bump(r() * W, r() * W, 4 + r() * 16, (r() - 0.4) * 0.12);
   for (let i = 0; i < 30; i++) { // trodden paths
     let x = r() * W, y = r() * W, a = r() * Math.PI * 2;
-    for (let k = 0; k < 30; k++) { H.bump(x, y, 3, -0.06); x += Math.cos(a) * 5; y += Math.sin(a) * 5; a += (r() - 0.5) * 0.4; }
+    for (let k = 0; k < 30; k++) { for (let j = 0; j < 4; j++) H.bump(x + Math.cos(a) * j * 1.25, y + Math.sin(a) * j * 1.25, 3, -0.015); x += Math.cos(a) * 5; y += Math.sin(a) * 5; a += (r() - 0.5) * 0.4; } // (a continuous furrow)
   }
   H.normalize();
   const fine = fbm(r, [64, 128], 0.6);
@@ -234,9 +251,9 @@ function snow() {
 }
 
 function grass() {
-  const r = rng(44), W = 512, t = new Tex(W, W);
+  const r = rng(44), W = 512, t = new Tex(W, W, Q);
   const n = fbm(r, [4, 8, 16, 32]);
-  const H = new Height(W, W, (u, v) => n(u, v) * 0.5);
+  const H = new Height(W, W, (u, v) => n(u, v) * 0.5, Q);
   const tufts = Array.from({ length: 700 }, () => ({ x: r() * W, y: r() * W, s: 4 + r() * 7 }));
   for (const q of tufts) H.bump(q.x, q.y, q.s, 0.25);
   H.normalize();
@@ -260,7 +277,7 @@ function grass() {
 }
 
 function ice() {
-  const r = rng(55), t = new Tex(256, 256);
+  const r = rng(55), t = new Tex(256, 256, Q);
   const n = fbm(r, [4, 8, 16, 32]);
   t.fill((u, v) => mix([118, 130, 148], [192, 202, 218], n(u, v)));
   for (let k = 0; k < 26; k++) {
@@ -277,7 +294,7 @@ function ice() {
 }
 
 function water() {
-  const r = rng(66), t = new Tex(256, 256);
+  const r = rng(66), t = new Tex(256, 256, Q);
   const n = fbm(r, [2, 4, 8, 16]);
   const rip = fbm(r, [8, 16], 0.5, 1, 4);
   t.fill((u, v) => {

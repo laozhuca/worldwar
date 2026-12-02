@@ -8,7 +8,12 @@ import { goals, boardSpot } from './football.js';
 const GIFT_OF = ['r', 'g', 't', 'o']; // (the Christmas Truce: a parcel in red, one in green, a little tree, a string of baubles)
 
 // Ground is rendered supersampled for sharpness when zoomed in (lighter on low-memory devices).
-const GS = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory < 4 ? 1 : 1.5;
+const LOWMEM = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory < 4;
+const BASE_GS = LOWMEM ? 1 : 1.5;
+let GS = BASE_GS; // (the scale being drawn at: the whole field's image, or a sharper one of the part in view)
+// zoomed in, the part of the field in view is drawn again at the screen's own resolution (up to HI_MAX image pixels per
+// world pixel), over the whole field's image: sharp ground however close the camera is
+const HI_MAX = LOWMEM ? 2 : 4, HI_PIXELS = LOWMEM ? 12e6 : 40e6;
 function supersample(ctx) {
   if (ctx.__gs) return ctx;
   const st = ctx.setTransform.bind(ctx);
@@ -18,6 +23,8 @@ function supersample(ctx) {
 }
 
 const TAU = Math.PI * 2;
+/** The textures' nominal widths (the size the ground is drawn for; the files may be finer). */
+const TEX_SIZE = { mud: 512, earth: 512, snow: 512, grass: 512, ice: 256, water: 256, planks: 256, sandbags: 128, duckboard: 128 };
 
 /** A shell bursting in a muddy pool: its water thrown up brown (a canvas filter over the water effects). */
 const MUDDY = 'sepia(1) saturate(1.05) hue-rotate(-6deg) brightness(0.5) contrast(1.15)';
@@ -258,14 +265,19 @@ export class Renderer {
       const img = new Image();
       img.onload = () => res([n, img]);
       img.onerror = () => rej(new Error('texture ' + n));
-      img.src = base + n + '.png';
+      img.src = base + n + '.webp';
     }))).then((list) => { this.tex = Object.fromEntries(list); this.groundDrawn = false; })
       .catch((e) => console.warn('Textures unavailable, using vector ground:', e.message));
   }
 
   pattern(ctx, name) {
     const cache = ctx.__pats || (ctx.__pats = {});
-    return cache[name] || (cache[name] = ctx.createPattern(this.tex[name], 'repeat'));
+    if (cache[name]) return cache[name];
+    // (a texture stored finer than its nominal size - see scripts/make-textures.mjs - is shrunk to it: the same ground,
+    // more detail)
+    const im = this.tex[name], q = im.width / (TEX_SIZE[name] || im.width), pat = ctx.createPattern(im, 'repeat');
+    if (q !== 1 && pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix([1 / q, 0, 0, 1 / q, 0, 0]));
+    return (cache[name] = pat);
   }
 
   /** Noise used to break up the edges between terrain layers (fixed per map size). */
@@ -627,30 +639,25 @@ export class Renderer {
       clip = { x: Math.floor(minX + this.OX), y: Math.floor(minY + this.OY - 40), w: Math.ceil(maxX - minX), h: Math.ceil(maxY - minY + 60) };
     }
     if (clip) {
-      // Incremental: draw the changed area into a small patch canvas (cheap), then copy it in.
-      const patch = this.patch || (this.patch = document.createElement('canvas'));
-      const pw = Math.ceil(clip.w * GS), ph = Math.ceil(clip.h * GS);
-      if (patch.width !== pw || patch.height !== ph) { patch.width = pw; patch.height = ph; }
-      const save = { ground: this.ground, layer: this.layer, OX: this.OX, OY: this.OY };
-      this.ground = patch; this.layer = this.patchLayer || (this.patchLayer = document.createElement('canvas'));
-      this.OX = save.OX - clip.x; this.OY = save.OY - clip.y;
-      this._clip = { x: 0, y: 0, w: clip.w, h: clip.h, real: clip };
-      const pg = supersample(patch.getContext('2d'));
-      pg.save(); pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, clip.w, clip.h);
-      try {
-        this.drawGroundInner(pg, map, S);
-      } finally {
-        pg.restore();
-        Object.assign(this, save);
-      }
+      // Incremental: draw the changed area into a small patch canvas (cheap), then copy it in
+      const patch = this.paintRegion(map, S, clip, GS, this._pslot || (this._pslot = {}));
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(clip.x, clip.y, clip.w, clip.h);
       g.drawImage(patch, clip.x, clip.y, clip.w, clip.h);
       g.restore();
-      this._clip = null;
+      // and into the sharp image of the part in view, where it falls in it
+      for (const H of [this.hi, this._hb]) if (H && clip.x < H.r.x + H.r.w && clip.x + clip.w > H.r.x && clip.y < H.r.y + H.r.h && clip.y + clip.h > H.r.y) { // (and the one being built)
+        const hp = this.paintRegion(map, S, clip, H.k, this._hpslot || (this._hpslot = {})), hg = H.c.getContext('2d');
+        const gs = GS; GS = 1; // (its context may be one patched to draw at GS: here, plain image pixels)
+        hg.save(); hg.setTransform(1, 0, 0, 1, 0, 0);
+        const x = (clip.x - H.r.x) * H.k, y = (clip.y - H.r.y) * H.k;
+        hg.clearRect(x, y, clip.w * H.k, clip.h * H.k); hg.drawImage(hp, x, y, clip.w * H.k, clip.h * H.k);
+        hg.restore(); GS = gs;
+      }
       return;
     }
+    this.hi = this._hb = null; // (a full redraw: the sharp image is made again when the camera next rests)
     this._clip = null;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -661,6 +668,62 @@ export class Renderer {
       g.restore();
       if (!this.tex) map.changes = [];
     }
+  }
+
+  /** Draw the rectangle `clip` of the ground image (its units: world pixels from the image's corner) into the slot's
+   *  canvas at k image pixels per world pixel. */
+  paintRegion(map, S, clip, k, slot) {
+    const patch = slot.c || (slot.c = document.createElement('canvas'));
+    const pw = Math.ceil(clip.w * k), ph = Math.ceil(clip.h * k);
+    if (patch.width !== pw || patch.height !== ph) { patch.width = pw; patch.height = ph; }
+    const save = { ground: this.ground, layer: this.layer, OX: this.OX, OY: this.OY }, gs = GS;
+    GS = k;
+    this.ground = patch; this.layer = slot.l || (slot.l = document.createElement('canvas'));
+    this.OX = save.OX - clip.x; this.OY = save.OY - clip.y;
+    this._clip = { x: 0, y: 0, w: clip.w, h: clip.h, real: clip };
+    const pg = supersample(patch.getContext('2d'));
+    pg.save(); pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, clip.w, clip.h);
+    try {
+      this.drawGroundInner(pg, map, S);
+    } finally {
+      pg.restore();
+      Object.assign(this, save);
+      GS = gs; this._clip = null;
+    }
+    return patch;
+  }
+
+  /** Zoomed in: once the camera rests, draw the part of the field in view (and a margin) again at the screen's
+   *  resolution; it is shown over the whole field's coarser image until the view leaves it. */
+  updateHi(map, S, now) {
+    const z = this.cam.zoom, d = this.dpr, c = this.cam;
+    let k = Math.min(HI_MAX, Math.ceil(z * d * 2) / 2);
+    if (k < BASE_GS * 1.25 || !this.tex || !this.relief || !this.groundDrawn) { this.hi = null; return; }
+    const hw = this.vw / 2 / z, hh = this.vh / 2 / z, xa = this.M * (c.x - hw), xb = this.M * (c.x + hw);
+    const v = { x: Math.min(xa, xb) + this.OX, y: c.y - hh + this.OY, w: hw * 2, h: hh * 2 };
+    const H = this.hi;
+    if (H && H.k === k && v.x >= H.r.x && v.y >= H.r.y && v.x + v.w <= H.r.x + H.r.w && v.y + v.h <= H.r.y + H.r.h) return; // (still good)
+    // wait for the camera to rest (scrolling or zooming, the coarse image does)
+    const key = `${c.x.toFixed(1)}|${c.y.toFixed(1)}|${z.toFixed(3)}`;
+    if (key !== this._hiKey) { this._hiKey = key; this._hiAt = now; return; }
+    if (now - this._hiAt < 180) return;
+    const m = 0.35, r = { x: v.x - v.w * m, y: v.y - v.h * m, w: v.w * (1 + 2 * m), h: v.h * (1 + 2 * m) };
+    r.x = Math.max(0, r.x); r.y = Math.max(0, r.y); r.w = Math.min(this.gw - r.x, r.w); r.h = Math.min(this.gh - r.y, r.h);
+    while (r.w * r.h * k * k > HI_PIXELS && k > BASE_GS * 1.25) k -= 0.5;
+    // built a strip per frame (no pause when the camera stops), then shown whole
+    let B = this._hb;
+    if (!B || B.k !== k || B.r.x !== r.x || B.r.y !== r.y || B.r.w !== r.w || B.r.h !== r.h) {
+      const c2 = this._hiSpare && this._hiSpare !== (H && H.c) ? this._hiSpare : document.createElement('canvas');
+      c2.width = Math.ceil(r.w * k); c2.height = Math.ceil(r.h * k); c2.getContext('2d').clearRect(0, 0, c2.width, c2.height);
+      B = this._hb = { c: c2, r, k, row: 0, rows: Math.max(1, Math.ceil(r.h * r.w * k * k / 1.2e6)) };
+    }
+    const sh = r.h / B.rows, y0 = r.y + B.row * sh, strip = { x: r.x, y: y0, w: r.w, h: sh };
+    const sc = this.paintRegion(map, S, strip, k, this._hsslot || (this._hsslot = {})), bg = B.c.getContext('2d');
+    bg.drawImage(sc, 0, Math.round((y0 - r.y) * k));
+    if (++B.row < B.rows) return;
+    this._hb = null;
+    if (H) this._hiSpare = H.c; // (the old one's canvas, reused for the next)
+    this.hi = { c: B.c, r: { x: r.x, y: r.y, w: B.c.width / k, h: B.c.height / k }, k };
   }
 
   drawGroundInner(g, map, S) {
@@ -1058,6 +1121,7 @@ export class Renderer {
       this.groundDrawn = true;
       this.lastGround = now;
     }
+    this.updateHi(state.map, this.S, now);
     const bds = [state.backdrop, ...(state.buildings || [])].filter(Boolean); // the town, and buildings standing alone
     const bd = bds[0];
     this.view = this.baseView;
@@ -1079,6 +1143,7 @@ export class Renderer {
     ctx.setTransform(d * z * this.M, 0, 0, d * z, d * (this.vw / 2 - this.cam.x * z + shx), d * (this.vh / 2 - this.cam.y * z + shy));
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(this.ground, -this.OX, -this.OY, this.gw, this.gh);
+    if (this.hi) ctx.drawImage(this.hi.c, this.hi.r.x - this.OX, this.hi.r.y - this.OY, this.hi.r.w, this.hi.r.h); // (the part in view, sharp)
     this.drawSurf(ctx, state.map);
     this.drawBridges(ctx, state.map, state.units);
 

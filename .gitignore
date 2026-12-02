@@ -10,3 +10,6 @@ build/
 art-src/models/*.glb
 # the Simplified Chinese edition: built from src/ by scripts/stamp.mjs (and again by the deploy)
 /zh/
+
+# the textures' generated PNG masters (the game loads the WebP copies in assets/textures)
+art-src/textures/
