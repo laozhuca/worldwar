@@ -2325,11 +2325,12 @@ export class Renderer {
   drawGun3D(ctx, p, u, time) {
     const [hx, hy] = Renderer.gunHeading(u);
     const dir = ((Math.round(Math.atan2(hy, hx) / (Math.PI / 4)) % 8) + 8) % 8;
-    // 2 spoke-passes per second while moving: smooth rolling without wagon-wheel strobing
-    const frame = u.moving ? Math.floor(time * 16 + u.seed * 8) % 8 : 0;
+    // 2 spoke-passes per second while moving: smooth rolling without wagon-wheel strobing. The frames turn the wheels
+    // as if rolling muzzle-first; on the march the gun goes trail-first, so they are played backwards
+    const travel = Renderer.travelling(u);
+    const step = u.moving ? Math.floor(time * 16 + u.seed * 8) % 8 : 0, frame = travel ? (8 - step) % 8 : step;
     const recoil = u.firing > 0 && !u.moving ? u.firing * 0.08 : 0;
     const q = iso(u.x - hx * recoil, u.y - hy * recoil);
-    const travel = Renderer.travelling(u);
     return (travel && this.drawFrame(ctx, 'units', `gun_t_d${dir}_f${frame}`, q.x, q.y, 1.5)) || this.drawFrame(ctx, 'units', `gun_d${dir}_f${frame}`, q.x, q.y, 1.5);
   }
 
