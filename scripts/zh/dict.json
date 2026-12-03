@@ -2831,12 +2831,20 @@
    "高"
   ],
   [
+   "Auto",
+   "自动"
+  ],
+  [
+   "Sharper the closer you zoom in: full detail only where it can be seen",
+   "放大得越近越清晰：只在看得见的地方使用全细节"
+  ],
+  [
    "Graphics",
    "画质"
   ],
   [
-   "Lower it if the battle runs slowly: Medium and Low draw fewer pixels and lighter detail",
-   "战斗卡顿时请调低：中、低画质绘制更少的像素和更轻的细节"
+   "Auto: sharper the closer you zoom in. Lower it if the battle runs slowly: Medium and Low draw fewer pixels and lighter detail",
+   "自动：放大得越近画面越清晰。战斗卡顿时请调低：中、低画质绘制更少的像素和更轻的细节"
   ],
   [
    "Film look",

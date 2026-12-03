@@ -19,6 +19,7 @@ const HI_MAX = LOWMEM ? 2 : 4, HI_PIXELS = LOWMEM ? 12e6 : 40e6;
 /** How close the camera may come (5x: the men's full detail and more). */
 export const MAX_ZOOM = 5;
 export const QUALITY = {
+  auto: { dpr: 2, hi: HI_MAX, lod: 0, auto: true }, // (the density follows the zoom: see autoDensity)
   high: { dpr: 2, hi: HI_MAX, lod: 0 },
   medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), lod: 0 },
   low: { dpr: 1, hi: 0, lod: 1 },
@@ -191,7 +192,8 @@ export class Renderer {
     this.lastGround = -1e9;
     this.groundDrawn = false;
     this.atmo = new Atmosphere();
-    this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'medium'; } catch { return 'medium'; } })();
+    this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'auto'; } catch { return 'auto'; } })();
+    this.autoDpr = 1;
     this.resize();
   }
 
@@ -204,8 +206,22 @@ export class Renderer {
     this.resize();
   }
 
+  /** The quality in force: Auto's screen density is the one its zoom calls for. */
+  Q() { const q = QUALITY[this.quality] || QUALITY.auto; return q.auto ? { ...q, dpr: this.autoDpr } : q; }
+  /** Auto: drawn at 1x the screen's density zoomed out, 1.5x part way in, its full density (up to 2x) close in - where
+   *  the detail can be seen (a little apart going up and coming down, so it does not flicker at a threshold). */
+  autoDensity() {
+    if (!(QUALITY[this.quality] || {}).auto) return;
+    const z = this.cam.zoom, cur = this.autoDpr, up = (t) => z > t + 0.1, down = (t) => z < t - 0.1;
+    let want = cur;
+    if (cur === 1 && up(1.5)) want = up(2.5) ? 2 : 1.5;
+    else if (cur === 1.5) want = up(2.5) ? 2 : down(1.5) ? 1 : 1.5;
+    else if (cur === 2) want = down(2.5) ? (down(1.5) ? 1 : 1.5) : 2;
+    if (Math.min(want, window.devicePixelRatio || 1) !== this.dpr || want !== cur) { this.autoDpr = want; if (Math.min(want, window.devicePixelRatio || 1) !== this.dpr) this.resize(); }
+  }
+
   resize() {
-    this.dpr = Math.min((QUALITY[this.quality] || QUALITY.medium).dpr, window.devicePixelRatio || 1);
+    this.dpr = Math.min(this.Q().dpr, window.devicePixelRatio || 1);
     this.vw = this.canvas.clientWidth || window.innerWidth;
     this.vh = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.vw * this.dpr);
@@ -310,7 +326,7 @@ export class Renderer {
     let L = 0;
     if (A.lods > 1) {
       const m = ctx.getTransform(), px = Math.hypot(m.a, m.b) * s * 1.02; // (screen pixels per full-size sheet pixel)
-      L = this.sheetLevel(A, Math.min(A.lods - 1, Math.max((QUALITY[this.quality] || QUALITY.medium).lod, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0)), f.s);
+      L = this.sheetLevel(A, Math.min(A.lods - 1, Math.max(this.Q().lod, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0)), f.s);
     }
     const q = 1 << L;
     if (mirror) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); x = 0; y = 0; }
@@ -773,7 +789,7 @@ export class Renderer {
    *  resolution; it is shown over the whole field's coarser image until the view leaves it. */
   updateHi(map, S, now) {
     const z = this.cam.zoom, d = this.dpr, c = this.cam;
-    const HM = (QUALITY[this.quality] || QUALITY.medium).hi; // (the quality's finest: none at Low)
+    const HM = this.Q().hi; // (the quality's finest: none at Low)
     let k = Math.min(HM, Math.ceil(z * d * 2) / 2);
     if (k < BASE_GS * 1.25 || !this.tex || !this.relief || !this.groundDrawn) { this.hi = null; return; }
     const hw = this.vw / 2 / z, hh = this.vh / 2 / z, xa = this.M * (c.x - hw), xb = this.M * (c.x + hw);
@@ -1211,6 +1227,7 @@ export class Renderer {
     // the camera's limits changed (a new battle, the strip above a town): keep the view inside them
     const vk = `${this.view.x0}|${this.view.x1}|${this.view.y0}|${this.view.y1}`;
     if (vk !== this._viewKey) { this._viewKey = vk; this.clampCam(); }
+    this.autoDensity(); // (Auto: the density for this zoom)
     const z = this.cam.zoom, d = this.dpr;
     const sh = this.atmo.shake;
     const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
