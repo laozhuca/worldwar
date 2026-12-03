@@ -45,13 +45,28 @@ for v in 'ab':
             add(f'{idle}{i}_{v}', idle, t, v, rifle)
             add(f't{idle}{i}_{v}', idle, t, v, rifle, pit=PIT)
     add(f'dead0_{v}', 'fall_forward', D['fall_forward'], v, 'none', False)
+CORPSE = dict(w=388, h=324, ax=194, ay=222)  # a body's frame: the falls' (sizes at SCALE 8)
 # shot down: v0 back, v1 face, v2 side, v3 knees, v4 stagger; 8 headings (d x 45 degrees); 6 frames to the ground
 FALL = {0: 'fall_backward', 1: 'fall_forward', 2: 'fall_forward', 3: 'fall_forward', 4: 'fall_backward'}
 for v, clip in FALL.items():
     for d in range(8):
         for f in range(6): add(f'fall_v{v}_d{d}_f{f}', clip, D[clip] * (0.12 + 0.88 * f / 5), 'a', 'none', False, -d * math.pi / 4)
 for v, clip in {0: 'fall_backward', 1: 'fall_forward', 2: 'fall_forward'}.items():
-    for d in range(8): add(f'corpse_v{v}_d{d}', clip, D[clip], 'a', 'none', False, -d * math.pi / 4)
+    for d in range(8): add(f'corpse_v{v}_d{d}', clip, D[clip], 'a', 'none', False, -d * math.pi / 4, size=CORPSE)  # (the frame of the falls: a man falling back ends a metre from where he stood)
+# torn by a shell (v3 a leg gone, v4 an arm, v5 both legs): the dead man's lying pose with the limb's bone shrunk to nothing
+TORN = {3: ('fall_backward', ['RightUpLeg']), 4: ('fall_forward', ['LeftArm']), 5: ('fall_backward', ['LeftUpLeg', 'RightUpLeg'])}
+for v, (clip, gone) in TORN.items():
+    for d in range(8): add(f'corpse_v{v}_d{d}', clip, D[clip], 'a', 'none', False, -d * math.pi / 4, size=CORPSE, hide=gone)
+# the pieces a shell throws (4 headings): a leg, an arm - the man shrunk to nothing but that limb, lying - and his rifle
+for d in range(4):
+    add(f'part_leg_d{d}', 'fall_backward', D['fall_backward'], 'a', 'none', True, -d * math.pi / 2, only=['RightUpLeg'], center=['RightUpLeg', 'RightFoot'])
+    add(f'part_arm_d{d}', 'fall_forward', D['fall_forward'], 'a', 'none', True, -d * math.pi / 2, only=['LeftArm'], center=['LeftArm', 'LeftHand'])
+    add(f'part_rifle_d{d}', 'fall_forward', D['fall_forward'], 'a', 'lying', True, -d * math.pi / 2, only=['-'])
+# the dead in the sea (Gallipoli; the British only - FLOAT=1): lying as on land, sunk to the waterline
+import os
+if os.environ.get('FLOAT'):
+    for v, clip in {0: 'fall_backward', 1: 'fall_forward', 2: 'fall_forward'}.items():
+        for d in (0, 2, 5): add(f'float_v{v}_d{d}', clip, D[clip], 'a', 'none', False, -d * math.pi / 4, size=CORPSE, pit=0.12, ground=True, waterline=True)
 # shot down in the wire: he slumps forward over it and hangs there, facing the way he was going (Text to Motion: the
 # blow at 1.2 s, folded over by 3.0 s, his feet off the ground, his weight on the wire); lowered 0.35 m to the height
 # of an entanglement; his rifle dropped

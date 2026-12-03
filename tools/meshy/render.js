@@ -161,6 +161,7 @@ R.placeRifle = (mode, opt = {}) => {
     const h = mode === 'orderL' ? lh : rh; dir = new THREE.Vector3(0, 1, 0); at = new THREE.Vector3(h.x, 0.565 + 0.02, h.z).addScaledVector(ahead, 0.05);
     if (h.y > 1.2) at.y += h.y - 1.2; // (a hand held higher lifts it off the ground rather than leaving the hand off it)
   }
+  else if (mode === 'lying') { dir = ahead.clone(); at = new THREE.Vector3(0, 0.035, 0).addScaledVector(ahead, -0.25); } // dropped flat on the ground
   else if (mode === 'upright') { dir = new THREE.Vector3(0, 1, 0); at = lh.clone().addScaledVector(ahead, 0.1).add(new THREE.Vector3(0, 0.12, 0)); } // held up before him in the left hand
   else if (mode === 'forward') {
     const a0 = R.holder.rotation.y, fwd = new THREE.Vector3(Math.sin(a0), 0, Math.cos(a0));
@@ -192,15 +193,21 @@ R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spo
   G.g.visible = false; R.man.visible = true;
   return c2.toDataURL('image/png');
 };
-R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1, legsOut = false }) => {
+R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle = 'hands', flip = false, grip, inPlace = true, rot = 0, scale = 4, bayonet = false, pit = 0, snap = false, ground, fwd = 0, carry = null, noman = false, gunner = false, gunScale = 1, legsOut = false, hide = [], only = [], center = null, waterline = false }) => {
   R.gunScale = gunScale;
   const PPM = (window.PPMX || 1) * scale * 45.2548 * 0.195; // sprite pixels per metre at this render scale
   if (R.action) R.action.stop();
   if (clip != null) { const c = typeof clip === 'number' ? R.clips[clip] : R.clips.find((a) => a.name === clip); if (!c) throw new Error('no clip ' + clip); R.action = R.mixer.clipAction(c); R.action.reset().play(); R.mixer.setTime(t); }
   if (legsOut) for (const n of ['LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot']) if (R.bones[n]) R.bones[n].quaternion.identity(); // knees straightened: sat on the ground, legs out before him
+  // a limb torn off: its bone shrunk to nothing (the mesh it moves collapses into the joint); a piece thrown by a shell:
+  // the whole man shrunk to nothing at the hips but that limb, scaled back up (the rig has no other way to part him)
+  const scaled = [];
+  const sc = (n, k) => { const bn = R.bones[n]; if (bn) { bn.scale.setScalar(k); scaled.push(bn); } };
+  for (const n of hide) sc(n, 1e-3);
+  if (only.length) { sc('Hips', 1e-3); for (const n of only) sc(n, 1e3); }
   R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
   R.man.updateMatrixWorld(true);
-  if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); }
+  if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = center ? wp(R.bones[center[0]]).add(wp(R.bones[center[1]])).multiplyScalar(0.5) : wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); } // (centred on the hips, or on a lone limb's middle)
   R.holder.position.y = 0; floor.visible = ground ?? !pit; // (the ground to cast his shadow on: not while he is down in a trench)
   if (snap) { R.holder.updateMatrixWorld(true); let lo = Infinity; for (const [n, b] of Object.entries(R.bones)) if (!/head_end|headfront/.test(n)) lo = Math.min(lo, wp(b).y); R.holder.position.y -= lo - 0.05; } // (his lowest joint just above the ground)
   R.holder.position.y -= pit;
@@ -211,6 +218,8 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
     R.holder.position.x += grip.x - mid.x; R.holder.position.z += grip.z - mid.z;
   } // (in a trench: his feet on the fire step, the parapet at ground level; no ground to cast on)
   R.man.updateMatrixWorld(true); R.holder.updateMatrixWorld(true);
+  // afloat: nothing of him drawn below the water's surface (the ground's height)
+  const mats = []; if (waterline) { renderer.localClippingEnabled = true; R.man.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)]; mats.push(m); } }); }
   R.placeRifle(noman ? 'none' : rifle, { flip, grip, bayonet }); R.placeProps(carry); R.man.visible = !noman;
   const SS = 3; renderer.setSize(w * SS, h * SS, false);
   Object.assign(cam, { left: -ax / PPM, right: (w - ax) / PPM, top: ay / PPM, bottom: -(h - ay) / PPM }); cam.updateProjectionMatrix();
@@ -218,6 +227,8 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   const c2 = document.createElement('canvas'); c2.width = w; c2.height = h; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = 'high'; g2.drawImage(renderer.domElement, 0, 0, w, h);
   const url = c2.toDataURL('image/png'); // (rendered at 3x and scaled down, like the game's other sprites)
   R.holder.position.set(0, 0, 0); floor.visible = true; R.man.visible = true;
+  for (const bn of scaled) bn.scale.setScalar(1);
+  for (const m of mats) m.clippingPlanes = null;
   return url;
 };
 R.exportClips = async (url, names) => { const g = await load(url); return g.animations.map((a, i) => { a.name = names[i] || a.name; return THREE.AnimationClip.toJSON(a); }); };
