@@ -192,7 +192,7 @@ export class Renderer {
     this.lastGround = -1e9;
     this.groundDrawn = false;
     this.atmo = new Atmosphere();
-    this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'auto'; } catch { return 'auto'; } })();
+    this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'low'; } catch { return 'low'; } })(); // (a new player starts at Low; a choice once made is kept)
     this.autoDpr = 1;
     this.resize();
   }
