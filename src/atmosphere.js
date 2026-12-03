@@ -234,6 +234,20 @@ export class Atmosphere {
     return Math.max(0, 240 - (f.age - 1) * 24);
   }
 
+  /** A light's glow (colour c "r,g,b": full at its centre, clear at its rim), made once a colour: drawn scaled and faded. */
+  glow(c) {
+    const C = this._glows || (this._glows = new Map());
+    let d = C.get(c);
+    if (!d) {
+      d = document.createElement('canvas'); d.width = d.height = 128;
+      const g = d.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, `rgba(${c},1)`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      C.set(c, d);
+    }
+    return d;
+  }
+
   /** A disc of colour c ("r,g,b"), opaque at its centre fading to nothing at its rim (as the mist's radial gradient). */
   softDisc(c) {
     const C = this._discs || (this._discs = new Map());
@@ -362,12 +376,9 @@ export class Atmosphere {
         const p = r.mapToScreen(s.x, s.y, s.z);
         const rad = s.rad * z;
         if (p.x + rad < 0 || p.x - rad > r.vw || p.y + rad < 0 || p.y - rad > r.vh) continue; // (off screen)
-        const g = l.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-        g.addColorStop(0, `rgba(0,0,0,${Math.min(1, s.s)})`);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        l.fillStyle = g;
-        l.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
+        l.globalAlpha = Math.min(1, s.s); l.drawImage(this.glow('0,0,0'), p.x - rad, p.y - rad, rad * 2, rad * 2); // (a cached glow, not a gradient a light)
       }
+      l.globalAlpha = 1;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(lc, 0, 0);
@@ -382,12 +393,10 @@ export class Atmosphere {
       const p = r.mapToScreen(s.x, s.y, s.z);
       const rad = s.rad * z * 0.7;
       if (p.x + rad < 0 || p.x - rad > r.vw || p.y + rad < 0 || p.y - rad > r.vh) continue;
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
-      g.addColorStop(0, s.warm ? `rgba(255,150,60,${strength})` : `rgba(220,230,255,${strength * 0.7})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(p.x - rad, p.y - rad, rad * 2, rad * 2);
+      ctx.globalAlpha = Math.min(1, s.warm ? strength : strength * 0.7);
+      ctx.drawImage(this.glow(s.warm ? '255,150,60' : '220,230,255'), p.x - rad, p.y - rad, rad * 2, rad * 2);
     }
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
     // rain streaks

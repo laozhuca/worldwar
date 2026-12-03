@@ -123,13 +123,36 @@ function drawPuddle(g, c, rx, ry, S, h) {
   g.restore();
 }
 
-/** A muzzle flash: a short tongue of flame along the line of fire (screen direction dx, dy), size px, strength a. */
+/** A muzzle flash: a short tongue of flame along the line of fire (screen direction dx, dy), size px, strength a.
+ *  (Drawn from one prepared image of the flame - its gradient made once - turned, scaled and faded: no gradient per shot.) */
+let FLASH = null;
+function flashImage() {
+  if (FLASH) return FLASH;
+  const S = 64, c = document.createElement('canvas'); c.width = Math.ceil(S * 2); c.height = Math.ceil(S * 0.84);
+  const g = c.getContext('2d'); g.translate(S * 0.55, S * 0.42);
+  const gr = g.createRadialGradient(S * 0.3, 0, 0, S * 0.3, 0, S);
+  gr.addColorStop(0, 'rgba(255,250,225,1)'); gr.addColorStop(0.35, 'rgba(255,205,110,0.8)'); gr.addColorStop(1, 'rgba(255,120,30,0)');
+  g.fillStyle = gr; g.beginPath(); g.ellipse(S * 0.45, 0, S, S * 0.42, 0, 0, TAU); g.fill();
+  return (FLASH = c);
+}
 function muzzleFlash(ctx, x, y, dx, dy, size, a) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
-  const g = ctx.createRadialGradient(size * 0.3, 0, 0, size * 0.3, 0, size);
-  g.addColorStop(0, `rgba(255,250,225,${a})`); g.addColorStop(0.35, `rgba(255,205,110,${0.8 * a})`); g.addColorStop(1, 'rgba(255,120,30,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(size * 0.45, 0, size, size * 0.42, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= Math.min(1, a); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
+  ctx.drawImage(flashImage(), -size * 0.55, -size * 0.42, size * 2, size * 0.84);
   ctx.restore();
+}
+/** A soft disc of colour col ("r,g,b"): opaque at the centre, 0.6 at 60% out, clear at the rim (smoke, dust) - made once a colour. */
+const SOFT = new Map();
+function softDisc(col) {
+  let d = SOFT.get(col);
+  if (!d) {
+    d = document.createElement('canvas'); d.width = d.height = 128;
+    const g = d.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, `rgba(${col},1)`); gr.addColorStop(0.6, `rgba(${col},0.6)`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 64, 0, TAU); g.fill();
+    if (SOFT.size > 16) SOFT.clear();
+    SOFT.set(col, d);
+  }
+  return d;
 }
 /** A bullet striking the ground: a little spurt of earth thrown up, falling back (k 0..1 over its life). */
 function dustSpurt(ctx, x, y, k, seed, snow) {
@@ -139,10 +162,12 @@ function dustSpurt(ctx, x, y, k, seed, snow) {
   ctx.beginPath(); ctx.ellipse(x, y - 1.5 - k * 3, 1.5 + k * 4.5, 1 + k * 2.6, 0, 0, TAU); ctx.fill();
   // clods of earth thrown up and falling back
   ctx.fillStyle = `rgba(${clod},${0.85 * (1 - k * k)})`;
+  ctx.beginPath(); // (the four in one fill)
   for (let i = 0; i < 4; i++) {
-    const a = seed * 9 + i * 1.7, sp = 1 + ((seed * 7 + i * 0.37) % 1) * 1.6, up = 26 * k * (1 - k) * (0.6 + ((seed * 3 + i * 0.61) % 1) * 0.8);
-    ctx.beginPath(); ctx.arc(x + Math.cos(a) * sp * k * 3, y - up, 0.75, 0, TAU); ctx.fill();
+    const a = seed * 9 + i * 1.7, sp = 1 + ((seed * 7 + i * 0.37) % 1) * 1.6, up = 26 * k * (1 - k) * (0.6 + ((seed * 3 + i * 0.61) % 1) * 0.8), cx = x + Math.cos(a) * sp * k * 3;
+    ctx.moveTo(cx + 0.75, y - up); ctx.arc(cx, y - up, 0.75, 0, TAU);
   }
+  ctx.fill();
 }
 const h1 = (a, b = 0) => frac(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
 
@@ -3097,7 +3122,7 @@ export class Renderer {
           // the muzzle (a field gun's: the 18-pounder's, about 1.5 m ahead of the axle and 1 m up, at its drawn scale)
           const d = iso(e.hx, e.hy), dl = Math.hypot(d.x, d.y) || 1, ux = d.x / dl, uy = d.y / dl, reach = e.gun ? 0.42 : 0.33;
           const mz = iso(e.x + e.hx * reach, e.y + e.hy * reach), mx = mz.x, my = mz.y - (e.gun ? 17 : 15), t = e.age, wx = (wind && wind.x) || 0.3;
-          const soft = (x, y, r, col, al) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(0.6, `rgba(${col},${al * 0.6})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+          const ga = ctx.globalAlpha, soft = (x, y, r, col, al) => { if (al <= 0.003) return; ctx.globalAlpha = ga * al; ctx.drawImage(softDisc(col), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = ga; }; // (cached discs, not a gradient a puff)
           // the blast blows the dust off the ground in front, in a low fan
           if (e.gun && t < 0.9) { const q = t / 0.9; for (let i = -1; i <= 1; i++) { const a = Math.atan2(uy, ux) + i * 0.5, r = 6 + q * 18; soft(mz.x + Math.cos(a) * r, mz.y + Math.sin(a) * r * 0.6 - q * 3, 5 + q * 9, '150,134,112', 0.3 * (1 - q)); } }
           // smoke: thrown out ahead of the muzzle in a burst, slowing, then rising, spreading and drifting downwind
