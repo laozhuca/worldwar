@@ -16,6 +16,8 @@ let GS = BASE_GS; // (the scale being drawn at: the whole field's image, or a sh
 const HI_MAX = LOWMEM ? 2 : 4, HI_PIXELS = LOWMEM ? 12e6 : 40e6;
 /** The player's graphics quality (the game menu): the screen density drawn at (at most), the sharp ground's finest
  *  detail (0: none), and the finest sprite sheets drawn from (0 full size, 1 half). */
+/** How close the camera may come (5x: the men's full detail and more). */
+export const MAX_ZOOM = 5;
 export const QUALITY = {
   high: { dpr: 2, hi: HI_MAX, lod: 0 },
   medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), lod: 0 },
@@ -247,7 +249,7 @@ export class Renderer {
     const V = this.view, { top, bottom } = this.insets;
     const visH = Math.max(100, this.vh - top - bottom);
     const minZoom = Math.max(0.3, this.vw / (V.x1 - V.x0), visH / (V.y1 - V.y0));
-    this.cam.zoom = Math.max(minZoom, Math.min(3, this.cam.zoom));
+    this.cam.zoom = Math.max(minZoom, Math.min(MAX_ZOOM, this.cam.zoom));
     const z = this.cam.zoom, hw = this.vw / 2 / z;
     const fit = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
     this.cam.x = fit(this.cam.x, V.x0 + hw, V.x1 - hw);
