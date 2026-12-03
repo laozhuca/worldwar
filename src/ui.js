@@ -611,11 +611,11 @@ export class UI {
     if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag && !this.app.overlayOpen() && !this.state.tutorial) {
       // edge-scroll band: wider on big screens (24 px up to 64 px)
       const m = Math.max(24, Math.min(64, Math.max(this.r.vw, this.r.vh) * 0.035));
-      if (this.mouse.x < m) dx -= sp;
-      if (this.mouse.x > this.r.vw - m) dx += sp;
-      if (this.mouse.y < m) dy -= sp;
-      if (this.mouse.y > this.r.vh - m) dy += sp;
-    }
+      const ex = this.mouse.x < m ? -1 : this.mouse.x > this.r.vw - m ? 1 : 0, ey = this.mouse.y < m ? -1 : this.mouse.y > this.r.vh - m ? 1 : 0;
+      dx += ex * sp; dy += ey * sp;
+      // (the pointer shows which way the view is scrolling: n, ne, e, ...)
+      this.edgeDir = ex || ey ? (ey < 0 ? 'n' : ey > 0 ? 's' : '') + (ex < 0 ? 'w' : ex > 0 ? 'e' : '') : '';
+    } else this.edgeDir = '';
     if (dx || dy) { this.r.cam.x += dx; this.r.cam.y += dy; this.r.clampCam(); }
     if (this.mouse.inside && (dx || dy)) this.hover = this.r.screenToMap(this.mouse.x, this.mouse.y);
 
@@ -650,12 +650,15 @@ export class UI {
   /**
    * The pointer over the battlefield: the bayonet in Charge mode (or with Ctrl held, when a right-click charges); with
    * units selected and the pointer over open ground (not one of our units, which a click would select), the move
-   * pointer; otherwise the cartridge.
+   * pointer; otherwise the cartridge. Moving the map: the four-way cross while it is dragged, an arrow while it scrolls at an edge.
    */
   updateCursor() {
     const cv = $('view');
     let c = '';
-    if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
+    // moving the map: dragging it (the middle button) the four-way cross; at the screen's edge, an arrow the way it scrolls
+    if (this.panDrag && !this.touchMode) c = 'pan';
+    else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + this.edgeDir;
+    else if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
       if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
       else if (!this.mode) {
         const sel = this.selectedUnits();

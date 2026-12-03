@@ -19,6 +19,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #view[data-cursor="charge"] { cursor: image-set(url('assets/ui/cursor-charge.png') 1x, url('assets/ui/cursor-charge@2x.png') 2x) 3 3, url('assets/ui/cursor-charge.png') 3 3, crosshair; }
 #view[data-cursor="bury"] { cursor: image-set(url('assets/ui/cursor-bury.png') 1x, url('assets/ui/cursor-bury@2x.png') 2x) 3 28, url('assets/ui/cursor-bury.png') 3 28, crosshair; } /* (the Christmas Truce: Bury, the spade's tip; Football, the ball's centre) */
 #view[data-cursor="football"] { cursor: image-set(url('assets/ui/cursor-football.png') 1x, url('assets/ui/cursor-football@2x.png') 2x) 16 16, url('assets/ui/cursor-football.png') 16 16, crosshair; }
+#view[data-cursor="pan"] { cursor: image-set(url('assets/ui/cursor-pan.png') 1x, url('assets/ui/cursor-pan@2x.png') 2x) 16 16, url('assets/ui/cursor-pan.png') 16 16, move; } /* dragging the map */
+#view[data-cursor="scroll-n"] { cursor: image-set(url('assets/ui/cursor-scroll-n.png') 1x, url('assets/ui/cursor-scroll-n@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-n.png') 16 16, n-resize; } /* scrolling at the edge: an arrow the way the view moves */
+#view[data-cursor="scroll-ne"] { cursor: image-set(url('assets/ui/cursor-scroll-ne.png') 1x, url('assets/ui/cursor-scroll-ne@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-ne.png') 16 16, ne-resize; }
+#view[data-cursor="scroll-e"] { cursor: image-set(url('assets/ui/cursor-scroll-e.png') 1x, url('assets/ui/cursor-scroll-e@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-e.png') 16 16, e-resize; }
+#view[data-cursor="scroll-se"] { cursor: image-set(url('assets/ui/cursor-scroll-se.png') 1x, url('assets/ui/cursor-scroll-se@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-se.png') 16 16, se-resize; }
+#view[data-cursor="scroll-s"] { cursor: image-set(url('assets/ui/cursor-scroll-s.png') 1x, url('assets/ui/cursor-scroll-s@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-s.png') 16 16, s-resize; }
+#view[data-cursor="scroll-sw"] { cursor: image-set(url('assets/ui/cursor-scroll-sw.png') 1x, url('assets/ui/cursor-scroll-sw@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-sw.png') 16 16, sw-resize; }
+#view[data-cursor="scroll-w"] { cursor: image-set(url('assets/ui/cursor-scroll-w.png') 1x, url('assets/ui/cursor-scroll-w@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-w.png') 16 16, w-resize; }
+#view[data-cursor="scroll-nw"] { cursor: image-set(url('assets/ui/cursor-scroll-nw.png') 1x, url('assets/ui/cursor-scroll-nw@2x.png') 2x) 16 16, url('assets/ui/cursor-scroll-nw.png') 16 16, nw-resize; }
 .hidden { display: none !important; }
 button { font: inherit; color: var(--text); background: #2b3038; border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; cursor: pointer; }
 button:hover { background: #39404a; border-color: var(--accent); }
