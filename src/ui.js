@@ -329,6 +329,7 @@ export class UI {
     if (kind !== 'charge' && mv.some((u) => u.type !== 'artillery' && u.type !== 'tank') && Math.random() < 0.33) this.sound.play(this.state.season === 'winter' ? 'bootsSnow' : 'boots', 1);
     else this.speak(kind === 'charge' ? 'charge' : 'move', mv);
     this.state.effects.push({ type: 'boom', x, y, age: 0.55, life: 0.7 });
+    if (kind !== 'charge') this.goAnim = performance.now(); // (the move pointer answers: pressed home, a ripple spreading from its ring)
     return true;
   }
 
@@ -660,10 +661,16 @@ export class UI {
    * pointer; otherwise the cartridge. Moving the map: the four-way cross while it is dragged, an arrow while it scrolls at an edge.
    */
   updateCursor() {
+    if (!this._goPre && typeof Image !== 'undefined') { // (the animation's frames fetched before they are first needed)
+      this._goPre = []; const hi = (window.devicePixelRatio || 1) > 1 ? '@2x' : '';
+      for (let k = 1; k <= 5; k++) { const im = new Image(); im.src = `assets/ui/cursor-move-go${k}${hi}.png`; this._goPre.push(im); }
+    }
     const cv = $('view');
     let c = '';
     // moving the map: dragging it (the middle button) the four-way cross; at the screen's edge, an arrow the way it scrolls
-    if (this.panDrag && !this.touchMode) c = 'pan';
+    const go = this.goAnim !== undefined ? performance.now() - this.goAnim : 1e9; // a move just ordered: its pointer's five frames
+    if (go < 450 && this.mouse.inside && !this.touchMode) c = 'move-go' + (1 + Math.min(4, Math.floor(go / 90)));
+    else if (this.panDrag && !this.touchMode) c = 'pan';
     else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + this.edgeDir;
     else if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
       if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
