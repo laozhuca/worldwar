@@ -312,7 +312,7 @@ test('machine-gun fire on men down in a trench it cannot see into pins them down
   let peak = 0;
   for (let i = 0; i < 30 * 12; i++) { update(s, 1 / 30); peak = Math.max(peak, foe.suppression); }
   assert.equal(foe.men, men, 'none killed');
-  assert.ok(peak > 40, `kept down (suppression ${peak.toFixed(0)})`);
+  assert.ok(peak > 30, `kept down (suppression ${peak.toFixed(0)})`); // (above 25 their fire is spoiled; the peak varies with the gun's luck, 39 - 60)
   // the same men out in the open are another matter
   Object.assign(foe, { x: g.x + 0.5 + dir * 3, y: g.y + 0.5, inTrench: false });
   for (let i = 0; i < 30 * 12; i++) update(s, 1 / 30);
