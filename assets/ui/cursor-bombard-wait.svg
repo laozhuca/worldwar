@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Bombard, in range but no battery ready (reloading, or firing already): the gun-sight in amber, a clock face at its
+       heart. Hot spot: the centre (20, 20). -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="20" cy="20" r="11" stroke="rgba(18, 12, 4, 0.85)" stroke-width="4.4"/>
+    <path d="M20 2 L20 9 M20 31 L20 38 M2 20 L9 20 M31 20 L38 20" stroke="rgba(18, 12, 4, 0.85)" stroke-width="4.4"/>
+    <circle cx="20" cy="20" r="11" stroke="#e8b84a" stroke-width="2.2"/>
+    <path d="M20 2 L20 9 M20 31 L20 38 M2 20 L9 20 M31 20 L38 20" stroke="#e8b84a" stroke-width="2.2"/>
+    <circle cx="20" cy="20" r="6" fill="rgba(30, 22, 6, 0.75)" stroke="#f3d68a" stroke-width="1.4"/>
+    <path d="M20 16.5 L20 20 L22.8 21.6" stroke="#f3d68a" stroke-width="1.5"/>
+  </g>
+</svg>

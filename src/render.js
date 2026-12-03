@@ -1643,8 +1643,8 @@ export class Renderer {
       ctx.lineWidth = 1.5; ctx.stroke();
     } else if (ui.mode === 'bombard') {
       const p = iso(x, y);
-      const inRange = ui.batteriesInRange(x, y) > 0;
-      ctx.strokeStyle = inRange ? 'rgba(255,120,60,0.95)' : 'rgba(140,140,140,0.8)';
+      const st = ui.bombardState ? ui.bombardState(x, y) : ui.batteriesInRange(x, y) > 0 ? 'ok' : 'no'; // (as the pointer: ready, waiting, out of reach)
+      ctx.strokeStyle = st === 'ok' ? 'rgba(255,120,60,0.95)' : st === 'wait' ? 'rgba(232,184,74,0.9)' : 'rgba(140,140,140,0.8)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.2 * TW / 2 * 1.41, 2.2 * TH / 2 * 1.41, 0, 0, TAU); ctx.stroke();

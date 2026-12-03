@@ -81,6 +81,13 @@ export class UI {
     hint.classList.toggle('hidden', !text);
   }
 
+  /** At map point (x, y), for Bombard: 'ok' (a battery ready and in range), 'wait' (in range, but none ready: reloading or
+   *  firing already) or 'no' (out of range or too close, no guns, no shells or ammunition). */
+  bombardState(x, y) {
+    const cands = this.bombardCandidates(), inR = cands.filter((u) => inRange(u, x, y));
+    if (!inR.length || (this.state.barrageLimit && this.state.barrageLimit[PLAYER] <= 0) || this.state.resources[PLAYER].ammo < UNIT_TYPES.artillery.shellAmmo) return 'no';
+    return inR.some((u) => u.cooldown <= 0 && !u.barrage) ? 'ok' : 'wait';
+  }
   batteriesInRange(x, y) {
     return this.bombardCandidates().filter((u) => u.cooldown <= 0 && !u.barrage && inRange(u, x, y)).length;
   }
@@ -660,6 +667,7 @@ export class UI {
     else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + this.edgeDir;
     else if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
       if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
+      else if (this.mode === 'bombard') { const m = this.r.screenToMap(this.mouse.x, this.mouse.y), st = this.bombardState(m.x, m.y); c = st === 'ok' ? 'bombard' : 'bombard-' + st; } // the gun-sight: ready, waiting, or out of reach
       else if (!this.mode) {
         const sel = this.selectedUnits();
         if (sel.length) {
