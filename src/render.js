@@ -1654,10 +1654,7 @@ export class Renderer {
       const p = iso(x, y);
       ctx.strokeStyle = 'rgba(255,220,90,0.95)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(p.x - 8, p.y + 4); ctx.lineTo(p.x, p.y - 4); ctx.lineTo(p.x + 8, p.y + 4); ctx.stroke();
-    } else {
-      this.diamondPath(ctx, Math.floor(x), Math.floor(y), 1);
-      ctx.strokeStyle = 'rgba(255,255,220,0.25)'; ctx.lineWidth = 1; ctx.stroke();
-    }
+    } // (no command in hand: the ground under the pointer is left alone, no tile outlined)
   }
 
   drawDecor(ctx, t) {
@@ -2160,7 +2157,7 @@ export class Renderer {
         continue;
       }
       if (d < 0.45) continue;
-      tr.push({ x: u.x, y: u.y, ang: Math.atan2(u.y - p.y, u.x - p.x), t: state.time, w: u.type === 'artillery' ? 2 : 1 });
+      tr.push({ x: u.x, y: u.y, ang: Math.atan2(u.y - p.y, u.x - p.x), t: state.time, w: u.type === 'artillery' ? 2 : 1, n: Math.max(2, Math.min(6, u.men || 4)), s: u.id, d });
       p.x = u.x; p.y = u.y;
     }
     if (tr.length > 1600) tr.splice(0, tr.length - 1600);
@@ -2168,18 +2165,53 @@ export class Renderer {
   drawTracks(ctx, state) {
     this.drawTankTracks(ctx, state);
     if (!this.tracks) return;
-    const snow = (this.S ?? 1) > 0.2;
+    // where a unit has walked: each man's boot prints, left and right in turn, small and flat on the ground (in map
+    // space, so they lie in perspective), scattered across the squad's width and pointing the way it went; a gun's two
+    // wheel ruts besides. Dark in mud, blue-grey hollows in snow; they fade over a minute and a half. (Off-screen ones
+    // skipped; prints of a like fade drawn in one batch.)
+    const snow = (this.S ?? 1) > 0.2, LIFE = 90;
+    const V = ctx.getTransform().inverse(), cw = ctx.canvas.width, chh = ctx.canvas.height;
+    const cs = [[0, 0], [cw, 0], [0, chh], [cw, chh]].map(([x, y]) => { const q = V.transformPoint(new DOMPoint(x, y)); return unIso(q.x, q.y); });
+    const mx0 = Math.min(...cs.map((q) => q.x)) - 1, mx1 = Math.max(...cs.map((q) => q.x)) + 1, my0 = Math.min(...cs.map((q) => q.y)) - 1, my1 = Math.max(...cs.map((q) => q.y)) + 1;
+    const NB = 6, buckets = Array.from({ length: NB }, () => []);
     for (const k of this.tracks) {
       const age = state.time - k.t;
-      if (age > 90 || age < 0) continue;
-      const a = (1 - age / 90) * (snow ? 0.35 : 0.25);
-      const p = iso(k.x, k.y);
-      ctx.fillStyle = snow ? `rgba(70,78,92,${a})` : `rgba(8,6,4,${a})`;
-      const ox = Math.sin(k.ang) * 4, oy = -Math.cos(k.ang) * 2;
-      for (let i = -k.w; i <= k.w; i += 2) {
-        ctx.beginPath(); ctx.ellipse(p.x + ox * i * 0.6, p.y + oy * i * 0.6, 4.5, 2.2, 0, 0, TAU); ctx.fill();
-      }
+      if (age > LIFE || age < 0 || k.x < mx0 || k.x > mx1 || k.y < my0 || k.y > my1) continue;
+      buckets[Math.min(NB - 1, Math.floor((age / LIFE) * NB))].push(k);
     }
+    const base = ctx.getTransform();
+    ctx.transform(TW / 2, TH / 2, -TW / 2, TH / 2, 0, 0); // map tiles
+    for (let bI = 0; bI < NB; bI++) {
+      const B = buckets[bI];
+      if (!B.length) continue;
+      const a = (1 - (bI + 0.5) / NB) * (snow ? 0.5 : 0.45);
+      ctx.fillStyle = snow ? `rgba(84,94,112,${a})` : `rgba(14,10,7,${a})`;
+      ctx.beginPath();
+      for (const k of B) {
+        const ux = Math.cos(k.ang), uy = Math.sin(k.ang), nx = -uy, ny = ux, n = k.n || 4, step = k.d || 0.45;
+        for (let i = 0; i < n; i++) {
+          // this man's line across the squad, and his two strides in this stretch (left foot, right foot)
+          const lat = (hash(k.s * 1.31 + i, i * 7.7) - 0.5) * 0.62, lag = hash(k.s + i * 3.3, k.t * 0.1) * step;
+          for (let f = 0; f < 2; f++) {
+            const side = (f + i) % 2 ? 1 : -1, al = -lag + f * step * 0.5;
+            const cx = k.x - ux * al + nx * (lat + side * 0.022), cy = k.y - uy * al + ny * (lat + side * 0.022);
+            ctx.moveTo(cx + ux * 0.03, cy + uy * 0.03);
+            ctx.ellipse(cx, cy, 0.03, 0.013, k.ang, 0, TAU); // (a boot, a little larger than life to be seen: some 30 cm by 13)
+          }
+        }
+      }
+      ctx.fill();
+      // a gun's wheels: two thin ruts
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.024;
+      ctx.beginPath();
+      for (const k of B) {
+        if (k.w !== 2) continue;
+        const ux = Math.cos(k.ang), uy = Math.sin(k.ang), nx = -uy, ny = ux, L = k.d || 0.45;
+        for (const sd of [-1, 1]) { const ex = k.x + nx * sd * 0.17, ey = k.y + ny * sd * 0.17; ctx.moveTo(ex - ux * L, ey - uy * L); ctx.lineTo(ex, ey); }
+      }
+      ctx.stroke();
+    }
+    ctx.setTransform(base);
   }
 
   /**
