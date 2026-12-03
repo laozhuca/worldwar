@@ -14,6 +14,13 @@ let GS = BASE_GS; // (the scale being drawn at: the whole field's image, or a sh
 // zoomed in, the part of the field in view is drawn again at the screen's own resolution (up to HI_MAX image pixels per
 // world pixel), over the whole field's image: sharp ground however close the camera is
 const HI_MAX = LOWMEM ? 2 : 4, HI_PIXELS = LOWMEM ? 12e6 : 40e6;
+/** The player's graphics quality (the game menu): the screen density drawn at (at most), the sharp ground's finest
+ *  detail (0: none), and the finest sprite sheets drawn from (0 full size, 1 half). */
+export const QUALITY = {
+  high: { dpr: 2, hi: HI_MAX, lod: 0 },
+  medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), lod: 0 },
+  low: { dpr: 1, hi: 0, lod: 1 },
+};
 function supersample(ctx) {
   if (ctx.__gs) return ctx;
   const st = ctx.setTransform.bind(ctx);
@@ -182,11 +189,21 @@ export class Renderer {
     this.lastGround = -1e9;
     this.groundDrawn = false;
     this.atmo = new Atmosphere();
+    this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'medium'; } catch { return 'medium'; } })();
+    this.resize();
+  }
+
+  /** Change the graphics quality (and remember it). */
+  setQuality(q) {
+    if (!QUALITY[q]) return;
+    this.quality = q;
+    try { localStorage.setItem('ww-gfx', q); } catch {}
+    this.hi = this._hb = null;
     this.resize();
   }
 
   resize() {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min((QUALITY[this.quality] || QUALITY.medium).dpr, window.devicePixelRatio || 1);
     this.vw = this.canvas.clientWidth || window.innerWidth;
     this.vh = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.vw * this.dpr);
@@ -291,7 +308,7 @@ export class Renderer {
     let L = 0;
     if (A.lods > 1) {
       const m = ctx.getTransform(), px = Math.hypot(m.a, m.b) * s * 1.02; // (screen pixels per full-size sheet pixel)
-      L = this.sheetLevel(A, Math.min(A.lods - 1, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0), f.s);
+      L = this.sheetLevel(A, Math.min(A.lods - 1, Math.max((QUALITY[this.quality] || QUALITY.medium).lod, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0)), f.s);
     }
     const q = 1 << L;
     if (mirror) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); x = 0; y = 0; }
@@ -754,7 +771,8 @@ export class Renderer {
    *  resolution; it is shown over the whole field's coarser image until the view leaves it. */
   updateHi(map, S, now) {
     const z = this.cam.zoom, d = this.dpr, c = this.cam;
-    let k = Math.min(HI_MAX, Math.ceil(z * d * 2) / 2);
+    const HM = (QUALITY[this.quality] || QUALITY.medium).hi; // (the quality's finest: none at Low)
+    let k = Math.min(HM, Math.ceil(z * d * 2) / 2);
     if (k < BASE_GS * 1.25 || !this.tex || !this.relief || !this.groundDrawn) { this.hi = null; return; }
     const hw = this.vw / 2 / z, hh = this.vh / 2 / z, xa = this.M * (c.x - hw), xb = this.M * (c.x + hw);
     const v = { x: Math.min(xa, xb) + this.OX, y: c.y - hh + this.OY, w: hw * 2, h: hh * 2 };

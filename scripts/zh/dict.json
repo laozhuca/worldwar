@@ -2823,6 +2823,22 @@
    "游戏速度"
   ],
   [
+   "Low",
+   "低"
+  ],
+  [
+   "High",
+   "高"
+  ],
+  [
+   "Graphics",
+   "画质"
+  ],
+  [
+   "Lower it if the battle runs slowly: Medium and Low draw fewer pixels and lighter detail",
+   "战斗卡顿时请调低：中、低画质绘制更少的像素和更轻的细节"
+  ],
+  [
    "Film look",
    "影片风格"
   ],

@@ -444,6 +444,7 @@ function paintGameMenu() {
   const sp = document.getElementById('gm-speed'); sp.value = app.speed; document.getElementById('gm-speed-v').textContent = `${app.speed}×`;
   sp.style.setProperty('--fill', `${((app.speed - 0.5) / 2.5) * 100}%`);
   gm.querySelectorAll('[data-film]').forEach((b) => b.classList.toggle('active', +b.dataset.film === film));
+  gm.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('active', b.dataset.gfx === renderer.quality));
   // the preview of the battlefield in the chosen look
   const pv = document.getElementById('gm-preview'); if (pv) pv.style.filter = FILM[film] || 'none';
   for (const el of gm.querySelectorAll('.gm-vol')) { const v = sound[el.dataset.vol + 'Vol']; el.value = v; el.style.setProperty('--fill', `${v * 100}%`); el.nextElementSibling.textContent = `${Math.round(v * 100)}%`; el.classList.toggle('muted', sound.muted); }
@@ -484,6 +485,7 @@ function closeGameMenu(resume = true) {
 }
 byId('gm-speed').addEventListener('input', (e) => setSpeed(+e.target.value)); // (a slider: half speed to three times)
 gm.querySelectorAll('[data-film]').forEach((b) => b.addEventListener('click', () => setFilm(+b.dataset.film)));
+gm.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { renderer.setQuality(b.dataset.gfx); renderer.clampCam(); paintGameMenu(); })); // (graphics quality)
 gm.querySelectorAll('.gm-vol').forEach((el) => el.addEventListener('input', () => setLevel(el.dataset.vol, +el.value)));
 byId('gm-mute').addEventListener('click', toggleMute);
 // the weather drawn or not (rain, snow, dust, mist): the player's choice, remembered
