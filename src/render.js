@@ -1240,7 +1240,7 @@ export class Renderer {
     if (this.props && this.sunShadow && this.sunShadow.alpha >= 0.01) for (const t of state.map.tiles) {
       if (t.decor !== 'tree' && t.decor !== 'stump' && t.decor !== 'birch') continue;
       const h = hash(t.x * 2.3, t.y * 5.1), c = iso(t.x + 0.3 + t.shade * 0.4, t.y + 0.3 + h * 0.4);
-      this.longShadow(ctx, c.x, c.y, t.decor === 'stump' ? 0.8 : t.decor === 'birch' ? 1.4 + (0.5 + hash(t.y * 1.7, t.x * 0.9) ** 1.5 * 0.95) * 1.2 : 2.6);
+      this.longShadow(ctx, c.x, c.y, t.decor === 'stump' ? 0.8 : t.decor === 'birch' ? 1.4 + (0.5 + hash(t.y * 1.7, t.x * 0.9) ** 1.5 * 0.95) * 1.2 : 2.6, t.decor === 'stump' ? 0 : t.decor === 'birch' && (this.S ?? 1) <= 0.7 ? 1 : 0.35); // (in leaf: a full crown; bare branches: a thin one)
     }
     for (const t of state.map.tiles) if (t.decor) objs.push({ k: t.x + t.y + 1, kind: 'decor', t });
     for (const r of this.rockBlocks(state.map)) objs.push({ k: r.x + r.y + 2 * r.size - 1, kind: 'rock', r });
@@ -2511,10 +2511,10 @@ export class Renderer {
    * A long shadow cast by the low dawn / dusk sun, away from it, from a ground point (world px).
    * height: the caster's height (a tree about 2.6). Only trees and stumps cast them.
    */
-  longShadow(ctx, x, y, height = 1) {
+  longShadow(ctx, x, y, height = 1, crown = 1) { // (crown: how full the crown's shadow is - 0 none, 1 in leaf)
     const sh = this.sunShadow;
     if (!sh || sh.alpha < 0.01) return;
-    const len = sh.len * height, w = 4 + height * 2;
+    const len = sh.len * height;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(sh.angle);
@@ -2522,7 +2522,13 @@ export class Renderer {
     g.addColorStop(0, `rgba(20,14,30,${sh.alpha})`);
     g.addColorStop(1, 'rgba(20,14,30,0)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(len * 0.48, 0, len * 0.52, w, 0, 0, TAU); ctx.fill();
+    // the trunk's shadow: from its very foot (no wider than the trunk there), thinning a little along the ground;
+    // then the crown's, a soft patch at the far end (a stump has none); one path, so where they meet is not darker
+    const w0 = 0.9 + height * 0.3, tl = crown ? 0.66 : 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -w0); ctx.lineTo(len * tl, -w0 * 0.7); ctx.lineTo(len * tl, w0 * 0.7); ctx.lineTo(0, w0); ctx.closePath();
+    if (crown) ctx.ellipse(len * 0.8, 0, len * 0.21, (2.2 + height * 2.1) * crown, 0, 0, TAU);
+    ctx.fill();
     ctx.restore();
   }
 
