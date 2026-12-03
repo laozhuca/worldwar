@@ -755,21 +755,28 @@ export class UI {
       const parts = []; // the cards alone (no 'n units, m men' line), level with the minimap
       for (const u of sel.slice(0, 12)) {
         const t = UNIT_TYPES[u.type];
+        // the status, and its colour (st-...: covered green, exposed amber, in danger red, on the move blue, ...)
         let status = u.pinned ? 'PINNED' : u.order ? (u.order.kind === 'charge' ? 'charging' : 'moving') : u.barrage ? 'firing barrage' : u.digging ? 'digging' : u.inTrench ? 'in trench' : 'in the open';
-        if (u.type === 'rifle' && (u.stamina ?? 100) < 35) status += ' · winded'; // (charging slowly and fighting weakly until it gets its breath back)
-        if (u.type === 'artillery' && u.cooldown > 0 && !u.barrage) status = `reloading ${Math.ceil(u.cooldown)}s`;
-        if (u.type === 'mg' && u.packing > 0) status = 'packing up';
-        else if (u.type === 'mg' && u.setup > 0 && !u.order) status = 'setting up';
-        else if (u.type === 'artillery' && u.bridging) status = 'laying planks';
-        else if (u.type === 'artillery' && u.packing > 0) status = 'limbering up';
-        else if (u.type === 'artillery' && u.setup > 0 && !u.order) status = 'unlimbering';
+        let sc = u.pinned ? 'danger' : u.order ? (u.order.kind === 'charge' ? 'charge' : 'move') : u.barrage ? 'fire' : u.digging ? 'busy' : u.inTrench ? 'cover' : 'open';
+        if (u.type === 'artillery' && u.cooldown > 0 && !u.barrage) { status = `reloading ${Math.ceil(u.cooldown)}s`; sc = 'fire'; }
+        if (u.type === 'mg' && u.packing > 0) { status = 'packing up'; sc = 'busy'; }
+        else if (u.type === 'mg' && u.setup > 0 && !u.order) { status = 'setting up'; sc = 'busy'; }
+        else if (u.type === 'artillery' && u.bridging) { status = 'laying planks'; sc = 'busy'; }
+        else if (u.type === 'artillery' && u.packing > 0) { status = 'limbering up'; sc = 'busy'; }
+        else if (u.type === 'artillery' && u.setup > 0 && !u.order) { status = 'unlimbering'; sc = 'busy'; }
+        if (u.type === 'tank') {
+          const out = !(u.shells > 0) && !(u.mgRounds > 0);
+          status = u.stuck === 'ditched' ? 'DITCHED' : u.stuck === 'broken' ? 'BROKEN DOWN' : out ? 'out of ammunition' : `${u.shells} shells · ${u.mgRounds} MG` + (u.order ? ' · moving' : '');
+          sc = u.stuck || out ? 'danger' : u.order ? 'move' : 'plain';
+        }
+        let st = `<span class="st-${sc}">${status}</span>`;
+        if (u.type === 'rifle' && (u.stamina ?? 100) < 35) st += ' · <span class="st-winded">winded</span>'; // (charging slowly and fighting weakly until it gets its breath back)
         // MG teams and batteries show their weapon, rifle squads a soldier of the army
-        if (u.type === 'tank') status = u.stuck === 'ditched' ? 'DITCHED' : u.stuck === 'broken' ? 'BROKEN DOWN' : !(u.shells > 0) && !(u.mgRounds > 0) ? 'out of ammunition' : `${u.shells} shells · ${u.mgRounds} MG` + (u.order ? ' · moving' : '');
         const por = u.type === 'mg' || u.type === 'artillery' || u.type === 'tank' ? `<img class="portrait equip" src="assets/art/card-${u.type}.webp" alt="">`
           : this.r.portraitOf && s.nations ? `<img class="portrait" src="${this.r.portraitOf(s.nations[PLAYER])}" alt="">` : '';
         // a portrait card: its name at the top, the unit's picture large with its men in a corner badge, the status,
         // and the strength and suppression bars at the bottom
-        parts.push({ id: u.id, html: `<div class="n" title="${t.name}">${t.short || t.name}</div>${por}<div class="umen" title="Men">${u.men}/${t.men}</div><div class="ubody"><div class="st">${status}</div>
+        parts.push({ id: u.id, html: `<div class="n" title="${t.name}">${TYPE_MARK[u.type] || ''}${t.short || t.name}</div>${por}<div class="umen" title="Men">${u.men}/${t.men}</div><div class="ubody"><div class="st">${st}</div>
           <div class="bar" title="Strength"><i style="width:${((100 * u.hp) / (t.men * t.hpPerMan)).toFixed(1)}%"></i></div>
           <div class="bar sup" title="Suppression"><i style="width:${Math.round(u.suppression)}%"></i></div></div>` });
       }
@@ -787,6 +794,16 @@ export class UI {
     }
   }
 }
+
+/** Each kind of unit's mark, as over its men on the battlefield (render.js drawTypeMark): rifles a green diamond, machine
+ *  guns a red circle, batteries a yellow triangle, tanks a pink heart. */
+const MARK = (inner, fill) => `<svg class="tmark" viewBox="-5 -5 10 10" aria-hidden="true"><${inner} fill="${fill}" stroke="rgba(10,8,6,0.85)" stroke-width="1" stroke-linejoin="round"/></svg>`;
+const TYPE_MARK = {
+  rifle: MARK('path d="M0 -3.9 L2.9 0 L0 3.9 L-2.9 0 Z"', '#62e062'),
+  mg: MARK('circle r="2.9"', '#ff4646'),
+  artillery: MARK('path d="M0 -3.4 L3.4 2.7 L-3.4 2.7 Z"', '#ffd84a'),
+  tank: MARK('path d="M0 3.4 C-5.4 -0.3 -2.4 -5.1 0 -1.5 C2.4 -5.1 5.4 -0.3 0 3.4 Z"', '#ff7ab8'),
+};
 
 function costText(c) {
   const p = [];

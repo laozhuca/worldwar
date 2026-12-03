@@ -53,6 +53,17 @@ kbd { font: 10px monospace; background: #0e1013; border: 1px solid #3c434c; bord
 .ucard .bar { height: 4px; background: #111; margin-top: 2px; }
 .ucard .bar i { display: block; height: 100%; background: var(--good); }
 .ucard .bar.sup i { background: var(--warn); }
+/* the unit's mark before its name (as over its men on the field), and its status coloured by what it means */
+.ucard .tmark { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; flex: none; }
+.ucard .st .st-cover { color: #8fd77c; }   /* in a trench: covered */
+.ucard .st .st-open { color: #e8c15c; }    /* in the open: exposed */
+.ucard .st .st-danger { color: #ff6a55; font-weight: bold; } /* pinned, ditched, broken down, out of ammunition */
+.ucard .st .st-charge { color: #ff9a3c; font-weight: bold; }
+.ucard .st .st-move { color: #8ec5ff; }
+.ucard .st .st-fire { color: #ffc966; }    /* firing a barrage, reloading */
+.ucard .st .st-busy { color: #b9d3e8; }    /* setting up, packing up, limbering, laying planks, digging */
+.ucard .st .st-plain { color: #e0d6c2; }
+.ucard .st .st-winded { color: #d9a070; }
 .sel-summary { width: 100%; color: var(--muted); font-size: 12px; }
 #commands { display: flex; gap: 10px; flex: none; }
 .group h4 { margin: 0 0 3px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: normal; }

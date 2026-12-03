@@ -4007,6 +4007,11 @@
    "src/tutorial.js",
    "text-anchor=\"middle\">or</text>",
    "text-anchor=\"middle\">或</text>"
+  ],
+  [
+   "src/ui.js",
+   "<span class=\"st-winded\">winded</span>",
+   "<span class=\"st-winded\">疲惫</span>"
   ]
  ]
 }
