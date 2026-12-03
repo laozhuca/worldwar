@@ -428,7 +428,7 @@ byId('btn-help').addEventListener('click', () => app.toggleHelp());
 // ---- the game menu: the switches that used to sit along the top bar, and the way back to the main menu
 const gm = document.getElementById('game-menu');
 let gmWasPaused = false;
-const setFilm = (i) => { film = i; canvas.style.filter = FILM[film]; paintGameMenu(); };
+const setFilm = (i) => { film = i; document.getElementById('stage').style.filter = FILM[film]; paintGameMenu(); }; // (the canvas with the grading over it)
 const setSpeed = (v) => { app.speed = v; paintGameMenu(); };
 const menuMute = document.getElementById('m-music'); // the mute switch on the main menu (the same state as the game menu's)
 // the voices follow the levels: none at nothing, and silent (speech too) while everything is muted

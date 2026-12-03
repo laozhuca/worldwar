@@ -1299,10 +1299,16 @@ export class Renderer {
       ctx.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
       ctx.strokeRect(Math.min(b.x0, b.x1) + 0.5, Math.min(b.y0, b.y1) + 0.5, Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0));
     }
-    // vignette
-    const grd = ctx.createRadialGradient(this.vw / 2, this.vh / 2, Math.min(this.vw, this.vh) * 0.35, this.vw / 2, this.vh / 2, Math.max(this.vw, this.vh) * 0.75);
-    grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(10,8,4,0.5)');
-    ctx.fillStyle = grd; ctx.fillRect(0, 0, this.vw, this.vh);
+    // vignette: a layer over the canvas where the page has one (sized to the view), else drawn
+    const W = this.atmo.overlay();
+    if (W) {
+      const vk = `${Math.round(this.vw)}x${Math.round(this.vh)}`;
+      if (W.vigKey !== vk) { W.vigKey = vk; W.vig.style.setProperty('--v0', `${Math.min(this.vw, this.vh) * 0.35}px`); W.vig.style.setProperty('--v1', `${Math.max(this.vw, this.vh) * 0.75}px`); }
+    } else {
+      const grd = ctx.createRadialGradient(this.vw / 2, this.vh / 2, Math.min(this.vw, this.vh) * 0.35, this.vw / 2, this.vh / 2, Math.max(this.vw, this.vh) * 0.75);
+      grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(10,8,4,0.5)');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, this.vw, this.vh);
+    }
   }
 
   /** Speech bubbles over units that just answered the player (screen space, so they stay legible at any zoom). */

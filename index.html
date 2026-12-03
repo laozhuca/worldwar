@@ -9,25 +9,25 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
   <meta name="theme-color" content="#15120d">
-  <link rel="stylesheet" href="style.css?v=38fbe779" />
+  <link rel="stylesheet" href="style.css?v=a43892c4" />
   <!-- stamp:begin (scripts/stamp.mjs) -->
   <script type="importmap">
   {
     "imports": {
       "./src/ai.js": "./src/ai.js?v=c50f2598",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=55c169e8",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=b8d83e50",
       "./src/audio.js": "./src/audio.js?v=3430dc25",
       "./src/battlefields.js": "./src/battlefields.js?v=ac82cb64",
       "./src/campaign.js": "./src/campaign.js?v=db4c1223",
       "./src/config.js": "./src/config.js?v=199509ca",
       "./src/football.js": "./src/football.js?v=61f6015a",
       "./src/game.js": "./src/game.js?v=8f79891d",
-      "./src/main.js": "./src/main.js?v=afb04cb8",
+      "./src/main.js": "./src/main.js?v=58ab48c1",
       "./src/map.js": "./src/map.js?v=99de9315",
       "./src/model-view.js": "./src/model-view.js?v=50bbd868",
       "./src/path.js": "./src/path.js?v=23c490f7",
       "./src/relief.js": "./src/relief.js?v=74f1dfb1",
-      "./src/render.js": "./src/render.js?v=355d90a5",
+      "./src/render.js": "./src/render.js?v=635f82c8",
       "./src/save.js": "./src/save.js?v=a1d5bf24",
       "./src/truce.js": "./src/truce.js?v=dbba457c",
       "./src/tutorial.js": "./src/tutorial.js?v=811c9861",
@@ -43,7 +43,12 @@
   <div id="build" aria-hidden="true" data-commit="__BUILD_COMMIT__" data-when="__BUILD_TIME__"></div>
   <script>(function () { var b = document.getElementById('build'), c = b.dataset.commit, w = b.dataset.when; b.textContent = c.indexOf('__') === 0 ? 'build dev' : 'build ' + c + ' · ' + w; window.WORLDWAR_BUILD = b.textContent; console.info('WorldWar', b.textContent); })();</script>
   <div id="app">
-    <canvas id="view"></canvas>
+    <!-- the battlefield: the canvas, and over it the grading the graphics card blends in (dawn and dusk light, film grain,
+         the vignette: screen-wide layers, cheaper composited than drawn into the canvas each frame) -->
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <div id="wx" aria-hidden="true"><div class="tw tw-soft"></div><div class="tw tw-col"></div><div class="tw tw-tint"></div><div class="tw tw-mul"></div><div class="tw tw-scr"></div><div class="grain"></div><div class="vig"></div></div>
+    </div>
 
     <div id="topbar">
       <div class="title" title="Main menu">WORLDWAR <span id="matchup"></span> <span class="ai-ver" title="Version of the enemy's commander (AI)"></span></div>
@@ -404,6 +409,6 @@
       setTimeout(function () { fail(''); }, 20000);
     })();
   </script>
-  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=afb04cb8"></script>
+  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=58ab48c1"></script>
 </body>
 </html>

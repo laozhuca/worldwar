@@ -320,6 +320,35 @@ export class Atmosphere {
     return L;
   }
 
+  /** The grading layers over the canvas (index.html #wx), or null where the page has none (then all is drawn in the canvas). */
+  overlay() {
+    if (this._wx !== undefined) return this._wx;
+    const root = typeof document !== 'undefined' && document.getElementById('wx');
+    if (!root) return (this._wx = null);
+    const q = (c) => root.querySelector('.' + c);
+    return (this._wx = { root, soft: q('tw-soft'), col: q('tw-col'), tint: q('tw-tint'), mul: q('tw-mul'), scr: q('tw-scr'), grain: q('grain'), vig: q('vig'), key: '' });
+  }
+  /** Dawn and dusk: the twilight colour graded over the scene (as the canvas passes were: soft light, the hue shifted toward
+   *  the sky's, a wash, the shadowed side darkened, haze toward the sun), set on the layers only when it changes. */
+  gradeOverlay(W, tw, s, r) {
+    const [cr, cg, cb] = tw.col, q = (v) => Math.round(v * 200) / 200;
+    const key = s > 0.01 ? `${q(s)}|${cr},${cg},${cb}|${q(tw.dir[0])},${q(tw.dir[1])}|${Math.round(r.vw)}x${Math.round(r.vh)}` : 'off';
+    if (key === W.key) return;
+    W.key = key;
+    if (key === 'off') { for (const e of [W.soft, W.col, W.tint, W.mul, W.scr]) e.style.opacity = 0; return; }
+    const set = (e, bg) => { e.style.background = bg; e.style.opacity = 1; };
+    set(W.soft, `rgba(${cr},${cg},${cb},${Math.min(1, s * 1.1)})`);
+    set(W.col, `rgba(${cr},${cg},${cb},${s * 0.3})`);
+    set(W.tint, `rgba(${cr},${cg},${cb},${s * 0.1})`);
+    // the gradients: the canvas ran them corner to corner across the screen's half-diagonal D each way along the sun's
+    // direction; a CSS gradient line has its own length L, so the stops are moved to the same places on screen
+    const [dx, dy] = tw.dir, D = Math.hypot(r.vw, r.vh) / 2, ang = Math.atan2(dx, -dy), L = Math.abs(r.vw * Math.sin(ang)) + Math.abs(r.vh * Math.cos(ang));
+    const at = (f) => `${(50 + (f - 0.5) * 2 * D / L * 100).toFixed(2)}%`;
+    const deg = (a) => `${((a * 180) / Math.PI).toFixed(2)}deg`;
+    set(W.mul, `linear-gradient(${deg(ang)}, rgba(60,50,80,${s * 0.4}) ${at(0)}, rgba(60,50,80,0) ${at(0.55)})`);
+    set(W.scr, `linear-gradient(${deg(ang + Math.PI)}, rgba(${Math.min(255, cr + 30)},${Math.min(255, cg + 40)},${Math.min(255, cb + 20)},${s * 0.6}) ${at(0)}, rgba(${cr},${cg},${cb},0) ${at(0.65)})`);
+  }
+
   /** Drawn in screen space (CSS px transform already set by caller). */
   drawScreen(ctx, state, r) {
     const d = r.dpr, z = r.cam.zoom;
@@ -332,7 +361,9 @@ export class Atmosphere {
     // of the screen and cool violet shade on the far side
     const tw = this.twilight(state);
     const sunlit = 1 - Math.min(0.85, this.rainShown(state) * 1.3); // under rain clouds the low sun's glow fades too
-    if (tw.strength * sunlit > 0.01) {
+    const W = this.overlay();
+    if (W) this.gradeOverlay(W, tw, tw.strength * sunlit, r); // (layers over the canvas, blended by the graphics card)
+    else if (tw.strength * sunlit > 0.01) {
       const [cr, cg, cb] = tw.col, s = tw.strength * sunlit;
       ctx.save();
       ctx.globalCompositeOperation = 'soft-light';
@@ -364,9 +395,11 @@ export class Atmosphere {
     // night: darkness layer with light holes cut out
     if (dark > 0.01) {
       const lc = this.light;
-      if (lc.width !== r.canvas.width || lc.height !== r.canvas.height) { lc.width = r.canvas.width; lc.height = r.canvas.height; }
+      // (at half the screen's resolution: the darkness and its soft-edged holes have no detail finer than that)
+      const lw = Math.ceil(r.canvas.width / 2), lh = Math.ceil(r.canvas.height / 2);
+      if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
       const l = lc.getContext('2d');
-      l.setTransform(d, 0, 0, d, 0, 0);
+      l.setTransform(d / 2, 0, 0, d / 2, 0, 0);
       l.globalCompositeOperation = 'source-over';
       l.clearRect(0, 0, r.vw, r.vh);
       l.fillStyle = `rgba(6,10,26,${dark})`;
@@ -381,7 +414,8 @@ export class Atmosphere {
       l.globalAlpha = 1;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(lc, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(lc, 0, 0, r.canvas.width, r.canvas.height);
       ctx.restore();
     }
 
@@ -416,6 +450,11 @@ export class Atmosphere {
     }
 
     // film grain
+    if (W) { // (a layer over the canvas, jittered each frame by moving it: the compositor's work, nothing redrawn)
+      if (!W.grainSet) { W.grain.style.backgroundImage = `url(${this.noise.toDataURL()})`; W.grainSet = true; }
+      W.grain.style.transform = `translate(${Math.round(Math.random() * 160)}px,${Math.round(Math.random() * 160)}px)`;
+      return;
+    }
     // (the noise tiled once into a sheet a tile larger than the screen, then drawn each frame at a random offset: the same
     // jittering grain as a pattern fill of the whole screen, at the cost of one plain image)
     const gw = Math.ceil(r.vw) + 160, gh = Math.ceil(r.vh) + 160, G = this.grainSheet || (this.grainSheet = document.createElement('canvas'));

@@ -236,7 +236,15 @@ button.big.back { background: #2b3038; }
 /* ---------- layout: the top bar and command panel are solid bands, the map fills the space between ---------- */
 #app { display: flex; flex-direction: column; }
 #topbar { position: relative; order: 0; flex: none; z-index: 2; background: linear-gradient(#1f2329, #181b20); }
-#view { position: relative; order: 1; flex: 1 1 auto; min-height: 0; height: auto; width: 100%; inset: auto; }
+#stage { position: relative; order: 1; flex: 1 1 auto; min-height: 0; height: auto; width: 100%; overflow: hidden; }
+#stage #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the grading over the battlefield (src/atmosphere.js sets the colours): blended by the compositor, not drawn per frame */
+#wx, #wx > div { position: absolute; inset: 0; pointer-events: none; }
+#wx { isolation: auto; }
+#wx .tw { opacity: 0; }
+#wx .tw-soft { mix-blend-mode: soft-light; } #wx .tw-col { mix-blend-mode: color; } #wx .tw-mul { mix-blend-mode: multiply; } #wx .tw-scr { mix-blend-mode: screen; }
+#wx .grain { inset: -160px 0 0 -160px; opacity: 0.5; background-repeat: repeat; background-size: 160px 160px; will-change: transform; }
+#wx .vig { background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) var(--v0, 35vmin), rgba(10,8,4,0.5) var(--v1, 75vmax)); }
 #bottom { position: relative; order: 2; flex: none; z-index: 2; background: linear-gradient(#1c2026, #15181c); }
 
 /* end of battle: a painting for the player's side (victory or defeat) fills the screen, the result panel sits over its lower part */
