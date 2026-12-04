@@ -26,7 +26,7 @@ def leaves(a, dh=0.0, ks=1.0, kv=1.0):
     b = a.copy(); b[..., :3] = out; return b
 def save(name, a, meta, px):
     im = img(a); im.save(f'assets/props/{name}.png'); man[name] = {'w': im.width, 'h': im.height, 'ax': meta['ax'], 'ay': meta['ay'], 'scale': px}
-BUSH = ('hedge', 'scrub', 'reeds'); STONE = ('rock', 'boulder', 'round', 'knoll', 'scree', 'giant')
+BUSH = ('hedge', 'scrub', 'reeds'); STONE = ('rock', 'boulder', 'round', 'uneven', 'knoll', 'scree', 'giant')
 for f in sorted(os.listdir(src)):
     if not f.endswith('.webp') or f.startswith('_cal'): continue
     name = f[:-5]; meta = json.load(open(os.path.join(src, name + '.json'))); px = round(1 / meta['k'])

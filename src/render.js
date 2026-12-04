@@ -1892,8 +1892,8 @@ export class Renderer {
   drawRock(ctx, r) {
     const h = hash(r.x * 3.7, r.y * 1.9), c = iso(r.x + r.size / 2 + (h - 0.5) * 0.15, r.y + r.size / 2 + (hash(r.y, r.x) - 0.5) * 0.15);
     const snow = (this.S ?? 1) > 0.7 ? '_s' : '';
-    // jagged crags and rounded boulders mixed, as they fall in the mountains; or a knoll of dwarf pine
-    const kind = r.knoll ? 'knoll' : hash(r.x * 2.9 + 1.7, r.y * 5.3) < 0.42 ? 'round' : 'boulder';
+    // jagged crags, uneven broken boulders and a few rounded ones mixed, as they fall in the mountains; or a knoll of dwarf pine
+    const hk = hash(r.x * 2.9 + 1.7, r.y * 5.3), kind = r.knoll ? 'knoll' : hk < 0.1 ? 'round' : hk < 0.62 ? 'uneven' : 'boulder'; // (a few round ones; most uneven)
     const dry = this.dryRocks(this.map) ? '_d' : ''; // (a snowless country: rocks without the Isonzo's snow on their ledges)
     if (this.drawFrame(ctx, this.propGroup(), `${kind}${r.size}_${r.v}${dry || snow}`, c.x, c.y, 1.22 + h * 0.2, h > 0.5)) return;
     if (this.drawFrame(ctx, this.propGroup(), `boulder${r.size}_${r.v}${snow}`, c.x, c.y, 1.22 + h * 0.2, h > 0.5)) return;

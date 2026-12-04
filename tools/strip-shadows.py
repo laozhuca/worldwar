@@ -9,7 +9,7 @@ import glob, sys
 import numpy as np
 from PIL import Image
 KEEP = ('corpse_', 'part_', 'float_', 'fallw_', 'corpsew_', 'portrait')
-DEFAULT = ['assets/soldiers/*/*.png'] + [f'assets/props/{p}*.png' for p in ('birch', 'tree', 'stump', 'hedge', 'scrub', 'reeds', 'rock', 'boulder', 'round', 'knoll', 'giant', 'hq', 'bunker', 'palm', 'pole', 'tower', 'gun_', 'mg_', 'tank_')] + ['assets/art/bld-*.webp', 'assets/art/town-*.webp', 'assets/art/church-galicia.webp']
+DEFAULT = ['assets/soldiers/*/*.png'] + [f'assets/props/{p}*.png' for p in ('birch', 'tree', 'stump', 'hedge', 'scrub', 'reeds', 'rock', 'boulder', 'round', 'uneven', 'log', 'knoll', 'giant', 'hq', 'bunker', 'palm', 'pole', 'tower', 'gun_', 'mg_', 'tank_')] + ['assets/art/bld-*.webp', 'assets/art/town-*.webp', 'assets/art/church-galicia.webp']
 def strip(path):
     im = Image.open(path).convert('RGBA'); a = np.asarray(im).copy()
     rgb, al = a[..., :3].astype(int), a[..., 3].astype(int)
