@@ -12,8 +12,8 @@ OUT = sys.argv[1]; ONLY = sys.argv[2:]; os.makedirs(OUT, exist_ok=True)
 M, R = 'art-src/meshy/scenery', 'tools/render-glb/render.cjs'
 man = json.load(open('assets/props/manifest.json'))
 # each model: its height range (model units, glTF y) and how much of its foot to cut (the earth patch)
-LO = {'hedge_a': -0.95, 'hedge_b': -0.496, 'scrub': -0.737, 'reeds': -0.952, 'rock': -0.634, 'crag': -0.765, 'round': -0.699, 'knoll': -0.639, 'scree': None, 'hq': -0.485, 'bunker': -0.457}
-HI = {'hedge_a': 0.95, 'hedge_b': 0.471, 'scrub': 0.743, 'reeds': 0.951, 'rock': 0.632, 'crag': 0.761, 'round': 0.699, 'knoll': 0.631, 'hq': 0.476, 'bunker': 0.456}
+LO = {'hedge_a': -0.95, 'hedge_b': -0.496, 'scrub': -0.737, 'reeds': -0.952, 'rock': -0.634, 'crag': -0.765, 'round': -0.699, 'round_b': -0.533, 'round_c': -0.366, 'knoll': -0.639, 'scree': None, 'hq': -0.485, 'bunker': -0.457}
+HI = {'hedge_a': 0.95, 'hedge_b': 0.471, 'scrub': 0.743, 'reeds': 0.951, 'rock': 0.632, 'crag': 0.761, 'round': 0.699, 'round_b': 0.531, 'round_c': 0.364, 'knoll': 0.631, 'hq': 0.476, 'bunker': 0.456}
 def cut(m, f=0.03):
     if LO.get(m) is None: return None
     return json.dumps([[[-9, -9, -9], [9, LO[m] + (HI[m] - LO[m]) * f, 9]]])
@@ -34,7 +34,12 @@ for v in range(3): J += [(f'reeds{v}', 'reeds', v * 2.1, f'reeds{v}', 6, False, 
 for v in range(4): J += [(f'rock{v}', 'rock', v * 1.57, f'rock{v}', 6, False, None), (f'rock{v}_s', 'rock', v * 1.57, f'rock{v}_s', 6, True, None)]
 for kind, model in (('boulder', 'crag'), ('round', 'round'), ('knoll', 'knoll')):
     for size in (1, 2, 3):
-        for v in range(3): J += [(f'{kind}{size}_{v}', model, v * 2.1 + size, f'{kind}{size}_{v}', 6, False, None), (f'{kind}{size}_{v}_s', model, v * 2.1 + size, f'{kind}{size}_{v}_s', 6, True, None)]
+        for v in range(3):
+            # (three different shapes for each kind: one model repeated looked like a pattern - rounded boulders alone, a
+            # cluster, a low broad one; crags, and a lichened boulder among them)
+            m = ('round', 'round_b', 'round_c')[v] if kind == 'round' else ('crag', 'crag', 'rock')[v] if kind == 'boulder' else model
+            yaw = (0, 2.4, 5.6)[size - 1] if m == 'round_b' else v * 2.1 + size # (the cluster from a side where its smaller stones show)
+            J += [(f'{kind}{size}_{v}', m, yaw, f'{kind}{size}_{v}', 6, False, None), (f'{kind}{size}_{v}_s', m, yaw, f'{kind}{size}_{v}_s', 6, True, None)]
 for v in range(4): J += [(f'scree{v}', 'scree', v * 1.57, f'scree{v}', 6, False, None), (f'scree{v}_s', 'scree', v * 1.57, f'scree{v}_s', 6, True, None)]
 for v in range(3): J += [(f'giant{v}', 'round', v * 2.1, f'giant{v}', 2, False, None), (f'giant{v}_s', 'round', v * 2.1, f'giant{v}_s', 2, True, None)]  # (the great boulders: massive and broad)
 J += [('hq', 'hq', 3.1416, 'hq', 6, False, None), ('hq_s', 'hq', 3.1416, 'hq_s', 6, True, None)]

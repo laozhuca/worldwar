@@ -20,6 +20,8 @@ PROMPTS = {
   'rock': 'A single weathered grey limestone boulder about 1 metre across, rough cracked surface with patches of lichen and moss.',
   'crag': 'A large jagged grey limestone rock outcrop, angular and fractured with sharp edges and deep cracks, weathered, some lichen, about 3 metres high.',
   'round': 'A large rounded grey granite boulder, smoothly weathered, with a few cracks, patches of lichen and moss, about 2 metres high.',
+  'round_b': 'A cluster of two or three rounded grey granite boulders of different sizes lying together, the largest about 1.5 metres high, smoothly weathered, cracked, with patches of moss and lichen, the small ones half sunk in the ground.',
+  'round_c': 'A low broad flat-topped grey granite boulder, half buried in the ground, about 2.5 metres wide and 1 metre high, weathered and rounded at the edges, split by a deep crack, with moss and lichen and a few small stones beside it.',
   'knoll': 'A small rocky outcrop of grey limestone grown over with grass and moss, with three or four small dwarf mountain pine and spruce trees growing on and around it.',
   'scree': 'A scatter of loose broken grey stones and angular rock fragments lying flat on the ground, a low spread of rubble about 3 metres across, small and large pieces.',
   'hq': 'A First World War front-line battalion headquarters dugout: a low earth-covered bunker revetted with rows of sandbags, a timber-framed doorway with steps going down, a roof of earth and corrugated iron covered with camouflage netting, a small stovepipe.',

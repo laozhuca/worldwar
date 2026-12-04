@@ -42,5 +42,13 @@
  "reeds": {
   "image": "01a23f09-bf9a-77f2-ab3b-e4516314e05a",
   "model": "01a23f0a-0242-7524-84c2-a9c9444123de"
+ },
+ "round_b": {
+  "image": "01a23f38-3309-768f-9f34-21c969b46a27",
+  "model": "01a23f38-74bc-73ac-a44c-2e7f364e8ea3"
+ },
+ "round_c": {
+  "image": "01a23f38-7ffe-722f-9433-10c7e2711052",
+  "model": "01a23f38-ac7e-7155-81c9-7b073a15418f"
  }
 }
