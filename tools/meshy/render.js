@@ -71,6 +71,29 @@ R.loadProp = async (key, url, len, { flip = false, sy = 1 } = {}) => {
   for (const [m, x] of [[cas, -0.16], [body, 0.08], [nose, 0.24]]) { m.rotation.z = -Math.PI / 2; m.position.x = x; m.castShadow = true; g.add(m); }
   g.matrixAutoUpdate = false; g.visible = false; scene.add(g); R.props.shell = g;
 }
+{ // the Christmas Truce's gifts (held in both hands before the chest): parcels in red and green paper tied with gold ribbon and a
+  // bow; a little fir tree with baubles and a candle; a string of glass baubles hung between the hands
+  const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const gold = M(0xc9a23c, 0.35, 0.6), mesh = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; return o; };
+  for (const [key, paper] of [['gift-r', 0x9a1f1a], ['gift-g', 0x1f5a2c]]) {
+    const g = new THREE.Group(), W = 0.24, H = 0.15, D = 0.19;
+    g.add(mesh(new THREE.BoxGeometry(W, H, D), M(paper, 0.6)));
+    g.add(mesh(new THREE.BoxGeometry(W + 0.006, H + 0.006, 0.03), gold)); g.add(mesh(new THREE.BoxGeometry(0.03, H + 0.006, D + 0.006), gold)); // (the ribbon, both ways round)
+    for (const sd of [-1, 1]) { const loop = mesh(new THREE.TorusGeometry(0.03, 0.009, 6, 12), gold, sd * 0.028, H / 2 + 0.02, 0); loop.rotation.y = Math.PI / 2; loop.rotation.x = sd * 0.5; g.add(loop); } // (the bow)
+    g.matrixAutoUpdate = false; g.visible = false; scene.add(g); R.props[key] = g;
+  }
+  { const g = new THREE.Group(), fir = M(0x1d4d2a, 0.8);
+    g.add(mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.16, 8), M(0x5a3a22, 0.9), 0, 0.02, 0)); // (the trunk he holds it by)
+    [[0.17, 0.2, 0.14], [0.13, 0.17, 0.27], [0.085, 0.14, 0.38]].forEach(([r, h, y]) => g.add(mesh(new THREE.ConeGeometry(r, h, 10), fir, 0, y, 0)));
+    const bc = [0xb01818, 0xd9b03c, 0xc8ccd4, 0xb01818, 0xd9b03c, 0x2a54a8];
+    [[0.13, 0.12, 0.03], [-0.1, 0.15, 0.06], [0.03, 0.24, 0.1], [-0.07, 0.28, -0.04], [0.06, 0.34, -0.03], [-0.03, 0.2, -0.11]].forEach(([x, y, z], i) => g.add(mesh(new THREE.SphereGeometry(0.022, 10, 8), M(bc[i], 0.25, 0.5), x, y, z)));
+    g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6), M(0xf2ecd8, 0.6), 0, 0.47, 0)); g.add(mesh(new THREE.SphereGeometry(0.01, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd36a }), 0, 0.505, 0)); // (the candle, lit)
+    g.matrixAutoUpdate = false; g.visible = false; scene.add(g); R.props['gift-t'] = g; }
+  { const g = new THREE.Group(), bc = [0xb01818, 0xd9b03c, 0xc8ccd4, 0x2a7a3c, 0xb01818, 0xd9b03c, 0x2a54a8, 0xc8ccd4];
+    for (let i = 0; i < bc.length; i++) g.add(mesh(new THREE.SphereGeometry(0.028, 10, 8), M(bc[i], 0.22, 0.55)));
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.5, -0.1, 0), new THREE.Vector3(1, 0, 0)]), 16, 0.003, 4), gold)); // (its cord: placed by placeProps)
+    g.matrixAutoUpdate = true; g.visible = false; scene.add(g); R.props['gift-o'] = g; }
+}
 const basis = (g, x, at) => { const ref = Math.abs(x.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), z = new THREE.Vector3().crossVectors(x, ref).normalize(), y = new THREE.Vector3().crossVectors(z, x); g.matrix.makeBasis(x, y, z).setPosition(at); g.matrixWorldNeedsUpdate = true; };
 R.placeProps = (carry) => {
   for (const g of Object.values(R.props)) g.visible = false;
@@ -88,6 +111,21 @@ R.placeProps = (carry) => {
     const g = R.props[carry]; g.visible = true;
     const top = arm.clone().lerp(sh, 0.3).add(new THREE.Vector3(0, carry === 'vickers' ? 0.1 : 0.12, 0));
     basis(g, fwd.clone().multiplyScalar(0.96).addScaledVector(up, carry === 'vickers' ? 0.28 : 0.5).normalize(), top.addScaledVector(fwd, carry === 'vickers' ? 0.12 : 0.02));
+  }
+  if (carry === 'gift-r' || carry === 'gift-g') { // a parcel held between the hands, a little before them, square to him
+    const g = R.props[carry]; g.visible = true; basis(g, new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)), rh.clone().lerp(lh, 0.5).addScaledVector(fwd, 0.08));
+  }
+  if (carry === 'gift-t') { // the little tree held up by its trunk, upright
+    const g = R.props['gift-t']; g.visible = true; g.matrix.makeRotationY(a).setPosition(rh.clone().lerp(lh, 0.5).addScaledVector(fwd, 0.06).add(new THREE.Vector3(0, -0.04, 0))); g.matrixWorldNeedsUpdate = true;
+  }
+  if (carry === 'gift-o') { // the string of baubles hung between the hands (from one hand when they are close together)
+    const g = R.props['gift-o']; g.visible = true; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrix();
+    let p0 = lh.clone(), p1 = rh.clone(); if (p0.distanceTo(p1) < 0.2) p1 = p0.clone().addScaledVector(fwd, 0.08).add(new THREE.Vector3(0, -0.32, 0));
+    const sag = Math.max(0.06, 0.4 - p0.distanceTo(p1) * 0.5), at = (t) => p0.clone().lerp(p1, t).add(new THREE.Vector3(0, -sag * 4 * t * (1 - t), 0));
+    const balls = g.children.filter((o) => o.geometry.type === 'SphereGeometry'), n = balls.length;
+    balls.forEach((o, i) => o.position.copy(at((i + 0.5) / n)).add(new THREE.Vector3(0, -0.025, 0)));
+    const cord = g.children.find((o) => o.geometry.type === 'TubeGeometry'); cord.geometry.dispose();
+    cord.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(at)), 16, 0.003, 4);
   }
   if (carry === 'shell') { // in both hands: along the line of the hands when they hold it apart, else pointing ahead
     const g = R.props.shell; g.visible = true; const gap = lh.clone().sub(rh);

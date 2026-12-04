@@ -17,3 +17,4 @@ art-src/textures/
 # the Meshy trees: their models are hundreds of MB (every leaf); the references and task ids are kept
 art-src/meshy/trees/*.glb
 art-src/meshy/scenery/*.glb
+art-src/meshy/uk/truce_*.glb

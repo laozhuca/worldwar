@@ -89,5 +89,20 @@ for v in 'ab':
     # grips (a Text to Motion clip sat on a chair: his knees straightened and lowered 0.55 m to the ground), placed at a
     # gun drawn 1.235x the men's scale, as the game draws it, then the gun hidden; the sprite's anchor is the gun's own
     for i, t in enumerate([0.8, 1.6, 2.4, 3.2]): add(f'mggun{i}_{v}', 'mgground', t, v, 'none', carry='mgguide', gunner=True, gunScale=1.2346, legsOut=True, pit=0.55, ground=True, size=dict(w=500, h=420, ax=250, ay=300))
+# the Christmas Truce (TRUCE=1; the British and the Germans): no rifle - a gift in both hands (r a parcel in red paper, g in green,
+# t a little fir tree, o a string of baubles; n bare-handed), walking (the walk with the hands before the chest; bare-handed,
+# the plain walk) and standing (holding it: Text to Motion 'offer'), in the open and along a trench; and the football:
+# a jog after the ball, and the kick (run-up, the leg swung through, the follow-through)
+if os.environ.get('TRUCE'):
+    for v in 'ab':
+        for g in 'rgton':
+            for tr, pit in (('', 0), ('t', TWALK)):
+                for i in range(8):
+                    if g == 'n': add(f'{tr}xw{g}{i}_{v}', 'walk_basic', D['walk_basic'] * i / 8, v, 'none', pit=pit)
+                    else: add(f'{tr}xw{g}{i}_{v}', 'walkport', 1.0 + 1.2667 * i / 8, v, 'none', carry='gift-' + g, pit=pit)
+            for tr, pit in (('', 0), ('t', PIT)):
+                for i, t in enumerate([0.3, 1.6, 2.8, 4.0]): add(f'{tr}xs{g}{i}_{v}', 'offer', t, v, 'none', carry=None if g == 'n' else 'gift-' + g, pit=pit)
+        for i in range(8): add(f'xrun{i}_{v}', 'jog', 1.0 + 0.25 * i, v, 'none')
+        for i, t in enumerate([0.8, 1.2, 1.5, 1.8]): add(f'xkick{i}_{v}', 'kick', t, v, 'none')
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')

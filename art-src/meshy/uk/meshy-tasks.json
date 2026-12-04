@@ -165,5 +165,19 @@
    "mgelbow": "A machine gunner lies on his stomach on the ground behind a machine gun, propped up high on his elbows with his chest and shoulders raised well off the ground and his head up looking along the sights, both hands raised gripping the gun's handles in front of his face, firing in short bursts.",
    "mgground": "A machine gunner sits on the ground behind a low machine gun, his legs stretched out forward along the ground either side of it, leaning forward from the hips with his back bent, both hands gripping the gun's handles at shoulder height, looking along the sights, firing."
   }
+ },
+ "truce": {
+  "offer": {
+   "motion": "01a23f57-f495-73b2-a445-cdd656754eec",
+   "anim": "01a23f58-510e-715a-a5c6-0df19410b596"
+  },
+  "jog": {
+   "motion": "01a23f57-f892-718d-b411-bd01edaa92bd",
+   "anim": "01a23f58-554a-767e-8131-a6de074a9796"
+  },
+  "kick": {
+   "motion": "01a23f57-fc6b-7107-80df-620f8c721603",
+   "anim": "01a23f58-5941-7749-9fc5-418df1d7ecee"
+  }
  }
 }
