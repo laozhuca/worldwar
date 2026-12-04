@@ -325,7 +325,8 @@ export class Renderer {
     // fraction of the memory and sampling); a finer one not yet loaded is asked for, and the nearest loaded used
     let L = 0;
     if (A.lods > 1) {
-      const m = ctx.getTransform(), px = Math.hypot(m.a, m.b) * s * 1.02; // (screen pixels per full-size sheet pixel)
+      const sc = ctx === this.ctx && this._frameScale ? this._frameScale : (() => { const m = ctx.getTransform(); return Math.hypot(m.a, m.b); })(); // (the main canvas: its scale this frame, not asked each time)
+      const px = sc * s * 1.02; // (screen pixels per full-size sheet pixel)
       L = this.sheetLevel(A, Math.min(A.lods - 1, Math.max(this.Q().lod, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0)), f.s);
     }
     const q = 1 << L;
@@ -1235,6 +1236,7 @@ export class Renderer {
     ctx.fillStyle = '#101215';
     ctx.fillRect(0, 0, this.vw, this.vh);
     ctx.setTransform(d * z * this.M, 0, 0, d * z, d * (this.vw / 2 - this.cam.x * z + shx), d * (this.vh / 2 - this.cam.y * z + shy));
+    this._frameScale = d * z; // (the world's scale on screen this frame: drawFrame's choice of sheet; sprites drawn larger than this in the world are rare)
     ctx.imageSmoothingEnabled = true;
     // the whole field's image, unless the sharp one of the part in view covers the screen (one full-screen layer, not two)
     const Hc = this.hi, hw0 = this.vw / 2 / z + 2, hh0 = this.vh / 2 / z + 2, vx0 = Math.min(this.M * (this.cam.x - hw0), this.M * (this.cam.x + hw0)) + this.OX, vy0 = this.cam.y - hh0 + this.OY;
@@ -1327,6 +1329,7 @@ export class Renderer {
 
     // screen-space overlays
     ctx.setTransform(d, 0, 0, d, 0, 0);
+    this._frameScale = 0; // (from here on, asked again)
     this.atmo.drawScreen(ctx, state, this);
     if (state.match) this.drawScoreboard(ctx, state.match);
     this.drawBarks(ctx, state);
@@ -2145,7 +2148,7 @@ export class Renderer {
     const tr = this.tracks || (this.tracks = []);
     const last = this.trackLast || (this.trackLast = new Map());
     for (const u of state.units) {
-      if (!u.visible || !u.moving) continue;
+      if (u.type !== 'tank' || !u.visible || !u.moving) continue; // (only tanks leave tracks)
       const p = last.get(u.id);
       if (!p) { last.set(u.id, { x: u.x, y: u.y }); continue; }
       const d = Math.hypot(u.x - p.x, u.y - p.y);
@@ -2156,62 +2159,11 @@ export class Renderer {
         p.x = u.x; p.y = u.y;
         continue;
       }
-      if (d < 0.45) continue;
-      tr.push({ x: u.x, y: u.y, ang: Math.atan2(u.y - p.y, u.x - p.x), t: state.time, w: u.type === 'artillery' ? 2 : 1, n: Math.max(2, Math.min(6, u.men || 4)), s: u.id, d });
-      p.x = u.x; p.y = u.y;
+      // (only a tank's tracks are kept: men and guns leave none drawn)
     }
-    if (tr.length > 1600) tr.splice(0, tr.length - 1600);
   }
   drawTracks(ctx, state) {
-    this.drawTankTracks(ctx, state);
-    if (!this.tracks) return;
-    // where a unit has walked: each man's boot prints, left and right in turn, small and flat on the ground (in map
-    // space, so they lie in perspective), scattered across the squad's width and pointing the way it went; a gun's two
-    // wheel ruts besides. Dark in mud, blue-grey hollows in snow; they fade over a minute and a half. (Off-screen ones
-    // skipped; prints of a like fade drawn in one batch.)
-    const snow = (this.S ?? 1) > 0.2, LIFE = 90;
-    const V = ctx.getTransform().inverse(), cw = ctx.canvas.width, chh = ctx.canvas.height;
-    const cs = [[0, 0], [cw, 0], [0, chh], [cw, chh]].map(([x, y]) => { const q = V.transformPoint(new DOMPoint(x, y)); return unIso(q.x, q.y); });
-    const mx0 = Math.min(...cs.map((q) => q.x)) - 1, mx1 = Math.max(...cs.map((q) => q.x)) + 1, my0 = Math.min(...cs.map((q) => q.y)) - 1, my1 = Math.max(...cs.map((q) => q.y)) + 1;
-    const NB = 6, buckets = Array.from({ length: NB }, () => []);
-    for (const k of this.tracks) {
-      const age = state.time - k.t;
-      if (age > LIFE || age < 0 || k.x < mx0 || k.x > mx1 || k.y < my0 || k.y > my1) continue;
-      buckets[Math.min(NB - 1, Math.floor((age / LIFE) * NB))].push(k);
-    }
-    const base = ctx.getTransform();
-    ctx.transform(TW / 2, TH / 2, -TW / 2, TH / 2, 0, 0); // map tiles
-    for (let bI = 0; bI < NB; bI++) {
-      const B = buckets[bI];
-      if (!B.length) continue;
-      const a = (1 - (bI + 0.5) / NB) * (snow ? 0.5 : 0.45);
-      ctx.fillStyle = snow ? `rgba(84,94,112,${a})` : `rgba(14,10,7,${a})`;
-      ctx.beginPath();
-      for (const k of B) {
-        const ux = Math.cos(k.ang), uy = Math.sin(k.ang), nx = -uy, ny = ux, n = k.n || 4, step = k.d || 0.45;
-        for (let i = 0; i < n; i++) {
-          // this man's line across the squad, and his two strides in this stretch (left foot, right foot)
-          const lat = (hash(k.s * 1.31 + i, i * 7.7) - 0.5) * 0.62, lag = hash(k.s + i * 3.3, k.t * 0.1) * step;
-          for (let f = 0; f < 2; f++) {
-            const side = (f + i) % 2 ? 1 : -1, al = -lag + f * step * 0.5;
-            const cx = k.x - ux * al + nx * (lat + side * 0.022), cy = k.y - uy * al + ny * (lat + side * 0.022);
-            ctx.moveTo(cx + ux * 0.03, cy + uy * 0.03);
-            ctx.ellipse(cx, cy, 0.03, 0.013, k.ang, 0, TAU); // (a boot, a little larger than life to be seen: some 30 cm by 13)
-          }
-        }
-      }
-      ctx.fill();
-      // a gun's wheels: two thin ruts
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.024;
-      ctx.beginPath();
-      for (const k of B) {
-        if (k.w !== 2) continue;
-        const ux = Math.cos(k.ang), uy = Math.sin(k.ang), nx = -uy, ny = ux, L = k.d || 0.45;
-        for (const sd of [-1, 1]) { const ex = k.x + nx * sd * 0.17, ey = k.y + ny * sd * 0.17; ctx.moveTo(ex - ux * L, ey - uy * L); ctx.lineTo(ex, ey); }
-      }
-      ctx.stroke();
-    }
-    ctx.setTransform(base);
+    this.drawTankTracks(ctx, state); // (men leave no footprints drawn: too small to be seen, and costly with many units)
   }
 
   /**
@@ -3273,7 +3225,8 @@ export class Renderer {
    */
   drawSurf(ctx, map) {
     const F = this.fxSurf;
-    if (!F || !map.tiles.some((t) => t.sea)) return;
+    if (this._seaMap !== map) { this._seaMap = map; this._hasSea = map.tiles.some((t) => t.sea); } // (asked once, not every frame)
+    if (!F || !this._hasSea) return;
     if (!this._shore || this._shore.map !== map) {
       const W = map.w, rows = [];
       for (const t of map.tiles) {
@@ -3287,8 +3240,14 @@ export class Renderer {
       }
       this._shore = { map, rows };
     }
+    if (!this._shore.rows.length) return; // (ponds and streams: no surf - and the canvas left alone, not asked its transform)
     const M = F.meta, now = performance.now() / 1000, base = ctx.getTransform();
+    // (only the stretches of shore on screen)
+    const V = base.inverse(), cw = ctx.canvas.width, chh = ctx.canvas.height;
+    const cs = [[0, 0], [cw, 0], [0, chh], [cw, chh]].map(([x, y]) => { const q = V.transformPoint(new DOMPoint(x, y)); return unIso(q.x, q.y); });
+    const mx0 = Math.min(...cs.map((q) => q.x)) - 3, mx1 = Math.max(...cs.map((q) => q.x)) + 3, my0 = Math.min(...cs.map((q) => q.y)) - 3, my1 = Math.max(...cs.map((q) => q.y)) + 3;
     for (const r of this._shore.rows) {
+      if (r.x < mx0 || r.x > mx1 || r.y < my0 || r.y > my1) continue;
       const u = ((now / M.period + r.ph) % 1 + 1) % 1, i0 = Math.floor(u * M.frameCount), f = u * M.frameCount - i0;
       ctx.setTransform(base);
       // (map tiles, the strip's length along the map axis the water lies across, its sea end at the water)
