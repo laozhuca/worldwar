@@ -1,0 +1,22 @@
+{
+ "birch_bare": {
+  "image": "01a23e48-5b8e-7657-bd83-d9b584597c42",
+  "model": "01a23e48-88dc-7097-bded-cd50fb0b1b24"
+ },
+ "dead_tree": {
+  "image": "01a23e48-5b8e-76d0-8080-72cc59b8469a",
+  "model": "01a23e48-9d0a-77dc-aeb8-05f5409413ac"
+ },
+ "birch_leaf_a": {
+  "image": "01a23e48-5b8f-7165-bb55-9aecefdb8ff6",
+  "model": "01a23e48-9d32-7712-9d2e-2b65067eb0ab"
+ },
+ "stump": {
+  "image": "01a23e48-5bae-7630-a347-5e2245a5a95e",
+  "model": "01a23e48-8aef-711c-a2f8-b743f5cc2f39"
+ },
+ "birch_leaf_b": {
+  "image": "01a23e48-5c5a-7718-bf9a-2cc1b0fd5fcd",
+  "model": "01a23e48-9e60-712d-b1c1-92dd12809f34"
+ }
+}
