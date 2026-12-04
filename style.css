@@ -1324,3 +1324,7 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
 #build { position: fixed; left: 50%; transform: translateX(-50%); bottom: 2px; z-index: 10000; pointer-events: none; user-select: none;
   font: 10px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: rgba(240, 230, 205, 0.55);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); letter-spacing: 0.5px; }
+
+/* the clock: a click steps the game's speed */
+#topbar .res.clock { cursor: pointer; }
+#topbar .res.clock:hover { background: rgba(255, 255, 255, 0.06); }

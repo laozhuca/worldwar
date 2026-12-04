@@ -538,6 +538,13 @@ let campaignTimer = 0;
 const clockEl = document.getElementById('clock');
 const clockSpeed = document.getElementById('clock-speed');
 const clockIcon = document.getElementById('clock-icon');
+// a click on the clock steps the game's speed: 0.5x, 1x, 2x, 3x and round again (any other speed, from the game menu's
+// slider, goes on to the next step up)
+const SPEEDS = [0.5, 1, 2, 3];
+clockEl.closest('.res').addEventListener('click', () => {
+  const next = SPEEDS.find((v) => v > (app.speed || 1) + 1e-6) ?? SPEEDS[0];
+  setSpeed(next); clockTimer = 0; // (the speed shown beside the clock at once)
+});
 const mini = document.getElementById('minimap');
 const mctx = mini.getContext('2d');
 
