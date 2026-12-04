@@ -88,6 +88,29 @@ export class Atmosphere {
     const dir = dawn ? [Math.SQRT1_2, Math.SQRT1_2] : [-Math.SQRT1_2, -Math.SQRT1_2];
     return { r, dawn, col, strength, lowness, dir };
   }
+  /**
+   * The sun through the day: up from 06:00 in the east (the lower right of the screen) to 19:00 in the west (the upper left),
+   * across the far side of the field at noon; as high as the season lets it (summer high, winter low). Returns the shadow
+   * a point of a caster casts per pixel of its height (screen px: cx, cy - along the ground away from the sun, longer the
+   * lower it is) and how dark the shadows are (alpha: fading in at sunrise and out at sunset, faint under rain clouds) -
+   * or null at night.
+   */
+  sun(state) {
+    const h = this.hour(state), RISE = 6, SET = 19;
+    if (h <= RISE || h >= SET) return null;
+    const p = (h - RISE) / (SET - RISE), season = state.season;
+    const top = season === 'summer' ? 58 : season === 'winter' ? 20 : 36; // (degrees: the sun's height at noon)
+    const elev = Math.max(5, top * Math.sin(Math.PI * p)) * Math.PI / 180;
+    const az = Math.PI / 4 - Math.PI * p; // (the sun's screen direction: lower right at dawn, upper right at noon, upper left at dusk)
+    const sx = -Math.cos(az), sy = -Math.sin(az); // (the shadow's: away from it)
+    // in the map: that screen direction, its length on the ground per pixel of height (a man 1.8 m ~ 23 px; 5 m a tile)
+    const a = sx / 32, b = sy / 16; let mx = (a + b) / 2, my = (b - a) / 2; const ml = Math.hypot(mx, my) || 1; mx /= ml; my /= ml;
+    const len = Math.min(0.07, (0.195 / 12.8) / Math.tan(elev)); // (tiles of shadow per pixel of height)
+    const cx = (mx - my) * 32 * len, cy = (mx + my) * 16 * len;
+    const edge = Math.min(1, (h - RISE) / 0.6, (SET - h) / 0.6); // (fading in and out at the horizon)
+    const alpha = 0.6 * edge * (1 - Math.min(0.85, this.rainShown(state) * 1.3)) * (1 - this.darkness(state));
+    return { cx, cy, alpha, elev };
+  }
   /** Warm golden-hour tint strength. */
   golden(state) {
     const h = this.hour(state);

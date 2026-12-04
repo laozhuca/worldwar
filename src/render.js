@@ -33,6 +33,8 @@ function supersample(ctx) {
 }
 
 const TAU = Math.PI * 2;
+/** Sprites that cast no live shadow: the dead lying down (their baked shadow kept), things flat on the ground or afloat. */
+const NO_CAST = /^(corpse_|part_|float_|fallw_|corpsew_|bridge_|scree|debris|log|clyde|boat|duck_|rail_|setts|wire)/;
 /** The textures' nominal widths (the size the ground is drawn for; the files may be finer). */
 const TEX_SIZE = { mud: 512, earth: 512, snow: 512, grass: 512, ice: 256, water: 256, planks: 256, sandbags: 128, duckboard: 128 };
 
@@ -330,6 +332,11 @@ export class Renderer {
       L = this.sheetLevel(A, Math.min(A.lods - 1, Math.max(this.Q().lod, px <= 0.25 ? 2 : px <= 0.5 ? 1 : 0)), f.s);
     }
     const q = 1 << L;
+    // a shadow caster: noted (where its foot is, and what it looks like) for the shadows the sun casts next frame
+    if (this._casts && ctx === this.ctx && !this._noCast && !NO_CAST.test(name)) {
+      const at = this._castAt || { x, y };
+      this._casts.push({ im: A.lv[L][f.s], sx: f.x / q, sy: f.y / q, sw: f.w / q, sh: f.h / q, x: at.x, y: at.y, dx: -f.ax * s, dy: -f.ay * s, dw: f.w * s, dh: f.h * s, m: mirror, still: this._still });
+    }
     if (mirror) { ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); x = 0; y = 0; }
     ctx.drawImage(A.lv[L][f.s], f.x / q, f.y / q, f.w / q, f.h / q, x - f.ax * s, y - f.ay * s, f.w * s, f.h * s);
     if (mirror) ctx.restore();
@@ -1201,12 +1208,6 @@ export class Renderer {
     this.map = state.map;
     this.truce = !!state.truce; // (Christmas Day: the men carry gifts, not rifles)
     // this.cinema (set from outside, for filming the game): no bars, labels or markers over the field
-    // the low sun at dawn and dusk: shadows point away from it, longer the lower it is
-    // rain clouds hide the sun: a shower dims the shadows, heavy rain removes them
-    const tw = this.atmo.twilight(state), overcast = Math.min(1, this.atmo.rainShown(state) * 1.6);
-    this.sunShadow = tw.lowness > 0.02 && overcast < 0.98
-      ? { angle: Math.atan2(-tw.dir[1], -tw.dir[0]), len: 30 + 140 * tw.lowness, alpha: 0.68 * tw.lowness * (1 - this.atmo.darkness(state)) * (1 - overcast) }
-      : null;
     const now = performance.now();
     // craters are batched: they appear under the shell smoke, so ~0.7 s of latency is invisible
     if (!this.groundDrawn || (state.map.dirty && now - this.lastGround > 1000)) {
@@ -1255,12 +1256,6 @@ export class Renderer {
 
     // depth-sorted objects
     const objs = [];
-    // the long shadows of trees at dawn and dusk lie on the ground: drawn under every tree, never over one
-    if (this.props && this.sunShadow && this.sunShadow.alpha >= 0.01) for (const t of state.map.tiles) {
-      if (t.decor !== 'tree' && t.decor !== 'stump' && t.decor !== 'birch') continue;
-      const h = hash(t.x * 2.3, t.y * 5.1), c = iso(t.x + 0.3 + t.shade * 0.4, t.y + 0.3 + h * 0.4);
-      this.longShadow(ctx, c.x, c.y, t.decor === 'stump' ? 0.8 : t.decor === 'birch' ? 1.4 + (0.5 + hash(t.y * 1.7, t.x * 0.9) ** 1.5 * 0.95) * 1.2 : 2.6, t.decor === 'stump' ? 0 : t.decor === 'birch' && (this.S ?? 1) <= 0.7 ? 1 : 0.35); // (in leaf: a full crown; bare branches: a thin one)
-    }
     for (const t of state.map.tiles) if (t.decor) objs.push({ k: t.x + t.y + 1, kind: 'decor', t });
     for (const r of this.rockBlocks(state.map)) objs.push({ k: r.x + r.y + 2 * r.size - 1, kind: 'rock', r });
     if (state.map.giants) for (const gi of state.map.giants) objs.push({ k: gi.x + gi.y - 1, kind: 'giant', gi });
@@ -1285,7 +1280,11 @@ export class Renderer {
     if (state.returning) for (const b of state.returning) objs.push({ k: b.x + b.y, kind: 'back', b });
     if (state.floaters) for (const f of state.floaters) objs.push({ k: f.x + f.y - 0.8, kind: 'float', f });
     objs.sort((a, b) => a.k - b.k);
+    // the shadows the sun casts (from the casters noted last frame - a frame behind, unseen), on the ground under them all
+    this.castShadows(ctx, state, this._lastCasts || []);
+    this._casts = [];
     for (const o of objs) {
+      this._still = o.kind === 'decor' || o.kind === 'rock' || o.kind === 'giant' || o.kind === 'town' || o.kind === 'hq' || o.kind === 'wreck' || o.kind === 'hulk'; // (a still caster: its shadow kept)
       if (o.kind === 'decor') this.drawDecor(ctx, o.t);
       else if (o.kind === 'hq') this.drawHQ(ctx, state, o.q, o.team);
       else if (o.kind === 'rock') this.drawRock(ctx, o.r);
@@ -1316,6 +1315,7 @@ export class Renderer {
         ctx.restore();
       }
     }
+    this._lastCasts = this._casts; this._casts = null;
 
     this.drawBarrageMarkers(ctx, state);
     if (!this.cinema && state.marker && state.marker.x !== undefined) this.drawStoryMarker(ctx, state.marker, performance.now() / 1000);
@@ -1691,7 +1691,7 @@ export class Renderer {
         // tree leans over with the gust and the leaves stir a little
         const shear = lean + sway * Math.sin(now * (1.1 + hash(t.y, t.x) * 0.35) + ph) + 0.004 * gust * Math.sin(now * 2.3 + ph * 2);
         ctx.save(); ctx.translate(c.x, c.y); ctx.transform(1, 0, -shear, 1, 0, 0);
-        const ok = this.drawFrame(ctx, this.propGroup(), name + snow, 0, 0, k, hash(t.x, t.y * 2.3) > 0.5);
+        this._castAt = c; const ok = this.drawFrame(ctx, this.propGroup(), name + snow, 0, 0, k, hash(t.x, t.y * 2.3) > 0.5); this._castAt = null; // (its shadow from its foot)
         ctx.restore();
         if (ok) return;
       } else if (this.drawProp(ctx, name + snow, c.x, c.y)) return;
@@ -1860,6 +1860,7 @@ export class Renderer {
     const e = this.backdrops && this.backdrops[bd.img], im = e && e.img;
     if (!im) { this.loadBackdrop(bd); return; }
     const c = iso(bd.x, bd.y);
+    if (this._casts) this._casts.push({ im, sx: 0, sy: 0, sw: im.width, sh: im.height, x: c.x, y: c.y, dx: -bd.ax * bd.k, dy: -bd.ay * bd.k, dw: im.width * bd.k, dh: im.height * bd.k, m: false, still: true });
     ctx.drawImage(im, c.x - bd.ax * bd.k, c.y - bd.ay * bd.k, im.width * bd.k, im.height * bd.k);
   }
 
@@ -2229,10 +2230,12 @@ export class Renderer {
     const { view, mirror } = Renderer.viewFor(hx, hy);
     // a man in a trench is drawn whole, standing down in it: the trench's near edge hides his lower body
     const clipped = at && poseName[0] === 't' && this.trenchMask(ctx, at.x, at.y);
+    const nc = this._noCast; if (poseName[0] === 't') this._noCast = true; // (down in a trench: no shadow over its wall)
     // units are drawn slightly larger than life for legibility; a colour variant where the pose has one
     const name = `${poseName}${frame}_${view}`;
     const ok = (variant && this.drawFrame(ctx, 'soldiers-' + nation, `${name}_v${variant}`, x, y, 1.35, mirror)) || this.drawFrame(ctx, 'soldiers-' + nation, name, x, y, 1.35, mirror);
     if (clipped) ctx.restore();
+    this._noCast = nc;
     return ok;
   }
 
@@ -2509,27 +2512,48 @@ export class Renderer {
   }
 
   /**
-   * A long shadow cast by the low dawn / dusk sun, away from it, from a ground point (world px).
-   * height: the caster's height (a tree about 2.6). Only trees and stumps cast them.
+   * The sun's shadows: every caster's silhouette laid on the ground away from the sun - sheared from its foot along the
+   * shadow's direction, as long as the sun is low (long in the morning and evening, short at noon, none at night, faint
+   * under rain clouds) - drawn on a layer of half the screen's resolution (a third at Low; soft, as a shadow is), made
+   * one even shade (where shadows overlap, no darker) and laid over the ground.
    */
-  longShadow(ctx, x, y, height = 1, crown = 1) { // (crown: how full the crown's shadow is - 0 none, 1 in leaf)
-    const sh = this.sunShadow;
-    if (!sh || sh.alpha < 0.01) return;
-    const len = sh.len * height;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(sh.angle);
-    const g = ctx.createLinearGradient(0, 0, len, 0);
-    g.addColorStop(0, `rgba(20,14,30,${sh.alpha})`);
-    g.addColorStop(1, 'rgba(20,14,30,0)');
-    ctx.fillStyle = g;
-    // the trunk's shadow: from its very foot (no wider than the trunk there), thinning a little along the ground;
-    // then the crown's, a soft patch at the far end (a stump has none); one path, so where they meet is not darker
-    const w0 = 0.9 + height * 0.3, tl = crown ? 0.66 : 1;
-    ctx.beginPath();
-    ctx.moveTo(0, -w0); ctx.lineTo(len * tl, -w0 * 0.7); ctx.lineTo(len * tl, w0 * 0.7); ctx.lineTo(0, w0); ctx.closePath();
-    if (crown) ctx.ellipse(len * 0.8, 0, len * 0.21, (2.2 + height * 2.1) * crown, 0, 0, TAU);
-    ctx.fill();
+  castShadows(ctx, state, casts) {
+    const sun = this.atmo.sun(state);
+    if (!sun || !casts.length || sun.alpha < 0.01) return;
+    const k = this.quality === 'low' ? 0.35 : 0.5, W = Math.ceil(ctx.canvas.width * k), H = Math.ceil(ctx.canvas.height * k);
+    const S = this._shadowCv || (this._shadowCv = document.createElement('canvas'));
+    if (S.width !== W || S.height !== H) { S.width = W; S.height = H; }
+    const m = ctx.getTransform(), W0 = ctx.canvas.width, H0 = ctx.canvas.height, sl = Math.hypot(sun.cx, sun.cy) + 1;
+    const lay = (g, still) => { // (the casters that stand still, or those that move, on a layer)
+      g.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+      g.imageSmoothingEnabled = true;
+      for (const c of casts) {
+        if (c.still !== still) continue;
+        const X = m.a * c.x + m.e, Y = m.d * c.y + m.f, R = Math.abs(m.d) * (Math.abs(c.dy) * sl + Math.abs(c.dw)); // (off the screen, and its shadow too: skipped)
+        if (X < -R || Y < -R || X > W0 + R || Y > H0 + R) continue;
+        g.save(); g.translate(c.x, c.y); g.transform(1, 0, -sun.cx * this.M, -sun.cy, 0, 0); if (c.m) g.scale(-1, 1);
+        g.drawImage(c.im, c.sx, c.sy, c.sw, c.sh, c.dx, c.dy, c.dw, c.dh);
+        g.restore();
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+    };
+    // the shadows of what stands still (trees, rocks, houses) are drawn again only when the view or the sun has moved
+    // (or one of them has gone); the men's, every frame over them
+    let n = 0, sx = 0;
+    for (const c of casts) if (c.still) { n++; sx += c.x + c.y * 0.37 + c.sw; }
+    const key = [m.a, m.d, m.e, m.f, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
+    const T = this._stillCv || (this._stillCv = document.createElement('canvas'));
+    if (key !== this._stillKey) {
+      if (T.width !== W || T.height !== H) { T.width = W; T.height = H; }
+      const gt = T.getContext('2d'); gt.setTransform(1, 0, 0, 1, 0, 0); gt.clearRect(0, 0, W, H);
+      lay(gt, true); this._stillKey = key;
+    }
+    const g = S.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, 0, 0); g.globalCompositeOperation = 'source-over';
+    lay(g, false);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,20)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = sun.alpha; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(S, 0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.restore();
   }
 
