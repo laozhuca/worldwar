@@ -1,0 +1,46 @@
+{
+ "knoll": {
+  "image": "01a23f02-2e14-7164-83ce-918da7560aa0",
+  "model": "01a23f02-705b-7233-92df-b60df595874f"
+ },
+ "hq": {
+  "image": "01a23f02-2e0d-7134-b587-1eb0e530586a",
+  "model": "01a23f02-6fcc-722d-8545-4d45d4216cf4"
+ },
+ "hedge_a": {
+  "image": "01a23f02-2e0f-737b-b5a1-952fdcb603d2",
+  "model": "01a23f11-7fcf-770d-be2f-ca91401e79bd"
+ },
+ "crag": {
+  "image": "01a23f02-2e28-7019-9a5e-896cde2ab470",
+  "model": "01a23f02-711f-77fc-8413-7e7ba7e6eee2"
+ },
+ "scree": {
+  "image": "01a23f02-2e4c-7687-a490-8940e9d80ea9",
+  "model": "01a23f02-6f6d-77ad-b4a8-7843e015e72a"
+ },
+ "round": {
+  "image": "01a23f02-2e18-729c-a002-08e562fd9e0c",
+  "model": "01a23f02-6fef-7753-9754-7ce2be017a0a"
+ },
+ "hedge_b": {
+  "image": "01a23f02-2e2e-76b1-a1b7-86a7b6789718",
+  "model": "01a23f02-72bc-771e-a2ce-f41f5d7687b9"
+ },
+ "scrub": {
+  "image": "01a23f02-2e6f-7077-ac37-31f18a43dce4",
+  "model": "01a23f02-708c-73cc-8b51-7db51b7eb451"
+ },
+ "rock": {
+  "image": "01a23f02-2e46-76d3-a81a-58f881578951",
+  "model": "01a23f02-7066-70e3-9c3c-5066d2cdd10f"
+ },
+ "bunker": {
+  "image": "01a23f02-2ed0-7571-987e-77c4d658f8c5",
+  "model": "01a23f02-7190-712c-b704-9a0f31000d51"
+ },
+ "reeds": {
+  "image": "01a23f09-bf9a-77f2-ab3b-e4516314e05a",
+  "model": "01a23f0a-0242-7524-84c2-a9c9444123de"
+ }
+}

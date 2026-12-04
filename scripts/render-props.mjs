@@ -26,22 +26,12 @@ function jobs() {
       for (let v = 0; v < 2; v++) list.push({ name: `wire_${dir}${v}${s}`, kind: 'wire', args: [dir, v, false, snow] });
       for (let v = 0; v < 2; v++) list.push({ name: `wired_${dir}${v}${s}`, kind: 'wire', args: [dir, v, true, snow] });
     }
-    // (the trees and stumps - stump0-3, tree0-1, birch0-5 - are now Meshy models: tools/meshy/render-trees.sh)
+    // (the trees and stumps - stump0-3, tree0-1, birch0-5 - are now Meshy models: tools/meshy/render-trees.sh; and the hedges,
+    // scrub, reeds, rocks, boulders, knolls, scree, giants, the HQ and the bunkers: tools/meshy/render-scenery.py)
     for (let v = 0; v < 3; v++) list.push({ name: `log${v}${s}`, kind: 'log', args: [v, snow] });
     for (let v = 0; v < 3; v++) list.push({ name: `debris${v}${s}`, kind: 'debris', args: [v, snow] });
-    for (let v = 0; v < 4; v++) list.push({ name: `rock${v}${s}`, kind: 'rock', args: [v, snow] });
-    for (const size of [1, 2, 3]) for (let v = 0; v < 3; v++) list.push({ name: `boulder${size}_${v}${s}`, kind: 'crag', args: [v, size, snow] });
-    for (const size of [1, 2, 3]) for (let v = 0; v < 3; v++) list.push({ name: `round${size}_${v}${s}`, kind: 'boulder', args: [v, size, snow] });
-    if (!snow) for (const size of [1, 2, 3]) for (let v = 0; v < 3; v++) { list.push({ name: `boulder${size}_${v}_d`, kind: 'crag', args: [v, size, false, false, true] }); list.push({ name: `round${size}_${v}_d`, kind: 'boulder', args: [v, size, false, true] }); } // dry rock, no snow (Gallipoli)
-    for (const size of [1, 2, 3]) for (let v = 0; v < 3; v++) list.push({ name: `knoll${size}_${v}${s}`, kind: 'crag', args: [v + 20, size, snow, true] }); // impassable: rock grown over with grass and conifers
-    for (let v = 0; v < 4; v++) list.push({ name: `scree${v}${s}`, kind: 'scree', args: [v, snow] }); // passable loose stones // rounded boulders, mixed in among the crags
-    for (let v = 0; v < 3; v++) list.push({ name: `giant${v}${s}`, kind: 'crag', args: [v + 5, 9, snow], scale: SCALE / 2 }); // the great boulders at the back of a valley
     for (const ax of ['x', 'y']) list.push({ name: `bridge_${ax}${s}`, kind: 'bridge', args: [ax, snow] });
     // the skirmish battlefields' scenery
-    for (let v = 0; v < 4; v++) list.push({ name: `hedge${v}${s}`, kind: 'hedge', args: [v, snow] });
-    if (!snow) for (let v = 0; v < 4; v++) for (const t of [1, 2, 3]) list.push({ name: `hedge${v}t${t}`, kind: 'hedge', args: [v, false, t] }); // (other leaf: olive, dark, turning with berries)
-    for (let v = 0; v < 4; v++) list.push({ name: `scrub${v}${s}`, kind: 'scrub', args: [v, snow] });
-    for (let v = 0; v < 3; v++) list.push({ name: `reeds${v}${s}`, kind: 'reeds', args: [v, snow] });
     for (let v = 0; v < 2; v++) list.push({ name: `pole${v}${s}`, kind: 'pole', args: [v, snow] });
     for (const ax of ['x', 'y']) for (let v = 0; v < 3; v++) list.push({ name: `wall_${ax}${v}${s}`, kind: 'wall', args: [ax, v, snow] });
     for (const ax of ['x', 'y']) for (let v = 0; v < 2; v++) list.push({ name: `duck_${ax}${v}${s}`, kind: 'duck', args: [ax, v, snow] });
@@ -51,10 +41,6 @@ function jobs() {
   for (let v = 0; v < 4; v++) list.push({ name: `palm${v}`, kind: 'palm', args: [v] }); // (no snow in the desert)
   list.push({ name: 'tower', kind: 'tower', args: [] });
   // snowless rocks for a field without snow (the bare set keeps the Isonzo's light snow on its ledges)
-  for (let v = 0; v < 4; v++) list.push({ name: `rock${v}_d`, kind: 'rock', args: [v, false, true] });
-  for (let v = 0; v < 4; v++) list.push({ name: `scree${v}_d`, kind: 'scree', args: [v, false, true] });
-  for (const size of [1, 2, 3]) for (let v = 0; v < 3; v++) list.push({ name: `knoll${size}_${v}_d`, kind: 'crag', args: [v + 20, size, false, true, true] });
-  for (let v = 0; v < 3; v++) list.push({ name: `giant${v}_d`, kind: 'crag', args: [v + 5, 9, false, false, true], scale: SCALE / 2 });
   for (const view of ['a', 'b']) list.push({ name: `mg_${view}`, kind: 'mg', args: [view] });
   for (let v = 0; v < 3; v++) list.push({ name: `boat${v}`, kind: 'boat', args: [v, true, -1, false, true] }); // landing boats, rowed in (bow towards the beach)
   for (let v = 0; v < 3; v++) for (let f = 0; f < 4; f++) list.push({ name: `boat${v}_r${f}`, kind: 'boat', args: [v, true, f, false, true] }); // ...the stroke of the oars
@@ -62,8 +48,6 @@ function jobs() {
   for (let f = 0; f < 4; f++) list.push({ name: `boat_back_r${f}`, kind: 'boat', args: [1, false, f, true, false] }); // emptied, one man rowing her back out to sea (bow seaward)
   list.push({ name: 'boat_empty', kind: 'boat', args: [7, false, -1, false, true] });
   list.push({ name: 'clyde', kind: 'clyde', args: [], scale: SCALE * 0.533 }); // the River Clyde
-  for (const snow of [false, true]) list.push({ name: `hq${snow ? '_s' : ''}`, kind: 'hq', args: [snow] });
-  for (const snow of [false, true]) for (const w of [false, true]) list.push({ name: `bunker${w ? '_x' : ''}${snow ? '_s' : ''}`, kind: 'bunker', args: [snow, w] });
   for (let d = 0; d < 8; d++) for (let f = 0; f < 8; f++) list.push({ name: `gun_d${d}_f${f}`, kind: 'gun', args: [d, f] });
   for (let d = 0; d < 8; d++) for (let f = 0; f < 8; f++) list.push({ name: `gun_t_d${d}_f${f}`, kind: 'gun', args: [d, f, true] }); // on the move: trail lifted, barrel down
   for (const nation of Object.keys(NATIONS)) for (const [pose, frames] of [...SOLDIER_POSES, ...IDLE_POSES]) for (let f = 0; f < frames; f++) for (const view of ['a', 'b'])
