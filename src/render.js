@@ -3252,8 +3252,7 @@ export class Renderer {
       // a second blast, mixed at random with the first (optional)
       Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
         .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {});
-      // the earth a shell throws up (the old hand-drawn fountain): played with the fireball on land, so the burst is in the
-      // dirt, not in the air
+      // the earth a shell throws up (the old hand-drawn fountain): on land the burst most often chosen
       Promise.all([fetch('assets/fx/earth.json').then((r) => r.json()), loadImage('assets/fx/earth.webp')])
         .then(([me, ie]) => { const eb = document.createElement('canvas'); eb.width = eb.height = me.frameSize; this.fxEarth = { ...this.fx, meta: me, img: ie, buf: eb }; }).catch(() => {});
       // a tank blowing up: a bigger, rolling fireball
@@ -3425,16 +3424,16 @@ export class Renderer {
   }
 
   drawImpact(ctx, e, base) {
-    const F = e.water && this.fxWater ? this.fxWater : e.big && this.fx3 ? this.fx3 : this.fx2 && !e.water && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount; // (two blasts, mixed)
+    // on land one of three bursts at random: most often the old hand-drawn fountain of earth, else one of Unity's fireballs
+    const r = hash(e.x * 3.1, e.y * 1.7);
+    const F = e.water && this.fxWater ? this.fxWater : e.big && this.fx3 ? this.fx3 : e.water ? this.fx
+      : this.fxEarth && r < 0.6 ? this.fxEarth : this.fx2 && r < 0.8 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount;
     // at sea only the rising column of the sheet is played (its later frames are a billowing cloud, which
     // water does not make), slowed down, and fading out as the water falls back
     const t = e.water ? e.age * 0.3 : e.age, end = e.water ? T[Math.min(N - 1, 19)] : Math.min(M.duration, e.life || M.duration);
-    // on land a shell bursts in the dirt: the fountain of earth it throws up (the old hand-drawn sheet) with the fireball
-    // (smaller) at its foot
-    const E = !e.water && !e.big && this.fxEarth, endE = E ? Math.min(E.meta.duration, e.life || E.meta.duration) : 0;
-    if (t >= Math.max(end, endE)) return;
+    if (t >= end) return;
     const opacity = Math.min(1, t / 0.035) * (e.water ? Math.min(1, (end - t) / (end * 0.55)) : Math.min(1, (end - t) / 1.2));
-    if (t < end) this.blendFx(F, t);
+    this.blendFx(F, t);
     // continuous motion layered over the drawn frames (eases in once the column has formed)
     const wind = this.atmo.wind, k = e.scale || 1;
     const late = Math.max(0, t - 0.35);
@@ -3452,18 +3451,8 @@ export class Renderer {
     // the cloud (optionally mirrored)
     const fl = e.flip ? -1 : 1;
     ctx.setTransform(base.a * fl, base.b * fl, base.c, base.d, base.a * gx + base.c * (gy - rise) + base.e, base.b * gx + base.d * (gy - rise) + base.f);
-    if (E && t < endE) { // the earth, behind the fire
-      const ME = E.meta, sE = 175 * k * (1 + 0.07 * drift);
-      this.blendFx(E, t);
-      ctx.globalAlpha = Math.min(1, t / 0.035) * Math.min(1, (endE - t) / 1.2);
-      ctx.drawImage(E.buf, -sE * ME.anchor.x, -sE * ME.anchor.y, sE, sE);
-    }
-    if (t < end) {
-      // the fire: on land smaller, low on the ground, and burning out into the earth's dust sooner
-      const fs = E ? size * 0.5 : size, fo = E ? opacity * (1 - 0.85 * Math.min(1, Math.max(0, (t - 0.35) / 0.9))) : opacity;
-      ctx.globalAlpha = fo;
-      ctx.drawImage(F.buf, -fs * M.anchor.x, -fs * (E ? Math.min(0.97, M.anchor.y + 0.08) : M.anchor.y), fs, fs);
-    }
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(F.buf, -size * M.anchor.x, -size * M.anchor.y, size, size);
     // flash at the moment of impact
     if (t < 0.11) {
       ctx.setTransform(base.a, base.b, base.c, base.d, base.e, base.f);
