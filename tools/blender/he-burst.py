@@ -134,7 +134,7 @@ def make_domain(): # (the domain's sim: set up last, once every flow is in place
 make_domain()
 # bake the smoke, then render the sheet's frames
 print('baking', RES, flush=True)
-with bpy.context.temp_override(object=dom, active_object=dom, selected_objects=[dom], scene=sc):
+with bpy.context.temp_override(object=dom, active_object=dom, selected_objects=[dom], scene=sc): # (about 25 min and 7 GB of cache at res 128)
     bpy.ops.fluid.bake_all()
 print('baked', flush=True)
 ONLY = [int(x) for x in os.environ['ONLY'].split(',')] if os.environ.get('ONLY') else None
