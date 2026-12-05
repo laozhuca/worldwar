@@ -2408,6 +2408,8 @@ export class Renderer {
     // downwind, flowing - two copies of it sliding upward and crossfading - with fresh billows boiling up at its foot;
     // it thins over the minutes
     const age = Math.max(0, time - h.t), thick = Math.max(0.3, 1 - age / 240), wind = (this.atmo.wind && this.atmo.wind.x) || 0.3;
+    // where the smoke rises from: the tips of the flames over the middle of the hull (lower as they die down; the hull once out)
+    const sx = p.x - 3, sy = p.y - 18 - 30 * Math.sqrt(burn) + (h.ditched ? 7 : 0);
     const puff = this.smokePuff(), wisp = this.fxLoop('wisp'), seed = h.x * 7.31 + h.y * 3.17;
     const col = this.smokeColumn();
     if (col) {
@@ -2417,7 +2419,7 @@ export class Renderer {
       const flip = lean < -0.05 ? -1 : 1, sway = Math.sin(time * 0.4 + seed) * 0.04;
       const t = ((time + seed) * M.fps) % M.frames, f0 = Math.floor(t), f1 = (f0 + 1) % M.frames, mix = t - f0;
       ctx.save();
-      ctx.translate(p.x + 4, p.y - 22);
+      ctx.translate(sx, sy);
       ctx.transform(1, 0, (sway + (flip < 0 ? lean + 0.15 : lean - 0.15)) * 0.5, 1, 0, 0); // (leaning with the wind)
       ctx.scale(flip, 1);
       ctx.filter = 'saturate(0.15) sepia(0.25) brightness(0.62) contrast(1.35)'; // (cut out against a bright sky: darkened to oily smoke over the mud)
@@ -2431,7 +2433,7 @@ export class Renderer {
     for (let i = 0; i < 12; i++) { // fresh billows at its foot
       const r1 = hash(seed + i * 1.7, i * 3.9), r2 = hash(i * 5.3, seed + 2.1), life = 3 + r1 * 2;
       const k = ((time + r2 * life) / life) % 1;
-      const x = p.x + 2 + (r2 - 0.5) * 10 + Math.sin(k * 6 + r2 * 9) * 3 + wind * k * 8, y = p.y - 22 - k * 34;
+      const x = sx + (r2 - 0.5) * 10 + Math.sin(k * 6 + r2 * 9) * 3 + wind * k * 8, y = sy - k * 34;
       const size = (6 + k * 16) * (0.75 + r1 * 0.5), a = thick * (k < 0.15 ? k / 0.15 : 1) * (1 - k) * 0.7;
       if (a < 0.01) continue;
       ctx.save(); ctx.globalAlpha = a;
