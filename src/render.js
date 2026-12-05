@@ -2320,6 +2320,22 @@ export class Renderer {
     return null;
   }
 
+  /** A looping effect's sheet (assets/fx/<name>.webp + .json: flames, smoke billows); null until loaded. */
+  fxLoop(name) {
+    const L = this._loops || (this._loops = {});
+    if (name in L) return L[name];
+    L[name] = null;
+    Promise.all([fetch(`assets/fx/${name}.json`).then((r) => r.json()), loadImage(`assets/fx/${name}.webp`)])
+      .then(([meta, img]) => { L[name] = { meta, img }; }).catch(() => {});
+    return null;
+  }
+
+  /** Frame f of a loop, its foot (fx, fy: fractions of the frame) at x, y, h px tall. */
+  drawLoop(ctx, F, f, x, y, h, fx = 0.5, fy = 0.92) {
+    const M = F.meta, w = h * M.frameW / M.frameH, i = ((f % M.frames) + M.frames) % M.frames;
+    ctx.drawImage(F.img, (i % M.columns) * M.frameW, Math.floor(i / M.columns) * M.frameH, M.frameW, M.frameH, x - w * fx, y - h * fy, w, h);
+  }
+
   /** A soft, ragged billow of smoke (made once): mid-grey, its edges broken up with noise, for tinting and stacking. */
   smokePuff() {
     if (this._puff) return this._puff;
@@ -2371,11 +2387,28 @@ export class Renderer {
     ctx.filter = 'none';
     if (!ok) { ctx.fillStyle = '#2a2620'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 12, 40, 20, 0, 0, TAU); ctx.fill(); }
     ctx.restore();
+    // burning: flames licking up out of the hull (Unity Labs' looping flames), fierce at first, dying down over a minute
+    // and a half
+    const age0 = Math.max(0, time - h.t), burn = age0 < 45 ? 1 : Math.max(0, 1 - (age0 - 45) / 45);
+    if (burn > 0) {
+      const F1 = this.fxLoop('flame'), F2 = this.fxLoop('flame2'), sd = h.x * 7.31 + h.y * 3.17;
+      const at = [[-10, -15, 1.0, F1], [9, -20, 0.85, F2], [0, -11, 0.7, F1], [-18, -9, 0.55, F2]];
+      for (let i = 0; i < at.length; i++) {
+        const [dx, dy, k, F] = at[i];
+        if (!F || burn * k < 0.15) continue;
+        const f = Math.floor(time * F.meta.fps + i * 21 + sd * 37), hh = 95 * k * Math.sqrt(burn);
+        ctx.save(); ctx.globalAlpha = Math.min(1, burn * 1.6);
+        this.drawLoop(ctx, F, f, p.x + dx, p.y + dy + (h.ditched ? 7 : 0), hh);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 * burn; // (their glow)
+        this.drawLoop(ctx, F, f, p.x + dx, p.y + dy + (h.ditched ? 7 : 0), hh);
+        ctx.restore();
+      }
+    }
     // smoke: the column of black smoke (assets/fx/smoke-column.webp, from the reference) rising from the hull and leaning
     // downwind, flowing - two copies of it sliding upward and crossfading - with fresh billows boiling up at its foot;
     // it thins over the minutes
     const age = Math.max(0, time - h.t), thick = Math.max(0.3, 1 - age / 240), wind = (this.atmo.wind && this.atmo.wind.x) || 0.3;
-    const puff = this.smokePuff(), seed = h.x * 7.31 + h.y * 3.17;
+    const puff = this.smokePuff(), wisp = this.fxLoop('wisp'), seed = h.x * 7.31 + h.y * 3.17;
     const col = this.smokeColumn();
     if (col) {
       // the reference animation (30 frames at 10 a second), each frame blended into the next so it flows, and the
@@ -2401,9 +2434,9 @@ export class Renderer {
       const x = p.x + 2 + (r2 - 0.5) * 10 + Math.sin(k * 6 + r2 * 9) * 3 + wind * k * 8, y = p.y - 22 - k * 34;
       const size = (6 + k * 16) * (0.75 + r1 * 0.5), a = thick * (k < 0.15 ? k / 0.15 : 1) * (1 - k) * 0.7;
       if (a < 0.01) continue;
-      ctx.save(); ctx.globalAlpha = a; ctx.filter = 'brightness(0.32)';
-      ctx.translate(x, y); ctx.rotate(r2 * 6.28);
-      ctx.drawImage(puff, -size, -size * 0.85, size * 2, size * 1.7);
+      ctx.save(); ctx.globalAlpha = a;
+      if (wisp) { ctx.filter = 'brightness(0.45)'; this.drawLoop(ctx, wisp, Math.floor(k * (wisp.meta.frames - 1) + r1 * 8), x, y + size, size * 2.6, 0.5, 0.75); } // (a billow of Unity Labs' smoke, rolling as it rises)
+      else { ctx.filter = 'brightness(0.32)'; ctx.translate(x, y); ctx.rotate(r2 * 6.28); ctx.drawImage(puff, -size, -size * 0.85, size * 2, size * 1.7); }
       ctx.restore();
     }
     ctx.restore();
@@ -3229,6 +3262,9 @@ export class Renderer {
       // a second blast, mixed at random with the first (optional)
       Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
         .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {});
+      // a tank blowing up: a bigger, rolling fireball
+      Promise.all([fetch('assets/fx/impact3.json').then((r) => r.json()), loadImage('assets/fx/impact3.webp')])
+        .then(([m3, i3]) => { this.fx3 = { ...this.fx, meta: m3, img: i3 }; }).catch(() => {});
       // a shell in the sea: the same column graded into water (optional)
       Promise.all([fetch('assets/fx/water-impact.json').then((r) => r.json()), loadImage('assets/fx/water-impact.webp')])
         .then(([wm, wi]) => { this.fxWater = { ...this.fx, meta: wm, img: wi }; }).catch(() => {});
@@ -3364,7 +3400,7 @@ export class Renderer {
   }
 
   drawImpact(ctx, e, base) {
-    const F = e.water && this.fxWater ? this.fxWater : this.fx2 && !e.water && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount; // (two blasts, mixed)
+    const F = e.water && this.fxWater ? this.fxWater : e.big && this.fx3 ? this.fx3 : this.fx2 && !e.water && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount; // (two blasts, mixed)
     // at sea only the rising column of the sheet is played (its later frames are a billowing cloud, which
     // water does not make), slowed down, and fading out as the water falls back
     const t = e.water ? e.age * 0.3 : e.age, end = e.water ? T[Math.min(N - 1, 19)] : Math.min(M.duration, e.life || M.duration);
