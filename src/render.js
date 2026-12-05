@@ -2311,15 +2311,6 @@ export class Renderer {
    * A tank knocked out: its hull left where it died, scorched dark, smoke rising from it (thick at first, a thin
    * wisp after a few minutes), and DESTROYED over it.
    */
-  /** The animated column of smoke from the reference (a sheet of frames and its layout; null until loaded). */
-  smokeColumn() {
-    if (this._col !== undefined) return this._col;
-    this._col = null;
-    Promise.all([fetch('assets/fx/smoke-column.json').then((r) => r.json()), loadImage('assets/fx/smoke-column.webp')])
-      .then(([meta, img]) => { this._col = { meta, img }; }).catch(() => {});
-    return null;
-  }
-
   /** A looping effect's sheet (assets/fx/<name>.webp + .json: flames, smoke billows); null until loaded. */
   fxLoop(name) {
     const L = this._loops || (this._loops = {});
@@ -2328,6 +2319,18 @@ export class Renderer {
     Promise.all([fetch(`assets/fx/${name}.json`).then((r) => r.json()), loadImage(`assets/fx/${name}.webp`)])
       .then(([meta, img]) => { L[name] = { meta, img }; }).catch(() => {});
     return null;
+  }
+
+  /** A loop's sheet darkened once (to oily black smoke): no filter needed each time a billow is drawn. */
+  darkLoop(name, k = 0.45) {
+    const D = this._dark || (this._dark = {});
+    if (D[name]) return D[name];
+    const F = this.fxLoop(name);
+    if (!F) return null;
+    const c = document.createElement('canvas'); c.width = F.img.width; c.height = F.img.height;
+    const g = c.getContext('2d'); g.filter = `brightness(${k}) sepia(0.2)`;
+    for (let i = 0; i < 3; i++) g.drawImage(F.img, 0, 0); // (layered: the thin wisps made dense, as thick oil smoke)
+    return (D[name] = { meta: F.meta, img: c });
   }
 
   /** Frame f of a loop, its foot (fx, fy: fractions of the frame) at x, y, h px tall. */
@@ -2404,44 +2407,29 @@ export class Renderer {
         ctx.restore();
       }
     }
-    // smoke: the column of black smoke (assets/fx/smoke-column.webp, from the reference) rising from the hull and leaning
-    // downwind, flowing - two copies of it sliding upward and crossfading - with fresh billows boiling up at its foot;
-    // it thins over the minutes
+    // smoke: a column of Unity Labs' rolling billows (three kinds, darkened to oily black) streaming up from the fire,
+    // each growing as it climbs, drifting downwind ever more and fading out high up; thinner over the minutes
     const age = Math.max(0, time - h.t), thick = Math.max(0.3, 1 - age / 240), wind = (this.atmo.wind && this.atmo.wind.x) || 0.3;
     // where the smoke rises from: the tips of the flames over the middle of the hull (lower as they die down; the hull once out)
     const sx = p.x - 3, sy = p.y - 18 - 30 * Math.sqrt(burn) + (h.ditched ? 7 : 0);
-    const puff = this.smokePuff(), wisp = this.fxLoop('wisp'), seed = h.x * 7.31 + h.y * 3.17;
-    const col = this.smokeColumn();
-    if (col) {
-      // the reference animation (30 frames at 10 a second), each frame blended into the next so it flows, and the
-      // last back into the first
-      const M = col.meta, S = 0.5, fw = M.frameW, fh = M.frameH, lean = Math.max(-0.4, Math.min(0.6, wind * 0.5));
-      const flip = lean < -0.05 ? -1 : 1, sway = Math.sin(time * 0.4 + seed) * 0.04;
-      const t = ((time + seed) * M.fps) % M.frames, f0 = Math.floor(t), f1 = (f0 + 1) % M.frames, mix = t - f0;
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.transform(1, 0, (sway + (flip < 0 ? lean + 0.15 : lean - 0.15)) * 0.5, 1, 0, 0); // (leaning with the wind)
-      ctx.scale(flip, 1);
-      ctx.filter = 'saturate(0.15) sepia(0.25) brightness(0.62) contrast(1.35)'; // (cut out against a bright sky: darkened to oily smoke over the mud)
-      for (const [f, w] of [[f0, 1], [f1, mix]]) {
-        ctx.globalAlpha = Math.min(1, thick * 1.1) * w;
-        ctx.drawImage(col.img, (f % M.columns) * fw, Math.floor(f / M.columns) * fh, fw, fh, -M.footX * S, -M.footY * S, fw * S, fh * S);
-      }
-      ctx.restore();
+    const seed = h.x * 7.31 + h.y * 3.17, W = [this.darkLoop('wisp'), this.darkLoop('wisp1'), this.darkLoop('wisp3')].filter(Boolean);
+    const lean = Math.max(-0.7, Math.min(0.9, wind * 0.8)) || 0.3, N = 32, rise = 150;
+    const bs = [];
+    for (let i = 0; i < N; i++) {
+      const r1 = hash(seed + i * 1.7, i * 3.9), r2 = hash(i * 5.3, seed + 2.1), life = 7 + r1 * 3;
+      const k = ((time + r2 * life + i * 0.37) / life) % 1; // (0 just out of the fire .. 1 high up, gone)
+      bs.push({ i, r1, r2, k });
     }
-    ctx.save();
-    for (let i = 0; i < 12; i++) { // fresh billows at its foot
-      const r1 = hash(seed + i * 1.7, i * 3.9), r2 = hash(i * 5.3, seed + 2.1), life = 3 + r1 * 2;
-      const k = ((time + r2 * life) / life) % 1;
-      const x = sx + (r2 - 0.5) * 10 + Math.sin(k * 6 + r2 * 9) * 3 + wind * k * 8, y = sy - k * 34;
-      const size = (6 + k * 16) * (0.75 + r1 * 0.5), a = thick * (k < 0.15 ? k / 0.15 : 1) * (1 - k) * 0.7;
+    bs.sort((a, b) => b.k - a.k); // (the high, old ones first: the fresh ones boil up in front of them)
+    if (W.length) for (const { i, r1, r2, k } of bs) {
+      const a = thick * Math.min(1, k / 0.08) * (1 - k) ** 1.1 * (0.85 + 0.15 * r1);
       if (a < 0.01) continue;
-      ctx.save(); ctx.globalAlpha = a;
-      if (wisp) { ctx.filter = 'brightness(0.45)'; this.drawLoop(ctx, wisp, Math.floor(k * (wisp.meta.frames - 1) + r1 * 8), x, y + size, size * 2.6, 0.5, 0.75); } // (a billow of Unity Labs' smoke, rolling as it rises)
-      else { ctx.filter = 'brightness(0.32)'; ctx.translate(x, y); ctx.rotate(r2 * 6.28); ctx.drawImage(puff, -size, -size * 0.85, size * 2, size * 1.7); }
-      ctx.restore();
+      const x = sx + (r2 - 0.5) * 8 * (1 + k * 2) + Math.sin(k * 5 + r2 * 9) * 4 + lean * 95 * k ** 1.5, y = sy - rise * k ** 0.8;
+      const size = (20 + 62 * Math.sqrt(k)) * (0.8 + r1 * 0.4), F = W[i % W.length];
+      ctx.globalAlpha = Math.min(1, a);
+      this.drawLoop(ctx, F, Math.floor(k * (F.meta.frames - 1) * 0.9 + r1 * 6), x, y + size * 0.35, size, 0.5, 0.75);
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
     if (age < 25) { // still burning: a soft, flickering glow in the hull, under the smoke
       const f = (1 - age / 25) * (0.55 + 0.45 * hash(Math.floor(time * 12), seed));
       const fg = ctx.createRadialGradient(p.x + 2, p.y - 24, 0, p.x + 2, p.y - 24, 16);

@@ -4,7 +4,7 @@ https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks), grad
 saturated) and packed for the game:
   the shell bursts: assets/fx/impact.webp (Explosion01) and impact2.webp (Explosion02), mixed at random; a tank blowing up:
   impact3.webp (Explosion00) - each with its frame times (the fireball fast, the smoke slow) and the ground's place in the frame;
-  a knocked-out tank burning: flame.webp and flame2.webp (looping flames), wisp.webp (billows of smoke rising from it).
+  a knocked-out tank burning: flame.webp and flame2.webp (looping flames), wisp, wisp1, wisp3.webp (billows of smoke: its column, rising and drifting downwind).
 Usage: python3 tools/pack-unity-fx.py"""
 import json
 import numpy as np
@@ -22,7 +22,7 @@ for src, out, ay in (('Explosion01', 'impact', 0.93), ('Explosion02', 'impact2',
             'source': f'Unity Labs free VFX flipbooks, {src} (CC0)'}
     json.dump(meta, open(f'assets/fx/{out}.json', 'w'), indent=2); print(out, src)
 # the loops: flames (their foot near the bottom of the frame) and smoke billows; size halved (they are drawn small)
-for src, out, grid, sat in (('Flame02_16x4', 'flame', (16, 4), 0.85), ('Flame03_16x4', 'flame2', (16, 4), 0.85), ('WispySmoke02_8x8', 'wisp', (8, 8), 0.6)):
+for src, out, grid, sat in (('Flame02_16x4', 'flame', (16, 4), 0.85), ('Flame03_16x4', 'flame2', (16, 4), 0.85), ('WispySmoke02_8x8', 'wisp', (8, 8), 0.6), ('WispySmoke01_8x8', 'wisp1', (8, 8), 0.6), ('WispySmoke03_8x8', 'wisp3', (8, 8), 0.6)):
     im = Image.open(f'art-src/fx/unity/{src}.tga').convert('RGBA')
     if im.width > 1024: im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
     a = np.asarray(im).astype(np.float32) / 255; rgb = a[..., :3]; g = rgb.mean(-1, keepdims=True); a[..., :3] = (g + (rgb - g) * sat).clip(0, 1)
