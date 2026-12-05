@@ -18,3 +18,4 @@ art-src/textures/
 art-src/meshy/trees/*.glb
 art-src/meshy/scenery/*.glb
 art-src/meshy/uk/truce_*.glb
+waveletNoiseTile.bin
