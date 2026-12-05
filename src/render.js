@@ -3226,6 +3226,9 @@ export class Renderer {
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
       this.fx = { meta, img, buf, shadow: sh, flash: fl };
+      // a second blast, mixed at random with the first (optional)
+      Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
+        .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {});
       // a shell in the sea: the same column graded into water (optional)
       Promise.all([fetch('assets/fx/water-impact.json').then((r) => r.json()), loadImage('assets/fx/water-impact.webp')])
         .then(([wm, wi]) => { this.fxWater = { ...this.fx, meta: wm, img: wi }; }).catch(() => {});
@@ -3361,7 +3364,7 @@ export class Renderer {
   }
 
   drawImpact(ctx, e, base) {
-    const F = e.water && this.fxWater ? this.fxWater : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount;
+    const F = e.water && this.fxWater ? this.fxWater : this.fx2 && !e.water && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount; // (two blasts, mixed)
     // at sea only the rising column of the sheet is played (its later frames are a billowing cloud, which
     // water does not make), slowed down, and fading out as the water falls back
     const t = e.water ? e.age * 0.3 : e.age, end = e.water ? T[Math.min(N - 1, 19)] : Math.min(M.duration, e.life || M.duration);
@@ -3371,6 +3374,7 @@ export class Renderer {
     // Blend in frame-index space with a cubic B-spline over four neighbouring frames: the weights always
     // sum to 1 and change smoothly through every drawn frame, so there is no pulse as each one passes
     // (a plain two-frame crossfade reads as stop motion). Premultiplied sum into a buffer.
+    if (F.buf.width !== S) F.buf.width = F.buf.height = S; // (the sheets' frames differ in size: the sea's, the land's)
     const b = F.buf.getContext('2d');
     b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
     b.clearRect(0, 0, S, S);
@@ -3397,7 +3401,7 @@ export class Renderer {
     const drift = late * late / (late + 1.2);
     const p = iso(e.x, e.y);
     const gx = p.x + wind.x * drift * 16 * k, gy = p.y + wind.y * drift * 6 * k;
-    const size = 140 * k * (1 + 0.07 * drift);
+    const size = 140 * k * (M.scale || 1) * (1 + 0.07 * drift); // (M.scale: a sheet whose blast fills less of its frame)
     const rise = drift * 7 * k;
     // ground shadow, cast away from the sun (lower right)
     const dense = Math.min(1, t / 0.25) * (1 - Math.min(1, Math.max(0, (t - 2.2) / 2)));
