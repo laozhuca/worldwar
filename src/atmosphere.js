@@ -32,7 +32,6 @@ export class Atmosphere {
     this.light = document.createElement('canvas');
     this.flares = [];
     this.flareTimer = 3;
-    this.drops = [];
     this.flakes = [];
     this.shake = 0;
     // the player's choice (the game menu): rain, snowfall, blowing dust and mist drawn or not
@@ -200,14 +199,7 @@ export class Atmosphere {
       if (this.dust && (k.x > r.vw + 10 || k.y < -20)) { Object.assign(k, this.newFlake(r, true)); k.x = -10; continue; }
       if (k.y > r.vh + 10 || k.x > r.vw + 10) Object.assign(k, this.newFlake(r, false));
     }
-    const want = Math.floor(rainAmt * 420);
-    while (this.drops.length < want) this.drops.push(this.newDrop(r, true));
-    if (this.drops.length > want) this.drops.length = want;
-    for (const d of this.drops) {
-      d.y += d.v * simDt * 60;
-      d.x += d.v * simDt * 60 * 0.25;
-      if (d.y > r.vh + 20 || d.x > r.vw + 20) Object.assign(d, this.newDrop(r, false));
-    }
+    this.rainAmt = rainAmt; this.rainT = ((this.rainT || 0) + simDt) % 1e4; // (the streaks fall with the game's time: still when paused)
   }
 
   /**
@@ -245,10 +237,6 @@ export class Atmosphere {
   newFlake(r, anywhere) {
     const near = Math.random() < 0.15;
     return { x: Math.random() * (r.vw + 100) - 100, y: anywhere ? Math.random() * r.vh : -10, v: near ? 1.6 + Math.random() : 0.5 + Math.random() * 0.7, s: near ? 1.8 + Math.random() * 1.2 : 0.7 + Math.random() * 0.8, ph: Math.random() * 6 };
-  }
-
-  newDrop(r, anywhere) {
-    return { x: Math.random() * (r.vw + 200) - 200, y: anywhere ? Math.random() * r.vh : -20 - Math.random() * 100, v: 14 + Math.random() * 8, l: 8 + Math.random() * 10 };
   }
 
   flareHeight(f) {
@@ -456,13 +444,33 @@ export class Atmosphere {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
-    // rain streaks
-    if (this.drops.length) {
-      ctx.strokeStyle = `rgba(185,195,210,${0.25 + 0.2 * rain})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const p of this.drops) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.l * 0.25, p.y - p.l); }
-      ctx.stroke();
+    // rain streaks: two sheets of them (made once, a tile larger than the screen), far and near, each drawn at an offset
+    // that falls with time - two images a frame, not hundreds of lines stroked; the near sheet comes in as it rains harder
+    if (rain > 0.01) {
+      const T = 512, sw = Math.ceil(r.vw) + T, sh = Math.ceil(r.vh) + T; // (a large tile, so its repeat is not seen)
+      const sheet = (key, n, l0, l1) => {
+        const S = this[key] || (this[key] = document.createElement('canvas'));
+        if (S.width !== sw || S.height !== sh) {
+          const tile = document.createElement('canvas'); tile.width = tile.height = T;
+          const tg = tile.getContext('2d'); tg.strokeStyle = 'rgb(185,195,210)'; tg.lineWidth = 1; tg.beginPath();
+          for (let i = 0; i < n; i++) { // (each streak drawn again across the tile's edges, so the tiles join seamlessly)
+            const x = Math.random() * T, y = Math.random() * T, l = l0 + Math.random() * (l1 - l0);
+            for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { tg.moveTo(x + ox, y + oy); tg.lineTo(x + ox - l * 0.25, y + oy - l); }
+          }
+          tg.stroke();
+          S.width = sw; S.height = sh;
+          const g = S.getContext('2d'); g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, sw, sh);
+        }
+        return S;
+      };
+      const t = this.rainT || 0, a = 0.25 + 0.2 * rain;
+      for (const [key, n, l0, l1, v, al] of [['_rainFar', 36, 7, 11, 800, Math.min(1, rain * 1.6)], ['_rainNear', 24, 12, 18, 1250, Math.max(0, rain * 2 - 0.6)]]) {
+        if (al < 0.01) continue;
+        const S = sheet(key, n, l0, l1), oy = (t * v) % T, ox = (t * v * 0.25) % T;
+        ctx.globalAlpha = a * al;
+        ctx.drawImage(S, ox - T, oy - T);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // snowflakes
