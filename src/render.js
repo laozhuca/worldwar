@@ -1233,6 +1233,7 @@ export class Renderer {
     const z = this.cam.zoom, d = this.dpr;
     const sh = this.atmo.shake;
     const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
+    this._shakePx = [d * shx, d * shy]; // (the shadows of what stands still are kept without it, and only shifted)
     ctx.setTransform(d, 0, 0, d, 0, 0);
     ctx.fillStyle = '#101215';
     ctx.fillRect(0, 0, this.vw, this.vh);
@@ -2547,8 +2548,8 @@ export class Renderer {
     const S = this._shadowCv || (this._shadowCv = document.createElement('canvas'));
     if (S.width !== W || S.height !== H) { S.width = W; S.height = H; }
     const m = ctx.getTransform(), W0 = ctx.canvas.width, H0 = ctx.canvas.height, sl = Math.hypot(sun.cx, sun.cy) + 1;
-    const lay = (g, still) => { // (the casters that stand still, or those that move, on a layer)
-      g.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+    const lay = (g, still, m1 = m) => { // (the casters that stand still, or those that move, on a layer)
+      g.setTransform(m1.a * k, m1.b * k, m1.c * k, m1.d * k, m1.e * k, m1.f * k);
       g.imageSmoothingEnabled = true;
       for (const c of casts) {
         if (c.still !== still) continue;
@@ -2564,15 +2565,18 @@ export class Renderer {
     // (or one of them has gone); the men's, every frame over them
     let n = 0, sx = 0;
     for (const c of casts) if (c.still) { n++; sx += c.x + c.y * 0.37 + c.sw; }
-    const key = [m.a, m.d, m.e, m.f, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
+    // (a shell's shake of the view is left out of the key - it would redraw them all, every frame of a barrage - and
+    // the layer only shifted by it)
+    const [qx, qy] = this._shakePx || [0, 0], m0 = new DOMMatrix([m.a, m.b, m.c, m.d, m.e - qx, m.f - qy]);
+    const key = [m0.a, m0.d, m0.e, m0.f, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
     const T = this._stillCv || (this._stillCv = document.createElement('canvas'));
     if (key !== this._stillKey) {
       if (T.width !== W || T.height !== H) { T.width = W; T.height = H; }
       const gt = T.getContext('2d'); gt.setTransform(1, 0, 0, 1, 0, 0); gt.clearRect(0, 0, W, H);
-      lay(gt, true); this._stillKey = key;
+      lay(gt, true, m0); this._stillKey = key;
     }
     const g = S.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, 0, 0); g.globalCompositeOperation = 'source-over';
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, qx * k, qy * k); g.globalCompositeOperation = 'source-over';
     lay(g, false);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,20)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = sun.alpha; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.imageSmoothingEnabled = true;
@@ -3070,7 +3074,32 @@ export class Renderer {
 
   drawEffects(ctx, state) {
     const anim = !!this.fx; // once loaded, impacts replace the older code-drawn blast visuals
-    if (anim) { const base = ctx.getTransform(); for (const e of state.effects.filter((q) => q.type === 'impact').sort((a, b) => a.x + a.y - (b.x + b.y))) { if (e.mud) { ctx.save(); ctx.filter = MUDDY; } this.drawImpact(ctx, e, base); if (e.mud) ctx.restore(); } }
+    if (anim) {
+      const imps = state.effects.filter((q) => q.type === 'impact');
+      if (imps.length) {
+        imps.sort((a, b) => a.x + a.y - (b.x + b.y));
+        // Close in, the bursts cover much of the screen at its full density, and drawing many large, soft, overlapping
+        // clouds there lagged: they are drawn into a layer at a lower density (they are soft; it does not show) and that
+        // laid over the field once.
+        const base0 = ctx.getTransform(), scr = base0.a / this.M; // (screen pixels per world unit)
+        const sc = scr > 1.6 ? Math.max(0.35, Math.min(1, 1.6 / scr)) : 1;
+        let g = ctx, base = base0;
+        if (sc < 1) {
+          const L = this._impLayer || (this._impLayer = document.createElement('canvas'));
+          const w = Math.ceil(ctx.canvas.width * sc), h = Math.ceil(ctx.canvas.height * sc);
+          if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
+          g = L.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+          base = new DOMMatrix([base0.a * sc, base0.b * sc, base0.c * sc, base0.d * sc, base0.e * sc, base0.f * sc]);
+          g.imageSmoothingEnabled = true;
+        }
+        for (const e of imps) { if (e.mud) { g.save(); g.filter = MUDDY; } this.drawImpact(g, e, base); if (e.mud) g.restore(); }
+        if (g !== ctx) {
+          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+          ctx.drawImage(g.canvas, 0, 0, g.canvas.width, g.canvas.height, 0, 0, g.canvas.width / sc, g.canvas.height / sc);
+          ctx.restore();
+        }
+      }
+    }
     const wind = this.atmo.wind;
     for (const e of state.effects) {
       const k = e.age / e.life;
