@@ -187,6 +187,7 @@ export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.shadowsOn = (() => { try { return localStorage.getItem('ww-shadows') !== 'off'; } catch { return true; } })(); // (the sun's shadows: a setting in the menu)
     this.cam = { x: 0, y: 0, zoom: 1 };
     this.insets = { top: 0, bottom: 0 }; // screen strips covered by overlays (none: the panels sit beside the map)
     this.ground = document.createElement('canvas');
@@ -2543,6 +2544,7 @@ export class Renderer {
    * one even shade (where shadows overlap, no darker) and laid over the ground.
    */
   castShadows(ctx, state, casts) {
+    if (!this.shadowsOn) return; // (turned off in the menu)
     const sun = this.atmo.sun(state);
     if (!sun || !casts.length || sun.alpha < 0.01) return;
     const k = this.quality === 'low' ? 0.35 : 0.5, W = Math.ceil(ctx.canvas.width * k), H = Math.ceil(ctx.canvas.height * k);
