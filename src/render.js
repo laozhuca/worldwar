@@ -2323,14 +2323,14 @@ export class Renderer {
 
   /** A loop's sheet darkened once (to oily black smoke): no filter needed each time a billow is drawn. */
   darkLoop(name, k = 0.45) {
-    const D = this._dark || (this._dark = {});
-    if (D[name]) return D[name];
+    const D = this._dark || (this._dark = {}), key = name + k;
+    if (D[key]) return D[key];
     const F = this.fxLoop(name);
     if (!F) return null;
     const c = document.createElement('canvas'); c.width = F.img.width; c.height = F.img.height;
     const g = c.getContext('2d'); g.filter = `brightness(${k}) sepia(0.2)`;
     for (let i = 0; i < 3; i++) g.drawImage(F.img, 0, 0); // (layered: the thin wisps made dense, as thick oil smoke)
-    return (D[name] = { meta: F.meta, img: c });
+    return (D[key] = { meta: F.meta, img: c });
   }
 
   /** Frame f of a loop, its foot (fx, fy: fractions of the frame) at x, y, h px tall. */
@@ -3151,12 +3151,18 @@ export class Renderer {
         }
       } else if (e.type === 'smoke') {
         if (anim && e.shell) continue;
-        const p = iso(e.x, e.y);
+        const p = iso(e.x, e.y), W = this.darkLoop(seed < 0.5 ? 'wisp' : 'wisp1', 0.6);
         for (let i = 0; i < 4; i++) {
           const t = e.age + i * 0.4;
           const dx = wind.x * t * 16 + Math.sin(seed * 20 + i * 2) * 8;
           const dy = -t * 14 - i * 6 + wind.y * t * 6;
-          const r = 9 + k * 34 + i * 4;
+          const r = 9 + k * 34 + i * 4, a = 0.75 * (1 - k) * (1 - i * 0.15) * Math.min(1, e.age / 0.15);
+          if (W) { // billows of Unity's smoke (darkened)
+            ctx.globalAlpha = a;
+            this.drawLoop(ctx, W, Math.floor((e.age * 12 + i * 9 + seed * 40) % W.meta.frames), p.x + dx, p.y - 10 + dy + r, r * 2.6, 0.5, 0.62);
+            ctx.globalAlpha = 1;
+            continue;
+          }
           const shade = i % 2 ? '95,90,82' : '62,58,52';
           ctx.fillStyle = `rgba(${shade},${0.32 * (1 - k) * (1 - i * 0.15)})`;
           ctx.beginPath(); ctx.arc(p.x + dx, p.y - 10 + dy, r, 0, TAU); ctx.fill();
@@ -3239,7 +3245,6 @@ export class Renderer {
       retry(() => fetch('assets/fx/impact.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })),
       retry((n) => loadImage(`assets/fx/impact.webp${n ? '?r=' + n : ''}`)),
     ]).then(([meta, img]) => {
-      const buf = document.createElement('canvas'); buf.width = buf.height = meta.frameSize;
       const sh = document.createElement('canvas'); sh.width = 128; sh.height = 64; // soft ground shadow
       const sg = sh.getContext('2d'), gr = sg.createRadialGradient(64, 32, 0, 64, 32, 64);
       gr.addColorStop(0, 'rgba(4,5,8,0.55)'); gr.addColorStop(0.6, 'rgba(4,5,8,0.25)'); gr.addColorStop(1, 'rgba(4,5,8,0)');
@@ -3248,13 +3253,13 @@ export class Renderer {
       const fg = fl.getContext('2d'), fr = fg.createRadialGradient(32, 32, 0, 32, 32, 32);
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
-      this.fx = { meta, img, buf, shadow: sh, flash: fl };
+      this.fx = { meta, img, shadow: sh, flash: fl };
       // a second blast, mixed at random with the first (optional)
       Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
         .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {});
       // the earth a shell throws up (the old hand-drawn fountain): on land the burst most often chosen
       Promise.all([fetch('assets/fx/earth.json').then((r) => r.json()), loadImage('assets/fx/earth.webp')])
-        .then(([me, ie]) => { const eb = document.createElement('canvas'); eb.width = eb.height = me.frameSize; this.fxEarth = { ...this.fx, meta: me, img: ie, buf: eb }; }).catch(() => {});
+        .then(([me, ie]) => { this.fxEarth = { ...this.fx, meta: me, img: ie }; }).catch(() => {});
       // a tank blowing up: a bigger, rolling fireball
       Promise.all([fetch('assets/fx/impact3.json').then((r) => r.json()), loadImage('assets/fx/impact3.webp')])
         .then(([m3, i3]) => { this.fx3 = { ...this.fx, meta: m3, img: i3 }; }).catch(() => {});
@@ -3392,20 +3397,23 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Frame time t of an impact sheet, B-spline blended into its buffer (F.buf). */
+  /** Frame time t of an impact sheet, B-spline blended: a canvas. The blends are kept (a third of a frame apart, the
+   *  least used dropped past a limit): drawing a canvas just redrawn costs several times one left as it is, so a
+   *  barrage re-blending one buffer for every burst, every frame, made the game lag. */
   blendFx(F, t) {
     const M = F.meta, T = M.frameTimes, N = M.frameCount;
     const S = M.frameSize, cols = M.columns;
-    // Blend in frame-index space with a cubic B-spline over four neighbouring frames: the weights always
-    // sum to 1 and change smoothly through every drawn frame, so there is no pulse as each one passes
-    // (a plain two-frame crossfade reads as stop motion). Premultiplied sum into a buffer.
-    if (F.buf.width !== S) F.buf.width = F.buf.height = S; // (the sheets' frames differ in size: the sea's, the land's)
-    const b = F.buf.getContext('2d');
-    b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
-    b.clearRect(0, 0, S, S);
     let i = 0;
     while (i < N - 1 && t >= T[i + 1]) i++;
-    const u = i < N - 1 ? i + (t - T[i]) / (T[i + 1] - T[i]) : N - 1;
+    const u = Math.round((i < N - 1 ? i + (t - T[i]) / (T[i + 1] - T[i]) : N - 1) * 3) / 3;
+    const C = F.cache || (F.cache = new Map());
+    let c = C.get(u);
+    if (c) { C.delete(u); C.set(u, c); return c; } // (most recently used last)
+    // Blend in frame-index space with a cubic B-spline over four neighbouring frames: the weights always
+    // sum to 1 and change smoothly through every drawn frame, so there is no pulse as each one passes
+    // (a plain two-frame crossfade reads as stop motion). Premultiplied sum.
+    c = document.createElement('canvas'); c.width = c.height = S;
+    const b = c.getContext('2d');
     const i0 = Math.floor(u), f = u - i0, f2 = f * f, f3 = f2 * f;
     const bw = [(1 - f) ** 3 / 6, (3 * f3 - 6 * f2 + 4) / 6, (-3 * f3 + 3 * f2 + 3 * f + 1) / 6, f3 / 6];
     const acc = new Map();
@@ -3419,8 +3427,9 @@ export class Renderer {
       b.drawImage(F.img, (j % cols) * S, Math.floor(j / cols) * S, S, S, 0, 0, S, S);
       first = false;
     }
-    b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
-    return F.buf;
+    C.set(u, c);
+    if (C.size > 120) C.delete(C.keys().next().value);
+    return c;
   }
 
   drawImpact(ctx, e, base) {
@@ -3433,7 +3442,7 @@ export class Renderer {
     const t = e.water ? e.age * 0.3 : e.age, end = e.water ? T[Math.min(N - 1, 19)] : Math.min(M.duration, e.life || M.duration);
     if (t >= end) return;
     const opacity = Math.min(1, t / 0.035) * (e.water ? Math.min(1, (end - t) / (end * 0.55)) : Math.min(1, (end - t) / 1.2));
-    this.blendFx(F, t);
+    const frame = this.blendFx(F, t);
     // continuous motion layered over the drawn frames (eases in once the column has formed)
     const wind = this.atmo.wind, k = e.scale || 1;
     const late = Math.max(0, t - 0.35);
@@ -3452,7 +3461,7 @@ export class Renderer {
     const fl = e.flip ? -1 : 1;
     ctx.setTransform(base.a * fl, base.b * fl, base.c, base.d, base.a * gx + base.c * (gy - rise) + base.e, base.b * gx + base.d * (gy - rise) + base.f);
     ctx.globalAlpha = opacity;
-    ctx.drawImage(F.buf, -size * M.anchor.x, -size * M.anchor.y, size, size);
+    ctx.drawImage(frame, -size * M.anchor.x, -size * M.anchor.y, size, size);
     // flash at the moment of impact
     if (t < 0.11) {
       ctx.setTransform(base.a, base.b, base.c, base.d, base.e, base.f);

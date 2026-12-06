@@ -990,7 +990,7 @@ export function damageUnit(state, u, amount, blast = null, shooter = null) {
     const full = UNIT_TYPES.tank.men * UNIT_TYPES.tank.hpPerMan;
     amount = Math.min(u.hp, full * (blast.d <= 0.8 ? TANK_HIT : TANK_NEAR));
     if (amount >= u.hp) {
-      state.effects.push({ type: 'smoke', x: u.x, y: u.y, age: 0, life: 40 }, { type: 'boom', x: u.x, y: u.y, age: 0, life: 0.7 });
+      state.effects.push({ type: 'boom', x: u.x, y: u.y, age: 0, life: 0.7 }); // (the burning wreck makes the smoke)
       if (u.team === PLAYER) pushMessage(state, 'A tank has been knocked out!', 'loss');
     } else {
       state.effects.push({ type: 'smoke', x: u.x, y: u.y, age: 0, life: 6 });
@@ -1024,7 +1024,7 @@ export function damageUnit(state, u, amount, blast = null, shooter = null) {
     if (u.type === 'tank') (state.hulks || (state.hulks = [])).push({ x: u.x, y: u.y, hx: u.hx, hy: u.hy, team: u.team, ditched: u.stuck === 'ditched', t: state.time });
     if (u.type === 'tank') state.effects.push({ type: 'impact', big: true, x: u.x, y: u.y, age: 0, life: 4.6, flip: rand() < 0.5, scale: 1.5 }); // (its fuel and ammunition going up)
     if (u.team === PLAYER) pushMessage(state, `${t.name} wiped out`, 'loss');
-    state.effects.push({ type: 'smoke', x: u.x, y: u.y, age: 0, life: 2.5 });
+    if (blast && u.type !== 'tank') state.effects.push({ type: 'smoke', x: u.x, y: u.y, age: 0, life: 2.5 }); // (a shell's: men cut down by bullets raise no smoke; a tank's wreck has its own)
   }
 }
 
