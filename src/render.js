@@ -2565,7 +2565,7 @@ export class Renderer {
       g.setTransform(1, 0, 0, 1, 0, 0);
     };
     // the shadows of what stands still (trees, rocks, houses) are drawn again only when the view or the sun has moved
-    // (or one of them has gone); the men's, every frame over them
+    // (or one of them has gone)
     let n = 0, sx = 0;
     for (const c of casts) if (c.still) { n++; sx += c.x + c.y * 0.37 + c.sw; }
     // (a shell's shake of the view is left out of the key - it would redraw them all, every frame of a barrage - and
@@ -2573,17 +2573,24 @@ export class Renderer {
     const [qx, qy] = this._shakePx || [0, 0], m0 = new DOMMatrix([m.a, m.b, m.c, m.d, m.e - qx, m.f - qy]);
     const key = [m0.a, m0.d, m0.e, m0.f, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
     const T = this._stillCv || (this._stillCv = document.createElement('canvas'));
-    if (key !== this._stillKey) {
+    const fresh = key !== this._stillKey;
+    if (fresh) {
       if (T.width !== W || T.height !== H) { T.width = W; T.height = H; }
       const gt = T.getContext('2d'); gt.setTransform(1, 0, 0, 1, 0, 0); gt.clearRect(0, 0, W, H);
       lay(gt, true, m0); this._stillKey = key;
     }
-    const g = S.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, qx * k, qy * k); g.globalCompositeOperation = 'source-over';
-    lay(g, false);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,20)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    // the men's shadows (over the still ones) are drawn again only ten times a second, not every frame - at once,
+    // though, when the view has moved (they would lag behind the field)
+    const now = performance.now();
+    if (fresh || !(now - (this._shadowAt || 0) < 100)) {
+      this._shadowAt = now;
+      const g = S.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, 0, 0); g.globalCompositeOperation = 'source-over';
+      lay(g, false, m0);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,20)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = sun.alpha; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(S, 0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.drawImage(S, qx, qy, ctx.canvas.width, ctx.canvas.height); // (shifted by the shake)
     ctx.restore();
   }
 
