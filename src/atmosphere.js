@@ -200,7 +200,7 @@ export class Atmosphere {
       if (this.dust && (k.x > r.vw + 10 || k.y < -20)) { Object.assign(k, this.newFlake(r, true)); k.x = -10; continue; }
       if (k.y > r.vh + 10 || k.x > r.vw + 10) Object.assign(k, this.newFlake(r, false));
     }
-    const want = Math.floor(rainAmt * 420);
+    const want = Math.floor(rainAmt * 260); // (fewer than once: each streak stroked every frame is costly)
     while (this.drops.length < want) this.drops.push(this.newDrop(r, true));
     if (this.drops.length > want) this.drops.length = want;
     for (const d of this.drops) {
@@ -458,11 +458,20 @@ export class Atmosphere {
 
     // rain streaks
     if (this.drops.length) {
-      ctx.strokeStyle = `rgba(185,195,210,${0.25 + 0.2 * rain})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const p of this.drops) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.l * 0.25, p.y - p.l); }
-      ctx.stroke();
+      // (on a dense screen drawn on a layer at its plain resolution - a quarter of the pixels - and that laid over once)
+      const lo = d > 1.01, R = lo ? (this._rainCv || (this._rainCv = document.createElement('canvas'))) : null;
+      let g = ctx;
+      if (lo) {
+        const w = Math.ceil(r.vw), h = Math.ceil(r.vh);
+        if (R.width !== w || R.height !== h) { R.width = w; R.height = h; }
+        g = R.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+      }
+      g.strokeStyle = `rgba(185,195,210,${0.25 + 0.2 * rain})`;
+      g.lineWidth = 1;
+      g.beginPath();
+      for (const p of this.drops) { g.moveTo(p.x, p.y); g.lineTo(p.x - p.l * 0.25, p.y - p.l); }
+      g.stroke();
+      if (lo) ctx.drawImage(R, 0, 0, r.vw, r.vh);
     }
 
     // snowflakes
