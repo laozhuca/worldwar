@@ -3088,26 +3088,20 @@ export class Renderer {
       const imps = state.effects.filter((q) => q.type === 'impact');
       if (imps.length) {
         imps.sort((a, b) => a.x + a.y - (b.x + b.y));
-        // Close in, the bursts cover much of the screen at its full density, and drawing many large, soft, overlapping
-        // clouds there lagged: they are drawn into a layer at a lower density (they are soft; it does not show) and that
-        // laid over the field once.
-        const base0 = ctx.getTransform(), scr = base0.a / this.M; // (screen pixels per world unit)
-        const sc = scr > 1.6 ? Math.max(0.35, Math.min(1, 1.6 / scr)) : 1;
-        let g = ctx, base = base0;
-        if (sc < 1) {
-          const L = this._impLayer || (this._impLayer = document.createElement('canvas'));
-          const w = Math.ceil(ctx.canvas.width * sc), h = Math.ceil(ctx.canvas.height * sc);
-          if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
-          g = L.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-          base = new DOMMatrix([base0.a * sc, base0.b * sc, base0.c * sc, base0.d * sc, base0.e * sc, base0.f * sc]);
-          g.imageSmoothingEnabled = true;
-        }
+        // The bursts are drawn into a layer at a lower density than the screen, always (they are soft clouds: it does not
+        // show, and drawing many large overlapping ones at the screen's own density lagged) and that laid over the field
+        // once: about one pixel to a world unit close in, three quarters of the screen's density zoomed out.
+        const base0 = ctx.getTransform(), scr = Math.abs(base0.a); // (screen pixels per world unit)
+        const sc = Math.max(0.3, Math.min(0.75, 1 / scr));
+        const L = this._impLayer || (this._impLayer = document.createElement('canvas'));
+        const w = Math.ceil(ctx.canvas.width * sc), h = Math.ceil(ctx.canvas.height * sc);
+        if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
+        const g = L.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.imageSmoothingEnabled = true;
+        const base = new DOMMatrix([base0.a * sc, base0.b * sc, base0.c * sc, base0.d * sc, base0.e * sc, base0.f * sc]);
         for (const e of imps) { if (e.mud) { g.save(); g.filter = MUDDY; } this.drawImpact(g, e, base); if (e.mud) g.restore(); }
-        if (g !== ctx) {
-          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-          ctx.drawImage(g.canvas, 0, 0, g.canvas.width, g.canvas.height, 0, 0, g.canvas.width / sc, g.canvas.height / sc);
-          ctx.restore();
-        }
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+        ctx.drawImage(L, 0, 0, w, h, 0, 0, w / sc, h / sc);
+        ctx.restore();
       }
     }
     const wind = this.atmo.wind;
