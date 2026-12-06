@@ -1203,6 +1203,7 @@ export class Renderer {
   onEvent(ev) { this.atmo.onEvent(ev, this); }
 
   draw(state, ui) {
+    this.prewarmFx();
     const ctx = this.ctx;
     this.fitMap(state.map);
     this.map = state.map;
@@ -2317,7 +2318,7 @@ export class Renderer {
     const L = this._loops || (this._loops = {});
     if (name in L) return L[name];
     L[name] = null;
-    Promise.all([fetch(`assets/fx/${name}.json`).then((r) => r.json()), loadImage(`assets/fx/${name}.webp`)])
+    (this._loopP || (this._loopP = {}))[name] = Promise.all([fetch(`assets/fx/${name}.json`).then((r) => r.json()), loadImage(`assets/fx/${name}.webp`)])
       .then(([meta, img]) => { L[name] = { meta, img }; }).catch(() => {});
     return null;
   }
@@ -3283,22 +3284,29 @@ export class Renderer {
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
       this.fx = { meta, img, shadow: sh, flash: fl };
+      const more = []; // (the rest, waited for too: the loading screen covers them, not the first shells)
       // a second blast, mixed at random with the first (optional)
-      Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
-        .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {});
+      more.push(Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
+        .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {}));
       // the earth a shell throws up (the old hand-drawn fountain): on land the burst most often chosen
-      Promise.all([fetch('assets/fx/earth.json').then((r) => r.json()), loadImage('assets/fx/earth.webp')])
-        .then(([me, ie]) => { this.fxEarth = { ...this.fx, meta: me, img: ie }; }).catch(() => {});
+      more.push(Promise.all([fetch('assets/fx/earth.json').then((r) => r.json()), loadImage('assets/fx/earth.webp')])
+        .then(([me, ie]) => { this.fxEarth = { ...this.fx, meta: me, img: ie }; }).catch(() => {}));
       // a tank blowing up: a bigger, rolling fireball
-      Promise.all([fetch('assets/fx/impact3.json').then((r) => r.json()), loadImage('assets/fx/impact3.webp')])
-        .then(([m3, i3]) => { this.fx3 = { ...this.fx, meta: m3, img: i3 }; }).catch(() => {});
+      more.push(Promise.all([fetch('assets/fx/impact3.json').then((r) => r.json()), loadImage('assets/fx/impact3.webp')])
+        .then(([m3, i3]) => { this.fx3 = { ...this.fx, meta: m3, img: i3 }; }).catch(() => {}));
       // a shell in the sea: the same column graded into water (optional)
-      Promise.all([fetch('assets/fx/water-impact.json').then((r) => r.json()), loadImage('assets/fx/water-impact.webp')])
-        .then(([wm, wi]) => { this.fxWater = { ...this.fx, meta: wm, img: wi }; }).catch(() => {});
-      Promise.all([fetch('assets/fx/surf.json').then((r) => r.json()), loadImage('assets/fx/surf.webp')])
-        .then(([sm, si]) => { this.fxSurf = { meta: sm, img: si }; }).catch(() => {});
-      Promise.all([fetch('assets/fx/ripple.json').then((r) => r.json()), loadImage('assets/fx/ripple.webp')])
-        .then(([rm, ri]) => { this.fxRipple = { meta: rm, img: ri }; }).catch(() => {});
+      more.push(Promise.all([fetch('assets/fx/water-impact.json').then((r) => r.json()), loadImage('assets/fx/water-impact.webp')])
+        .then(([wm, wi]) => { this.fxWater = { ...this.fx, meta: wm, img: wi }; }).catch(() => {}));
+      more.push(Promise.all([fetch('assets/fx/surf.json').then((r) => r.json()), loadImage('assets/fx/surf.webp')])
+        .then(([sm, si]) => { this.fxSurf = { meta: sm, img: si }; }).catch(() => {}));
+      more.push(Promise.all([fetch('assets/fx/ripple.json').then((r) => r.json()), loadImage('assets/fx/ripple.webp')])
+        .then(([rm, ri]) => { this.fxRipple = { meta: rm, img: ri }; }).catch(() => {}));
+      for (const n of ['flame', 'flame2', 'wisp', 'wisp1', 'wisp3']) { this.fxLoop(n); more.push(this._loopP[n]); } // (a wreck's fire and smoke)
+      // and the bursts' frames made while the loading screen shows (in slices, so the page keeps drawing)
+      return Promise.all(more).then(() => new Promise((done) => {
+        const step = () => { if (this.prewarmFx(12)) done(); else setTimeout(step, 0); };
+        step();
+      }));
     }).catch((e) => { this.fxLoading = null; console.warn('Impact animation unavailable:', e.message); });
     return this.fxLoading;
   }
@@ -3435,9 +3443,19 @@ export class Renderer {
     let i = 0;
     while (i < N - 1 && t >= T[i + 1]) i++;
     const u = Math.round((i < N - 1 ? i + (t - T[i]) / (T[i + 1] - T[i]) : N - 1) * 3) / 3;
-    const C = F.cache || (F.cache = new Map());
-    let c = C.get(u);
+    const C = this.fxCache(F);
+    const c = C.get(u);
     if (c) { C.delete(u); C.set(u, c); return c; } // (most recently used last)
+    return this.blendAt(F, u);
+  }
+
+  /** An impact sheet's kept blends (its own: the sheets are made as copies of the first, so not a property of it). */
+  fxCache(F) { const W = this._fxc || (this._fxc = new WeakMap()); let C = W.get(F); if (!C) W.set(F, (C = new Map())); return C; }
+
+  /** Blend an impact sheet at frame position u (a third of a frame apart) and keep it. */
+  blendAt(F, u) {
+    const M = F.meta, N = M.frameCount, S = M.frameSize, cols = M.columns, C = this.fxCache(F);
+    let c;
     // Blend in frame-index space with a cubic B-spline over four neighbouring frames: the weights always
     // sum to 1 and change smoothly through every drawn frame, so there is no pulse as each one passes
     // (a plain two-frame crossfade reads as stop motion). Premultiplied sum.
@@ -3458,8 +3476,34 @@ export class Renderer {
     }
     C.set(u, c);
     if (C.size > 120) C.delete(C.keys().next().value);
+    // (drawn once, out of sight, so its image is sent to the graphics card now, not when the burst first shows)
+    const w = this._warm || (this._warm = document.createElement('canvas'));
+    w.width = w.height = 2; w.getContext('2d').drawImage(c, 0, 0, 2, 2);
     return c;
   }
+
+  /** Make the bursts' frames ahead, a few each frame while the game runs (not all at once: that would be a pause), so
+   *  that the first shells do not each stall the game making theirs. Also decodes the looping sheets (fire, smoke). */
+  prewarmFx(budget = 3) { // (ms a call; true once all there is to make is made)
+    if (this._prewarmed) return true;
+    if (!this.fx) return false;
+    const now = performance.now(), Q = this._pwq || (this._pwq = new Set()), pw = this._pw || (this._pw = []);
+    for (const F of [this.fx, this.fx2, this.fxEarth, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
+      if (!F || Q.has(F)) continue;
+      Q.add(F);
+      const end = F === this.fxWater ? Math.min(F.meta.frameCount - 1, 19) : F.meta.frameCount - 1;
+      for (let u = 0; u <= end * 3; u++) pw.push([F, u / 3]);
+    }
+    for (const n of ['wisp', 'wisp1', 'wisp3']) this.darkLoop(n); // (the wrecks' smoke: darkened once loaded)
+    while (pw.length && performance.now() - now < budget) {
+      const [F, u] = pw.shift();
+      if (!this.fxCache(F).has(u)) this.blendAt(F, u);
+    }
+    if (pw.length) return false;
+    if (Q.size === 5) this._prewarmed = true; // (all five sheets made; one that failed to load is never waited for)
+    return true;
+  }
+
 
   drawImpact(ctx, e, base) {
     // on land one of three bursts at random: most often the old hand-drawn fountain of earth, else one of Unity's fireballs
