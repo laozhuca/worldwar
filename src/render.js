@@ -3049,7 +3049,8 @@ export class Renderer {
     for (const u of state.units) {
       if (u.team !== PLAYER || !u.barrage) continue;
       const p = iso(u.barrage.x, u.barrage.y);
-      ctx.strokeStyle = 'rgba(255,110,60,0.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
+      const fired = u.barrage.remaining < UNIT_TYPES[u.type].barrageShells; // (red while the guns are laid; dimmed to grey once they open fire)
+      ctx.strokeStyle = fired ? 'rgba(175,175,175,0.3)' : 'rgba(255,110,60,0.6)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]);
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 70, 35, 0, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
     }
