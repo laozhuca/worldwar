@@ -1170,7 +1170,8 @@ function stopOpening() {
 }
 /**
  * The camera visits each place in turn (a level's objectives), gliding there and marking it for a few
- * seconds, then comes back to where it started. The battle waits meanwhile; a click, Space or Esc skips it.
+ * seconds, then comes back to where it started. The battle waits meanwhile; a click, Space or Enter skips on to the
+ * next place, Esc skips the rest.
  */
 function playTour(state, points, done) {
   stopOpening();
@@ -1179,8 +1180,10 @@ function playTour(state, points, done) {
   const stops = [...points.map((p) => { const w = iso(p.x, p.y); return { ...p, w: { x: r.M * w.x, y: w.y - 20 } }; }), { home: true, w: home }]; // (camera space: mirrored on a mirrored level)
   let i = 0, t = 0, from = { ...home };
   const finish = () => { if (opening !== self) return; cleanup(); opening = null; r.cam.zoom = home.z; r.cam.x = home.x; r.cam.y = home.y; r.clampCam(); done(); };
-  const onKey = (e) => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(); } };
-  const onClick = () => finish();
+  // a click, Space or Enter moves on to the next place (from the last, back home: the tour is over); Esc skips the rest
+  const next = () => { if (opening !== self) return; if (stops[i].home || stops[i + 1].home) { finish(); return; } state.marker = null; from = { x: r.cam.x, y: r.cam.y, z: r.cam.zoom }; i++; t = 0; };
+  const onKey = (e) => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Escape') finish(); else next(); } };
+  const onClick = () => next();
   const view = document.getElementById('view');
   const cleanup = () => { state.marker = null; window.removeEventListener('keydown', onKey, true); view.removeEventListener('pointerdown', onClick, true); };
   const self = {
