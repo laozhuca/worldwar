@@ -1202,7 +1202,7 @@ export const LEVELS = [
       { who: 'Hasan', text: 'Perhaps the captain has been drinking.', img: 'assets/art/story-hasan.webp' },
       { who: 'Mehmet', text: 'Wine? Isn\'t that forbidden?', img: 'assets/art/story-mehmet.webp' },
       { who: 'Hasan', text: 'For us, Mehmet. Not for the British.', img: 'assets/art/story-hasan.webp' },
-      { who: '', text: 'The River Clyde runs aground on the beach with a tremendous crash.', hold: 4.5 }, // (on the map she runs up onto the sand: openingScene plays the crash as she strikes)
+      { who: '', text: 'The River Clyde runs aground on the beach with a tremendous crash.', hold: 4.5, key: true, min: 4.5 }, // (on the map she runs up onto the sand: openingScene plays the crash as she strikes)
       { who: 'Mehmet', text: 'Allah! What a terrible landing!', img: 'assets/art/story-mehmet.webp' },
       { who: 'Hasan', text: 'See? That\'s why drinking is forbidden.', img: 'assets/art/story-hasan.webp' },
       { who: '', text: 'Out in the bay, the boats are putting off from the fleet.', img: 'assets/art/story-helles-fleet.webp', wide: true },
@@ -1211,7 +1211,8 @@ export const LEVELS = [
     /**
      * The opening on the map: the River Clyde waits out with the fleet, beyond the edge of the map; when one ship
      * leaves the others (line IN) she steams in, the camera following her, and as she runs aground (line GROUND)
-     * she grinds the last stretch up onto the sand with a shudder. Skipped or done: she lies where she grounded.
+     * she grinds the last stretch up onto the sand with a shudder. That line is always shown (Esc skips to it, and it
+     * cannot be clicked past before she strikes); reached early, she is brought on to her last few seconds' run in.
      */
     openingScene(s, o) {
       const c = s.campaign, b = s.buildings && s.buildings[0], fin = c.clyde;
@@ -1229,6 +1230,7 @@ export const LEVELS = [
       if (o.i < IN) { place(fin.x + d * FAR); return; } // still out in the bay with the fleet
       // under way from the line where one ship leaves the others, at a steady speed until she strikes the beach
       c.clydeRun = (c.clydeRun || 0) + (o.dt || 0);
+      if (o.i >= IN + 5) c.clydeRun = Math.max(c.clydeRun, TRIP - 3); // (the dialogue clicked or skipped on ahead of her: still the last 3 s of her run in)
       const left = Math.max(0, FAR - v * c.clydeRun);
       place(fin.x + d * left);
       if (!c.clydeHeard && left <= v * 2.3) { c.clydeHeard = true; o.sound('grounding'); } // (the recording's crash comes 2.3 s in)

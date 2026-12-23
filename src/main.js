@@ -1272,17 +1272,23 @@ function playOpening(state, lines, done, scene = null) {
     for (const snd of [].concat(l.sound || [])) sound.play(snd, 1); // (a line may have more than one: the guns and the whistles)
     play({ i, t: 0, dt: 0, start: true });
   };
+  // a line marked key is always shown (the scene's moment on the map): Esc before it skips to it, not past it, and
+  // no line with a min can be clicked or skipped on before it has been up that long
+  const key = lines.findIndex((l) => l.key);
+  const held = () => i >= 0 && i < lines.length && lines[i].min && t < lines[i].min;
+  const step = () => { if (!held()) next(); };
+  const skip = () => { if (held()) return; if (key > i) { i = key - 1; next(); } else finish(); };
   const onKey = (e) => {
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); next(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(); }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); step(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); skip(); }
   };
   const cleanup = () => { window.removeEventListener('keydown', onKey, true); box.onclick = null; duo.onclick = null; box.className = 'hidden'; duo.classList.add('hidden'); pic.classList.remove('wide'); };
   const finish = () => { if (opening !== self) return; cleanup(); opening = null; play({ done: true }); if (scene) { r.cam.x = home.x; r.cam.y = home.y; r.cam.zoom = home.z; r.clampCam(); } done(); };
   const self = { tick(dt) { t += dt; play({ i, t, dt }); if (t >= until) next(); }, stop: cleanup };
   opening = self;
   window.addEventListener('keydown', onKey, true);
-  box.onclick = next;
-  duo.onclick = next;
+  box.onclick = step;
+  duo.onclick = step;
   next();
 }
 function showDebrief(s) {
