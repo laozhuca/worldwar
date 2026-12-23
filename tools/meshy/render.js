@@ -216,7 +216,7 @@ R.placeRifle = (mode, opt = {}) => {
   const z = new THREE.Vector3().crossVectors(x, up0).normalize(), y = new THREE.Vector3().crossVectors(z, x);
   R.rifle.matrix.makeBasis(x, y, z).setPosition(at); R.rifle.matrixAutoUpdate = false; R.rifle.matrixWorldNeedsUpdate = true;
 };
-// a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y), in a w x h image with the ground origin at (ax, ay)
+// a sprite: clip at time t, seen facing view 'a' (+x) or 'b' (-y) (or a diagonal: c, d, e), in a w x h image with the ground origin at (ax, ay)
 R.gunFrame = ({ dir = 0, frame = 0, travel = false, w, h, ax, ay, scale = 6, spokes = 14 }) => {
   R.man.visible = false; if (R.rifle) R.rifle.visible = false; for (const p of Object.values(R.props)) p.visible = false;
   const G = R.gun; G.g.visible = true;
@@ -243,7 +243,7 @@ R.frame = ({ clip, t = 0, view = 'a', w = 192, h = 161, ax = 93, ay = 96, rifle 
   const sc = (n, k) => { const bn = R.bones[n]; if (bn) { bn.scale.setScalar(k); scaled.push(bn); } };
   for (const n of hide) sc(n, 1e-3);
   if (only.length) { sc('Hips', 1e-3); for (const n of only) sc(n, 1e3); }
-  R.holder.rotation.y = (view === 'a' ? Math.PI : -Math.PI / 2) + rot; // a: toward the lower right of the screen (+x), b: the upper right (-y)
+  R.holder.rotation.y = Math.PI - { a: 0, b: -Math.PI / 2, c: -Math.PI / 4, d: Math.PI / 4, e: -3 * Math.PI / 4 }[view] + rot; // (his heading on the map: a +x, toward the lower right of the screen; b -y, the upper right; and the diagonals, for 8 ways with the mirrored ones: c +x-y, to the right; d +x+y, toward the camera; e -x-y, away)
   R.man.updateMatrixWorld(true);
   if (inPlace) { const hip = bone(/^Hips$|Hips$/); const p = center ? wp(R.bones[center[0]]).add(wp(R.bones[center[1]])).multiplyScalar(0.5) : wp(hip); R.holder.position.x -= p.x; R.holder.position.z -= p.z; R.holder.updateMatrixWorld(true); } // (centred on the hips, or on a lone limb's middle)
   R.holder.position.y = 0; floor.visible = ground ?? !pit; // (the ground to cast his shadow on: not while he is down in a trench)

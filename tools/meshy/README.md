@@ -12,6 +12,10 @@ Sources (models, references, Meshy task ids) are in `art-src/meshy/<nation>/`.
     node tools/meshy/sprites.cjs uk_rigged.glb /tmp/jobs.json /tmp/out uk_clips.json
     python3 tools/meshy/install.py /tmp/out uk /tmp/jobs.json && node scripts/pack-atlases.mjs soldiers-uk
 
+The diagonal views (8 directions with the mirrored ones) of the poses seen facing every way in the open: `DIAG=1 python3
+tools/meshy/jobs-uk.py /tmp/diag.json`, rendered and installed the same way for each nation, then
+`python3 tools/strip-shadows.py "assets/soldiers/*/*_[cde]*.png"` (the game casts the men's shadows itself).
+
 The clips are the Meshy animations (presets and Text to Motion), taken out of Meshy's animation files (each a
 full copy of the model) by `export-clips.cjs` and applied to the one rigged model.
 

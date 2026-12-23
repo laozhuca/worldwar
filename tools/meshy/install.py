@@ -48,13 +48,16 @@ for f in sorted(os.listdir(src)):
     base = f[:-4]
     for v, (bright, sat) in {1: (0.88, 0.9), 2: (1.08, 0.72)}.items():
         vf = f'{dst}/{base}_v{v}.png'
-        if os.path.exists(vf):
+        # (a new diagonal view of a pose that has the variants in its a view gets them too)
+        if os.path.exists(vf) or (base[-2:] in ('_c', '_d', '_e') and os.path.exists(f'{dst}/{base[:-2]}_a_v{v}.png')):
             rgb, a = im.convert('RGB'), im.getchannel('A')
             rgb = ImageEnhance.Color(ImageEnhance.Brightness(rgb).enhance(bright)).enhance(sat)
             out = rgb.convert('RGBA'); out.putalpha(a); out.save(vf); n += 1
 # record each new sprite's size, anchor and render scale in the nation's manifest (the variants share their pose's)
 mf = f'{dst}/manifest.json'; man = json.load(open(mf))
 for k in [j for j in jobs if j not in man and os.path.exists(f'{src}/{j}.png')]: man[k] = {}   # (new poses: added - those rendered here)
+for k in [f'{j}_v{v}' for j in jobs for v in (1, 2)]:
+    if k not in man and os.path.exists(f'{dst}/{k}.png'): man[k] = {}   # (and their colour variants, made above)
 for k in list(man):
     base = k[:-3] if k[-3:] in ('_v1', '_v2') else k
     if base in jobs: j = jobs[base]; man[k] = {'w': j['w'], 'h': j['h'], 'ax': j['ax'], 'ay': j['ay'], 'scale': j['scale']}

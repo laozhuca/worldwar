@@ -104,5 +104,17 @@ if os.environ.get('TRUCE'):
                 for i, t in enumerate([0.3, 1.6, 2.8, 4.0]): add(f'{tr}xs{g}{i}_{v}', 'offer', t, v, 'none', carry=None if g == 'n' else 'gift-' + g, pit=pit)
         for i in range(8): add(f'xrun{i}_{v}', 'jog', 1.0 + 0.25 * i, v, 'none')
         for i, t in enumerate([0.8, 1.2, 1.5, 1.8]): add(f'xkick{i}_{v}', 'kick', t, v, 'none')
+# the diagonal views (DIAG=1, alone): c (+x-y, side on to the right; mirrored in the game for the left), d (+x+y, toward the
+# camera), e (-x-y, away) - with the mirrored a and b, eight ways - for the poses a man is seen in facing any way in the open
+if os.environ.get('DIAG'):
+    base = {j['name']: j for j in jobs}
+    jobs = []
+    DIAG = [('stand', 1), ('walk', 8), ('walks', 8), ('walkt', 8), ('charge', 8), ('crawl', 6), ('fire', 4), ('prone', 1), ('carrymg', 8), ('carrytri', 8)]
+    for v in 'cde':
+        for pose, frames in DIAG:
+            for i in range(frames):
+                j = dict(base[f'{pose}{i}_a'], name=f'{pose}{i}_{v}', view=v)
+                j['w'] = round(j['w'] * 1.15); j['ax'] = round(j['ax'] * 1.15)  # (a little wider: side on, his rifle runs across the frame)
+                jobs.append(j)
 json.dump(jobs, open(sys.argv[1] if len(sys.argv) > 1 else 'jobs.json', 'w'))
 print(len(jobs), 'sprites')

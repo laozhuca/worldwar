@@ -2229,8 +2229,17 @@ export class Renderer {
     return { view: best[1], mirror: best[2] };
   }
 
+  /** The view for a heading among eight (45 degrees apart): a +x, d +x+y (toward the camera), a mirrored +y, c mirrored
+   *  -x+y, b mirrored -x, e -x-y (away), b -y, c +x-y (side on, to the right). The poses seen facing every way have them all. */
+  static view8(hx, hy) {
+    const k = ((Math.round(Math.atan2(hy, hx) / (Math.PI / 4)) % 8) + 8) % 8;
+    return [['a', false], ['d', false], ['a', true], ['c', true], ['b', true], ['e', false], ['b', false], ['c', false]][k];
+  }
+
   drawSoldier(ctx, nation, poseName, frame, hx, hy, x, y, at, variant = 0) {
-    const { view, mirror } = Renderer.viewFor(hx, hy);
+    // eight ways where the pose has the diagonal views, else the nearest of four
+    const [v8, m8] = Renderer.view8(hx, hy), A = this.atlas && this.atlas['soldiers-' + nation];
+    const { view, mirror } = A && A.frames[`${poseName}${frame}_${v8}`] ? { view: v8, mirror: m8 } : Renderer.viewFor(hx, hy);
     // a man in a trench is drawn whole, standing down in it: the trench's near edge hides his lower body
     const clipped = at && poseName[0] === 't' && this.trenchMask(ctx, at.x, at.y);
     const nc = this._noCast; if (poseName[0] === 't') this._noCast = true; // (down in a trench: no shadow over its wall)
