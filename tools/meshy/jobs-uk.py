@@ -110,6 +110,7 @@ if os.environ.get('DIAG'):
     base = {j['name']: j for j in jobs}
     jobs = []
     DIAG = [('stand', 1), ('walk', 8), ('walks', 8), ('walkt', 8), ('charge', 8), ('crawl', 6), ('fire', 4), ('prone', 1), ('carrymg', 8), ('carrytri', 8)]
+    DIAG += [(f'{t}{idle}', 4) for idle in ('smoke', 'clean', 'helmet') for t in ('', 't')]  # (the idle animations, in the open and in a trench)
     for v in 'cde':
         for pose, frames in DIAG:
             for i in range(frames):
