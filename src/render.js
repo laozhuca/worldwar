@@ -847,12 +847,35 @@ export class Renderer {
     g.clearRect(0, 0, this.ground.width, this.ground.height);
     try {
       this.drawGroundInner(g, map, S);
+      this.drawStrip(g, map, S);
     } finally {
       g.restore();
       // Release full-map scratch. Later damage needs only small windows.
       if (this.layer) this.layer.width = 0;
       if (this._tileTmp) this._tileTmp.width = this._tileTmp.height = 0;
     }
+  }
+
+  /** The strip of ground beyond the map's top edge (map.extraTop: a town's towers rise against it) - beyond the grid,
+   *  where no tile has its colour, relief or detail: painted with the field just inside the edge, carried on up over it
+   *  (the whole ground drawn again shifted up by the strip's height, clipped to the strip; for a patch or the sharp
+   *  image only where it reaches the strip). */
+  drawStrip(g, map, S) {
+    const xt = map.extraTop || 0;
+    if (!xt || !this.tex) return;
+    const C = map.w / 2, RR = this.R + 0.5, c0 = iso(C - RR, C), c1 = iso(C, C - RR);
+    // its box on this canvas, cut to the part being redrawn
+    let x0 = c0.x + this.OX, x1 = c1.x + this.OX, y0 = c1.y - xt + this.OY, y1 = c0.y + this.OY;
+    const clip = this._clip;
+    if (clip) { x0 = Math.max(x0, clip.x); y0 = Math.max(y0, clip.y); x1 = Math.min(x1, clip.x + clip.w); y1 = Math.min(y1, clip.y + clip.h); }
+    if (x1 <= x0 || y1 <= y0) return;
+    const save = { OY: this.OY, clip };
+    g.save();
+    g.setTransform(1, 0, 0, 1, this.OX, this.OY);
+    g.beginPath(); g.moveTo(c0.x, c0.y - xt); g.lineTo(c1.x, c1.y - xt); g.lineTo(c1.x, c1.y); g.lineTo(c0.x, c0.y); g.closePath();
+    g.clip();
+    this.OY -= xt; this._clip = { x: x0, y: y0, w: x1 - x0, h: y1 - y0, real: clip && clip.real }; this._strip = true;
+    try { this.drawGroundInner(g, map, S); } finally { this.OY = save.OY; this._clip = save.clip; this._strip = false; g.restore(); }
   }
 
   patchGround(g, map, S, clip) {
@@ -896,6 +919,7 @@ export class Renderer {
     pg.save(); pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, clip.w, clip.h);
     try {
       this.drawGroundInner(pg, map, S);
+      this.drawStrip(pg, map, S);
     } finally {
       pg.restore();
       Object.assign(this, save);
@@ -1001,7 +1025,7 @@ export class Renderer {
     const c0 = iso(C - RR, C), c1 = iso(C, C - RR), c2 = iso(C + RR, C), c3 = iso(C, C + RR);
     const xt = map.extraTop || 0; // a strip of ground beyond the map's top edge (scenery: a town's towers rise against it)
     g.beginPath(); g.moveTo(c0.x, c0.y - xt); g.lineTo(c1.x, c1.y - xt); g.lineTo(c2.x, c2.y); g.lineTo(c3.x, c3.y); g.closePath();
-    g.clip();
+    if (!this._strip) g.clip(); // (the strip beyond the top edge: clipped by drawStrip itself)
     if (map.band) { this.bandPath(g, map); g.clip(); } // the valley only
 
     if (!this.tex) {

@@ -690,6 +690,35 @@ export const LEVELS = [
           state.buildings.push(b); taken.push(b); placed++;
           for (const t of map.tiles) if (!t.off && Math.abs(t.x + 0.5 - b.x) <= b.hx && Math.abs(t.y + 0.5 - b.y) <= b.hy) { t.block = 1; t.decor = null; t.crater = 0; } // (its ground impassable: no trench is touched)
         }
+        // and the town itself carried on round the church to the field's rear corner and up over the strip of ground
+        // beyond its top edge (map.extraTop, where the bell tower rises): streets of houses close together, most of them
+        // still standing (out of the fighting's way: shells seldom fall there)
+        // (as clear, but closer together - a town's streets - and the ground outside the battlefield may be built on too - nothing goes there - and in the strip
+        // beyond the top edge even past the grid's corner)
+        const clearOff = (b) => {
+          if (taken.some((q) => Math.abs(q.x - b.x) < q.hx + b.hx + 0.5 && Math.abs(q.y - b.y) < q.hy + b.hy + 0.5)) return false;
+          if (Math.hypot(b.x - hq.x - 0.5, b.y - hq.y - 0.5) < 4) return false;
+          for (let y = Math.floor(b.y - b.hy - 1); y <= b.y + b.hy + 1; y++) for (let x = Math.floor(b.x - b.hx - 1); x <= b.x + b.hx + 1; x++) {
+            if (x < 0 || y < 0 || x >= map.w || y >= map.h) { if (x + y < map.w / 2 && x > -7 && y > -4) continue; return false; } // (beyond the grid only in the strip, whose ground drawStrip carries on)
+            const t = map.tiles[y * map.w + x], inside = Math.abs(x + 0.5 - b.x) <= b.hx + 0.5 && Math.abs(y + 0.5 - b.y) <= b.hy + 0.5;
+            if (!t.off && (t.wire || t.block || (inside && t.trench))) return false;
+          }
+          return !state.units.some((u) => Math.abs(u.x - b.x) <= b.hx + 1 && Math.abs(u.y - b.y) <= b.hy + 1);
+        };
+        const top = map.w / 2; // (the field's top edge: x + y = 2C - (R + 0.5), with C = R + 0.5 = w / 2)
+        let more = 0;
+        for (let n = 0; n < 9000 && more < 26; n++) {
+          // in the rear corner behind the church, the far corner up the screen's left, and along the strip above the town and the station
+          let x, y;
+          if (n % 3 === 1) { x = 0.5 + rnd() * 6.5; y = hq.y + 0.5 + (rnd() - 0.5) * 30; }
+          else if (n % 3 === 2) { x = -5 + rnd() * 7.5; y = hq.y - 10 + rnd() * 11; } // (the field's far corner, up the screen's left)
+          else { const along = rnd() * 29, up = 1.2 + rnd() * 5; x = -2.5 + along; y = top - up - x; }
+          const r = rnd(), st = r < 0.65 ? 0 : r < 0.9 ? 2 : 1;
+          const b = campaignHouse(bases[Math.floor(rnd() * bases.length)], Math.floor(rnd() * 4), st, Math.round(x) + 0.5, Math.round(y) + 0.5);
+          if (!clearOff(b)) continue;
+          state.buildings.push(b); taken.push(b); more++;
+          for (const t of map.tiles) if (!t.off && Math.abs(t.x + 0.5 - b.x) <= b.hx && Math.abs(t.y + 0.5 - b.y) <= b.hy) { t.block = 1; t.decor = null; t.crater = 0; }
+        }
       }
 
       state.map.rocks = true;
