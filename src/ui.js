@@ -625,6 +625,15 @@ export class UI {
       this.edgeDir = ex || ey ? (ey < 0 ? 'n' : ey > 0 ? 's' : '') + (ex < 0 ? 'w' : ex > 0 ? 'e' : '') : '';
     } else this.edgeDir = '';
     if (dx || dy) { this.r.cam.x += dx; this.r.cam.y += dy; this.r.clampCam(); }
+    // at the map's end the pointer says so: the arrow only the way the view still moves, or (it moves no further)
+    // the arrow against a bar
+    this.edgeShown = this.edgeDir;
+    if (this.edgeDir) {
+      const c = this.r.cam, can = (ax, d) => { const v = c[ax]; c[ax] += d; this.r.clampCam(); const ok = Math.abs(c[ax] - v) > 0.01; c[ax] = v; return ok; };
+      const ey = this.edgeDir.includes('n') ? -1 : this.edgeDir.includes('s') ? 1 : 0, ex = this.edgeDir.includes('w') ? -1 : this.edgeDir.includes('e') ? 1 : 0;
+      const my = ey && can('y', ey), mx = ex && can('x', ex);
+      this.edgeShown = mx || my ? (my ? (ey < 0 ? 'n' : 's') : '') + (mx ? (ex < 0 ? 'w' : 'e') : '') : 'end-' + this.edgeDir;
+    }
     if (this.mouse.inside && (dx || dy)) this.hover = this.r.screenToMap(this.mouse.x, this.mouse.y);
 
     // prune dead selections
@@ -658,7 +667,8 @@ export class UI {
   /**
    * The pointer over the battlefield: the bayonet in Charge mode (or with Ctrl held, when a right-click charges); with
    * units selected and the pointer over open ground (not one of our units, which a click would select), the move
-   * pointer; otherwise the cartridge. Moving the map: the four-way cross while it is dragged, an arrow while it scrolls at an edge.
+   * pointer; otherwise the cartridge. Moving the map: the four-way cross while it is dragged, an arrow while it scrolls at an edge
+   * (the way it still can; at the map's end, the arrow against a bar).
    */
   updateCursor() {
     if (!this._goPre && typeof Image !== 'undefined') { // (the animation's frames fetched before they are first needed)
@@ -671,7 +681,7 @@ export class UI {
     const go = this.goAnim !== undefined ? performance.now() - this.goAnim : 1e9; // a move just ordered: its pointer's five frames
     if (go < 450 && this.mouse.inside && !this.touchMode) c = 'move-go' + (1 + Math.min(4, Math.floor(go / 90)));
     else if (this.panDrag && !this.touchMode) c = 'pan';
-    else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + this.edgeDir;
+    else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + (this.edgeShown || this.edgeDir);
     else if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
       if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
       else if (this.mode === 'bombard') { const m = this.r.screenToMap(this.mouse.x, this.mouse.y), st = this.bombardState(m.x, m.y); c = st === 'ok' ? 'bombard' : 'bombard-' + st; } // the gun-sight: ready, waiting, or out of reach
