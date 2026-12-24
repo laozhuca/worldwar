@@ -26,7 +26,7 @@ export const MAX_ZOOM = 5;
 export const QUALITY = {
   auto: { dpr: 2, hi: HI_MAX, pixels: 16e6, lod: 0, auto: true }, // (the density follows the zoom: see autoDensity)
   high: { dpr: 2, hi: HI_MAX, pixels: 24e6, lod: 0 },
-  medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), pixels: 10e6, lod: 0 },
+  medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), pixels: 10e6, lod: 0, near: 1 }, // (near: the density once zoomed in close - the cost there is the pixels: see autoDensity)
   low: { dpr: 1, hi: 0, pixels: 0, lod: 1 },
 };
 // Blasts are composited at reduced resolution even on a retina display. Match
@@ -236,7 +236,13 @@ export class Renderer {
   /** Auto: drawn at 1x the screen's density zoomed out, 1.5x part way in, its full density (up to 2x) close in - where
    *  the detail can be seen (a little apart going up and coming down, so it does not flicker at a threshold). */
   autoDensity() {
-    if (!this.Q().auto) return;
+    const q = this.Q();
+    if (q.near) { // close in, the plain density: zoomed past 2.6x (and back under 2.4x for the full one again)
+      const z = this.cam.zoom, close = this._near ? z > 2.4 : z > 2.6;
+      if (close !== !!this._near) { this._near = close; this.resize(); }
+      return;
+    }
+    if (!q.auto) return;
     const z = this.cam.zoom, cur = this.autoDpr, up = (t) => z > t + 0.1, down = (t) => z < t - 0.1;
     let want = cur;
     if (cur === 1 && up(1.5)) want = up(2.5) ? 2 : 1.5;
@@ -247,7 +253,7 @@ export class Renderer {
 
   resize() {
     const q = this.Q();
-    this.dpr = Math.min(q.auto ? this.autoDpr : q.dpr, window.devicePixelRatio || 1);
+    this.dpr = Math.min(q.auto ? this.autoDpr : q.near && this._near ? q.near : q.dpr, window.devicePixelRatio || 1);
     this.vw = this.canvas.clientWidth || window.innerWidth;
     this.vh = this.canvas.clientHeight || window.innerHeight;
     const w = Math.round(this.vw * this.dpr), h = Math.round(this.vh * this.dpr);
