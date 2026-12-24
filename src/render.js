@@ -3265,24 +3265,13 @@ export class Renderer {
         this.drawSplash(ctx, e, k, anim && !!this.fxWater); // (with the water frames: only the rings and foam on the surface)
         if (e.mud) ctx.restore();
       } else if (e.type === 'boom') {
-        if (anim) continue; // the impact animation has its own flash and earth column
+        if (anim) continue; // the impact animation has its own flash and fireball
         const p = iso(e.x, e.y);
         // shockwave ring along the ground
         if (k < 0.45) {
           const kk = k / 0.45, rr = 10 + kk * 75;
           ctx.strokeStyle = `rgba(255,235,200,${0.55 * (1 - kk)})`; ctx.lineWidth = 2.5 * (1 - kk) + 0.5;
           ctx.beginPath(); ctx.ellipse(p.x, p.y, rr, rr * 0.5, 0, 0, TAU); ctx.stroke();
-        }
-        // fountain of earth thrown skyward
-        if (k < 0.9) {
-          const rise = Math.min(1, k * 4);
-          for (let i = 0; i < 7; i++) {
-            const h = (i / 6) * 70 * rise;
-            const rad = (10 - i) * (0.9 + k * 0.8);
-            const sway = Math.sin(i * 1.7 + seed * 9) * 5 * rise + wind.x * k * i * 3;
-            ctx.fillStyle = `rgba(${48 + i * 4},${36 + i * 3},${24 + i * 2},${0.85 * (1 - k)})`;
-            ctx.beginPath(); ctx.arc(p.x + sway, p.y - h, rad, 0, TAU); ctx.fill();
-          }
         }
         // fireball
         if (k < 0.4) {
@@ -3384,7 +3373,7 @@ export class Renderer {
 
   // ------------------------------------------------------------ shell bursts
 
-  /** Load the graded hand-drawn impact frames (assets/fx/impact.webp, built by scripts/process-impact.mjs). */
+  /** Load the fireballs and any water effects needed for this map. */
   loadImpact(map) {
     const land = this.loadLandImpact();
     // Ponds need the splash and ripple, but only unblocked sea tiles have surf.
@@ -3442,7 +3431,7 @@ export class Renderer {
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
       this.fx = { name: 'impact', meta, img, shadow: sh, flash: fl };
-      const more = [['earth', 'fxEarth'], ['impact2', 'fx2'], ['impact3', 'fx3']].map(([name, key]) =>
+      const more = [['impact2', 'fx2'], ['impact3', 'fx3']].map(([name, key]) =>
         this.loadSheet(name).then((sheet) => { if (sheet) this[key] = { ...this.fx, ...sheet }; }));
       for (const n of ['flame', 'flame2', 'wisp', 'wisp1', 'wisp3']) { this.fxLoop(n); more.push(this._loopP[n]); } // (a wreck's fire and smoke)
       return Promise.all(more);
@@ -3647,7 +3636,7 @@ export class Renderer {
     if (this._prewarmed) return true;
     if (!this.fx) return false;
     const now = performance.now(), Q = this._pwq || (this._pwq = new Set()), pw = this._pw || (this._pw = []);
-    for (const F of [this.fxEarth, this.fx, this.fx2, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
+    for (const F of [this.fx, this.fx2, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
       if (!F || Q.has(F)) continue;
       Q.add(F);
       const end = F === this.fxWater ? Math.min(F.meta.frameCount - 1, 19) : F.meta.frameCount - 1;
@@ -3665,10 +3654,11 @@ export class Renderer {
 
 
   drawImpact(ctx, e, base) {
-    // on land one of three bursts at random: most often the old hand-drawn fountain of earth, else one of Unity's fireballs
-    const r = hash(e.x * 3.1, e.y * 1.7);
-    const F = e.water && this.fxWater ? this.fxWater : e.big && this.fx3 ? this.fx3 : e.water ? this.fx
-      : this.fxEarth && r < 0.6 ? this.fxEarth : this.fx2 && r < 0.8 ? this.fx2 : this.fx, M = F.meta, T = M.frameTimes, N = M.frameCount;
+    // Pick a stable fireball for each shell so its animation never changes mid-burst.
+    const F = e.water ? (this.fxWater || this.fx)
+      : e.big ? (this.fx3 || this.fx)
+      : this.fx2 && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx;
+    const M = F.meta, T = M.frameTimes, N = M.frameCount;
     // at sea only the rising column of the sheet is played (its later frames are a billowing cloud, which
     // water does not make), slowed down, and fading out as the water falls back
     const t = e.water ? e.age * 0.3 : e.age, end = e.water ? T[Math.min(N - 1, 19)] : Math.min(M.duration, e.life || M.duration);
