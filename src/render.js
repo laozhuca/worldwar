@@ -327,11 +327,9 @@ export class Renderer {
     let pixels = 0;
     for (const c of [this.canvas, this.ground, this.layer, this.hi?.c, this._hb?.c,
       this._pslot?.c, this._pslot?.l, this._hsslot?.c, this._hsslot?.l, this._tileTmp,
-      this._shadowCv, this._stillCv, this._impLayer, this._mask, this.field,
+      this._shadowCv, this._stillCv, this._impLayer, this.field,
       this._summer, this._ponds, this._roads, this.atmo.light, this.atmo.grainSheet, this.atmo._rainCv,
-      this._gnoise, this._puff, this.atmo.noise, this.fx?.shadow, this.fx?.flash, ...Object.values(this._dark || {}).map((f) => f.img),
-      this.rcv?.shade.cv, this.rcv?.snow.cv,
-      this.rcv?.water.cv, this.rcv?.earth.cv]) {
+      this._gnoise, this._puff, this.atmo.noise, this.fx?.shadow, this.fx?.flash, ...Object.values(this._dark || {}).map((f) => f.img)]) {
       if (c) pixels += c.width * c.height;
     }
     return pixels * 4 + (this.blendBytes || 0);
@@ -494,11 +492,12 @@ export class Renderer {
     const key = `${map.r ?? MAP_R}|${map.bandW || 0}|${map.band || 0}|${map.bandBack || 0}`;
     if (key === this.geoKey) return;
     this.geoKey = key;
+    this._mn = null; // terrain mask noise for the previous map dimensions
     this.R = map.r ?? MAP_R;
     this.setGeometry(map.r ?? MAP_R, map.bandW ? this.bandRect(map) : null);
     // a field cut to its own rectangle: that is the camera's limit from the start (before the first frame)
     if (map.band) this.view = this.baseView = this.bandRect(map);
-    this.relief = null; this.rcv = null; this.groundDrawn = false; this._rocks = null;
+    this.relief = null; this.reliefImages = null; this.groundDrawn = false; this._rocks = null;
   }
 
   /** Text drawn in the world: reads the right way round even on a level shown mirrored. */
@@ -519,32 +518,23 @@ export class Renderer {
     };
   }
 
-  /** Draw only the part of a per-tile image (R px per tile, already in iso-tile transform) that the redraw needs. */
-  drawTileImage(ctx, img, R, tb, data = null) {
-    if (!tb) { ctx.drawImage(img, 0, 0); return; }
-    const sx = tb.x0 * R, sy = tb.y0 * R, sw = (tb.x1 - tb.x0 + 1) * R, sh = (tb.y1 - tb.y0 + 1) * R;
-    if (data) {
-      // copy just this region of the pixel data: drawing a large canvas that was just written to
-      // forces the browser to snapshot all of it
-      const t = this._tileTmp || (this._tileTmp = document.createElement('canvas'));
-      if (t.width < sw || t.height < sh) { t.width = Math.max(t.width, sw); t.height = Math.max(t.height, sh); }
-      const tc = t.getContext('2d');
-      tc.clearRect(0, 0, sw, sh);
-      tc.putImageData(data, -sx, -sy, sx, sy, sw, sh);
-      ctx.drawImage(t, 0, 0, sw, sh, sx, sy, sw, sh);
-      return;
-    }
-    ctx.drawImage(img, sx, sy, sw, sh, sx, sy, sw, sh);
+  // Upload each relief layer through a single scratch canvas. The underlying
+  // ImageData already holds every pixel, so no permanent canvas copies are needed.
+  drawTileImage(ctx, data, R, tb) {
+    const sx = tb ? tb.x0 * R : 0, sy = tb ? tb.y0 * R : 0;
+    const sw = tb ? (tb.x1 - tb.x0 + 1) * R : data.width;
+    const sh = tb ? (tb.y1 - tb.y0 + 1) * R : data.height;
+    const t = this._tileTmp || (this._tileTmp = document.createElement('canvas'));
+    if (t.width < sw || t.height < sh) { t.width = Math.max(t.width, sw); t.height = Math.max(t.height, sh); }
+    t.getContext('2d').putImageData(data, -sx, -sy, sx, sy, sw, sh);
+    ctx.drawImage(t, 0, 0, sw, sh, sx, sy, sw, sh);
   }
 
   /** Alpha mask (R px per tile) from per-tile amounts, with ragged noisy edges. */
   buildMask(map, amounts, k, spread = 0.7, tb = null) {
     const R = 8, mw = map.w * R, mh = map.h * R;
     const noise = this.maskNoise(mw, mh, R, k);
-    let c = this._mask;
-    const fresh = !c || c.width !== mw || c.height !== mh || !this._maskImg;
-    if (fresh) { c = this._mask = document.createElement('canvas'); c.width = mw; c.height = mh; this._maskImg = c.getContext('2d').createImageData(mw, mh); tb = null; }
-    const mc = c.getContext('2d');
+    if (this._maskImg?.width !== mw || this._maskImg.height !== mh) this._maskImg = new ImageData(mw, mh);
     const img = this._maskImg;
     const py0 = tb ? tb.y0 * R : 0, py1 = tb ? (tb.y1 + 1) * R : mh, px0 = tb ? tb.x0 * R : 0, px1 = tb ? (tb.x1 + 1) * R : mw;
     const A = (x, y) => amounts[Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x))];
@@ -560,8 +550,7 @@ export class Renderer {
         img.data[i + 3] = t * t * (3 - 2 * t) * 255;
       }
     }
-    if (tb) mc.putImageData(img, 0, 0, px0, py0, px1 - px0, py1 - py0); else mc.putImageData(img, 0, 0);
-    return c;
+    return img;
   }
 
   /** Ground from PNG textures, sculpted and lit by the battlefield relief. */
@@ -571,29 +560,7 @@ export class Renderer {
     const K = 1 / 96; // texture pixels per tile = 96
     const isoT = (ctx, s) => ctx.setTransform((TW / 2) * s, (TH / 2) * s, (-TW / 2) * s, (TH / 2) * s, this.OX, this.OY);
 
-    // relief: full build once per map/season, then only around changed tiles
-    const ch = map.changes || [];
-    if (!this.relief || this.reliefMap !== map || this.reliefS !== S || ch.length > 80) {
-      this.relief = new Relief(map, map.w > 80 ? 11 : 16); this.reliefMap = map; this.reliefS = S; // (a coarser relief on a large battlefield: it builds in half the time)
-      this.relief.update(map, { S, snowTile: cover });
-    } else if (ch.length) {
-      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-      for (const c of ch) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
-      this.relief.update(map, { S, snowTile: cover }, { x0, y0, x1, y1 });
-    }
-    map.changes = [];
     const rf = this.relief;
-    if (!this.rcv || this.rcv.src !== rf) {
-      const mk = (arr) => { const cv = document.createElement('canvas'); cv.width = rf.mw; cv.height = rf.mh; const img = new ImageData(arr, rf.mw, rf.mh); cv.__data = img; return { cv, img }; };
-      this.rcv = { src: rf, shade: mk(rf.shade), snow: mk(rf.snow), earth: mk(rf.earth), water: mk(rf.water) };
-      rf.dirty = { x: 0, y: 0, w: rf.mw, h: rf.mh };
-    }
-    if (rf.dirty) {
-      const d = rf.dirty;
-      for (const k of ['shade', 'snow', 'earth', 'water']) this.rcv[k].cv.getContext('2d').putImageData(this.rcv[k].img, 0, 0, d.x, d.y, d.w, d.h);
-      rf.dirty = null;
-    }
-
     isoT(g, K);
     g.fillStyle = this.pattern(g, 'mud');
     fillMap(g, true); // (on beyond the grid too: the strip of ground above the map's top edge)
@@ -614,7 +581,7 @@ export class Renderer {
       lc.globalCompositeOperation = 'destination-in';
       isoT(lc, 1 / R);
       lc.imageSmoothingEnabled = true;
-      this.drawTileImage(lc, mask, R, tb, mask.__data);
+      this.drawTileImage(lc, mask, R, tb);
       lc.restore();
       g.setTransform(1, 0, 0, 1, 0, 0);
       if (clip) {
@@ -622,52 +589,32 @@ export class Renderer {
         g.drawImage(L, sx, sy, clip.w * GS, clip.h * GS, clip.x, clip.y, clip.w, clip.h);
       } else g.drawImage(L, 0, 0, L.width / GS, L.height / GS);
     };
-    const grassA = new Float32Array(map.w * map.h);
-    for (const t of map.tiles) grassA[t.y * map.w + t.x] = !t.mud && !t.crater ? 1 : 0;
-    const gm = this.buildMask(map, grassA, 1, 0.8, tb); gm.__data = this._maskImg;
-    layer('grass', gm, 8);
+    layer('grass', this.buildMask(map, this._grass, 1, 0.8, tb), 8);
     const RR = rf.R;
-    layer('earth', this.rcv.earth.cv, RR);
-    if (map.tiles.some((t) => t.road === 1)) { // dirt roads and tracks: packed earth, ragged at the edges
-      const roadA = new Float32Array(map.w * map.h);
-      for (const t of map.tiles) roadA[t.y * map.w + t.x] = t.road === 1 && !t.trench ? 1 : 0;
-      const rm = this.buildMask(map, roadA, 2, 0.55, tb); rm.__data = this._maskImg;
-      layer('earth', rm, 8);
-    }
-    if (S > 0) layer('snow', this.rcv.snow.cv, RR);
-    layer(S > 0.3 ? 'ice' : 'water', this.rcv.water.cv, RR);
+    layer('earth', this.reliefImages.earth, RR);
+    if (this._hasTracks) layer('earth', this.buildMask(map, this._tracks, 2, 0.55, tb), 8);
+    if (S > 0) layer('snow', this.reliefImages.snow, RR);
+    layer(S > 0.3 ? 'ice' : 'water', this.reliefImages.water, RR);
 
     // sculpt everything with the relief light: soft-light for form, a gentler overlay for contrast
     g.save();
     isoT(g, 1 / RR);
     g.imageSmoothingEnabled = true;
     g.globalCompositeOperation = 'soft-light';
-    this.drawTileImage(g, this.rcv.shade.cv, RR, tb, this.rcv.shade.img);
+    this.drawTileImage(g, this.reliefImages.shade, RR, tb);
     g.globalAlpha = 0.18;
     g.globalCompositeOperation = 'overlay';
-    this.drawTileImage(g, this.rcv.shade.cv, RR, tb, this.rcv.shade.img);
+    this.drawTileImage(g, this.reliefImages.shade, RR, tb);
     g.restore();
 
-    // broad light/dark variation so the textures never visibly repeat
-    const field = this.field || (this.field = document.createElement('canvas'));
-    field.width = map.w; field.height = map.h;
-    const fc = field.getContext('2d');
-    const img = fc.createImageData(map.w, map.h);
-    for (const t of map.tiles) {
-      const i = (t.y * map.w + t.x) * 4;
-      const v = 255 * (0.84 + 0.16 * hash(t.x * 0.37, t.y * 0.53));
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
-      if (t.ground === 1) { const gr = 1 - cover[t.y * map.w + t.x]; img.data[i] = v * (1 - 0.14 * gr); img.data[i + 2] = v * (1 - 0.24 * gr); } // grass: olive-green
-    }
-    fc.putImageData(img, 0, 0);
     if (map.summer) this.drawSummer(g, map, tb, cover);
-    if (map.tiles.some((t) => t.pond)) this.drawPonds(g, map, tb);
-    if (map.tiles.some((t) => t.road)) this.drawRoads(g, map, tb, cover);
+    if (this._hasPonds) this.drawPonds(g, map, tb);
+    if (this._hasRoads) this.drawRoads(g, map, tb, cover);
     g.save();
     g.globalCompositeOperation = 'multiply';
     isoT(g, 1);
     g.imageSmoothingEnabled = true;
-    this.drawTileImage(g, field, 1, tb);
+    g.drawImage(this.field, 0, 0);
     g.restore();
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -784,48 +731,106 @@ export class Renderer {
     return n;
   }
 
+  // Keep distant shell groups separate. A single bounding box across two fronts
+  // would repaint the whole battlefield. Fall back to a full pass for broad edits.
+  groundRegions(changes) {
+    if (!changes?.length) return null;
+    const regions = [];
+    for (const hit of changes) {
+      // A scattered shell may land beyond the edge of the map.
+      const x = Math.max(0, Math.min(hit.x, this.relief.W - 1));
+      const y = Math.max(0, Math.min(hit.y, this.relief.Ht - 1));
+      let best, cost = Infinity;
+      for (const r of regions) {
+        const extra = Math.max(0, x - r.x1, r.x0 - x) + Math.max(0, y - r.y1, r.y0 - y);
+        if (extra < cost && extra <= 5 && r.x1 - r.x0 + r.y1 - r.y0 + extra <= 16) {
+          cost = extra; best = r;
+        }
+      }
+      if (best) {
+        best.x0 = Math.min(best.x0, x); best.y0 = Math.min(best.y0, y);
+        best.x1 = Math.max(best.x1, x); best.y1 = Math.max(best.y1, y);
+      } else {
+        if (regions.length === 12) return null;
+        regions.push({ x0: x, x1: x, y0: y, y1: y });
+      }
+    }
+    let pixels = 0;
+    for (const r of regions) {
+      // Two extra tiles on each side for the relief and room above for props.
+      const x0 = r.x0 - 2, y0 = r.y0 - 2, x1 = r.x1 + 3, y1 = r.y1 + 3;
+      const span = x1 - x0 + y1 - y0;
+      const w = span * TW / 2, h = span * TH / 2 + 60;
+      r.clip = { x: Math.floor(iso(x0, y1).x + this.OX), y: Math.floor(iso(x0, y0).y + this.OY - 40), w, h };
+      pixels += w * h;
+    }
+    return pixels < this.gw * this.gh ? regions : null;
+  }
+
+  // The small per-tile fields are shared by every patch and zoom strip.
+  prepareGround(map, S) {
+    const count = map.w * map.h;
+    if (this._cover?.length !== count) {
+      this._cover = new Float32Array(count);
+      this._grass = new Uint8Array(count);
+      this._tracks = new Uint8Array(count);
+    }
+    if (!this.tex) {
+      for (const t of map.tiles) this._cover[t.y * map.w + t.x] = snowCover(t, S);
+      return;
+    }
+    const field = this.field || (this.field = document.createElement('canvas'));
+    if (field.width !== map.w || field.height !== map.h) { field.width = map.w; field.height = map.h; }
+    const fc = field.getContext('2d');
+    const img = fc.createImageData(map.w, map.h);
+    this._hasTracks = this._hasRoads = this._hasPonds = false;
+    for (const t of map.tiles) {
+      const index = t.y * map.w + t.x;
+      this._cover[index] = snowCover(t, S);
+      this._grass[index] = !t.mud && !t.crater ? 1 : 0;
+      this._tracks[index] = t.road === 1 && !t.trench ? 1 : 0;
+      if (t.road === 1) this._hasTracks = true;
+      if (t.road) this._hasRoads = true;
+      if (t.pond) this._hasPonds = true;
+      // Broad light/dark variation breaks up the repeating textures.
+      const i = index * 4, v = 255 * (0.84 + 0.16 * hash(t.x * 0.37, t.y * 0.53));
+      const grass = t.ground === 1 ? 1 - this._cover[index] : 0;
+      img.data[i] = v * (1 - 0.14 * grass); img.data[i + 1] = v;
+      img.data[i + 2] = v * (1 - 0.24 * grass); img.data[i + 3] = 255;
+    }
+    fc.putImageData(img, 0, 0);
+  }
+
+  // Update all affected height windows before copying overlapping patches. Zoom
+  // strips read this relief without consuming damage queued for the next redraw.
+  updateRelief(map, S, regions) {
+    const opts = { S, snowTile: this._cover };
+    if (!this.relief || this.reliefMap !== map || this.reliefS !== S) {
+      const rf = this.relief = new Relief(map, map.w > 80 ? 11 : 16);
+      this.reliefMap = map; this.reliefS = S;
+      const mk = (arr) => new ImageData(arr, rf.mw, rf.mh);
+      this.reliefImages = { shade: mk(rf.shade), snow: mk(rf.snow), earth: mk(rf.earth), water: mk(rf.water) };
+    }
+    const rf = this.relief;
+    for (const rect of regions || [null]) {
+      rf.update(map, opts, rect);
+      rf.dirty = null;
+    }
+  }
+
   drawGround(map, seasonKey = 'winter') {
     this.fitMap(map);
     const season = SEASONS[seasonKey] || SEASONS.winter;
     const S = season.snow;
     this.S = S;
     const g = supersample(this.ground.getContext('2d'));
-    // Redraw only around changed tiles when the relief is already built for this map and season.
-    const ch = map.changes || [];
-    let clip = null;
-    if (this.groundDrawn && this.tex && this.relief && this.reliefMap === map && this.reliefS === S && ch.length && ch.length <= 80) {
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      for (const c of ch) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
-      x0 -= 2; y0 -= 2; x1 += 3; y1 += 3;
-      const pts = [iso(x0, y0), iso(x1, y0), iso(x0, y1), iso(x1, y1)];
-      const minX = Math.min(...pts.map((p) => p.x)), maxX = Math.max(...pts.map((p) => p.x));
-      const minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
-      clip = { x: Math.floor(minX + this.OX), y: Math.floor(minY + this.OY - 40), w: Math.ceil(maxX - minX), h: Math.ceil(maxY - minY + 60) };
-    }
-    if (clip && clip.w * clip.h * GS * GS <= 2e6) {
-      // Incremental: draw the changed area into a small patch canvas (cheap), then copy it in
-      const patch = this.paintRegion(map, S, clip, GS, this._pslot || (this._pslot = {}));
-      g.save();
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(clip.x, clip.y, clip.w, clip.h);
-      g.drawImage(patch, clip.x, clip.y, clip.w, clip.h);
-      g.restore();
-      // and into the sharp image of the part in view, where it falls in it
-      for (const H of [this.hi, this._hb]) if (H && clip.x < H.r.x + H.r.w && clip.x + clip.w > H.r.x && clip.y < H.r.y + H.r.h && clip.y + clip.h > H.r.y) { // (and the one being built)
-        // Widely separated changes can span the entire map. Rebuild in strips
-        // instead of allocating a pair of map-sized supersampled scratch buffers.
-        if (clip.w * clip.h * H.k * H.k > 1.5e6) {
-          if (H === this.hi) H.dirty = true;
-          else { H.c.width = 0; this._hb = null; }
-          continue;
-        }
-        const hp = this.paintRegion(map, S, clip, H.k, this._hsslot || (this._hsslot = {})), hg = H.c.getContext('2d');
-        const gs = GS; GS = 1; // (its context may be one patched to draw at GS: here, plain image pixels)
-        hg.save(); hg.setTransform(1, 0, 0, 1, 0, 0);
-        const x = (clip.x - H.r.x) * H.k, y = (clip.y - H.r.y) * H.k;
-        hg.clearRect(x, y, clip.w * H.k, clip.h * H.k); hg.drawImage(hp, x, y, clip.w * H.k, clip.h * H.k);
-        hg.restore(); GS = gs;
-      }
+    this.prepareGround(map, S);
+    const regions = this.groundDrawn && this.tex && this.relief && this.reliefMap === map && this.reliefS === S
+      ? this.groundRegions(map.changes) : null;
+    if (this.tex) this.updateRelief(map, S, regions);
+    map.changes = [];
+    if (regions) {
+      for (const { clip } of regions) this.patchGround(g, map, S, clip);
       return;
     }
     if (this._pslot) this._pslot.c.width = this._pslot.l.width = 0;
@@ -838,8 +843,35 @@ export class Renderer {
       this.drawGroundInner(g, map, S);
     } finally {
       g.restore();
-      if (this.layer) this.layer.width = 0; // full-map compositing scratch, unused between rebuilds
-      if (!this.tex) map.changes = [];
+      // Release full-map scratch. Later damage needs only small windows.
+      if (this.layer) this.layer.width = 0;
+      if (this._tileTmp) this._tileTmp.width = this._tileTmp.height = 0;
+    }
+  }
+
+  patchGround(g, map, S, clip) {
+    // Incremental: draw the changed area into a small patch canvas (cheap), then copy it in
+    const patch = this.paintRegion(map, S, clip, GS, this._pslot || (this._pslot = {}));
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(clip.x, clip.y, clip.w, clip.h);
+    g.drawImage(patch, clip.x, clip.y, clip.w, clip.h);
+    g.restore();
+    // and into the sharp image of the part in view, where it falls in it
+    for (const H of [this.hi, this._hb]) if (H && clip.x < H.r.x + H.r.w && clip.x + clip.w > H.r.x && clip.y < H.r.y + H.r.h && clip.y + clip.h > H.r.y) { // (and the one being built)
+      // Widely separated changes can span the entire map. Rebuild in strips
+      // instead of allocating a pair of map-sized supersampled scratch buffers.
+      if (clip.w * clip.h * H.k * H.k > 1.5e6) {
+        if (H === this.hi) H.dirty = true;
+        else { H.c.width = 0; this._hb = null; }
+        continue;
+      }
+      const hp = this.paintRegion(map, S, clip, H.k, this._hsslot || (this._hsslot = {})), hg = H.c.getContext('2d');
+      const gs = GS; GS = 1; // (its context may be one patched to draw at GS: here, plain image pixels)
+      hg.save(); hg.setTransform(1, 0, 0, 1, 0, 0);
+      const x = (clip.x - H.r.x) * H.k, y = (clip.y - H.r.y) * H.k;
+      hg.clearRect(x, y, clip.w * H.k, clip.h * H.k); hg.drawImage(hp, x, y, clip.w * H.k, clip.h * H.k);
+      hg.restore(); GS = gs;
     }
   }
 
@@ -927,12 +959,7 @@ export class Renderer {
   }
 
   drawGroundInner(g, map, S) {
-
-    const count = map.w * map.h;
-    if (this._cover?.length !== count) this._cover = new Float32Array(count);
     const cover = this._cover;
-    for (const t of map.tiles) cover[t.y * map.w + t.x] = snowCover(t, S);
-
     PAT = this.tex ? (name) => this.pattern(g, name) : null;
     if (this.tex) {
       g.save();
@@ -1032,16 +1059,11 @@ export class Renderer {
       }
       if (t.mud && h > 0.965 && !t.crater) drawPuddle(g, iso(t.x + 0.5, t.y + 0.5), 9 + h * 5, 3.6, S, h);
     }
-    } else {
-      for (const t of map.tiles) {
-        const h = hash(t.x, t.y);
-        if (!this.relief && t.mud && !t.trench && h > 0.97 && !t.crater) drawPuddle(g, iso(t.x + 0.5, t.y + 0.5), 10 + h * 6, 4, S, h);
-      }
     }
 
     // 4. shell craters: black earth blasted through the snow, spoil lip, ice or water
     for (const t of map.tiles) {
-      if (!t.crater) continue;
+      if (!t.crater || !this.inClip(t.x, t.y)) continue;
       const h = hash(t.x * 3.1, t.y * 1.7);
       const c = iso(t.x + 0.25 + t.shade * 0.5, t.y + 0.25 + h * 0.5);
       const r = (5 + t.crater * 4) * (0.8 + h * 0.45);
@@ -1353,14 +1375,29 @@ export class Renderer {
     this.updateTracks(state);
     this.drawTracks(ctx, state);
     if (state.objectives && state.objectives.length) this.drawObjectives(ctx, state);
-    this.drawDecals(ctx, state);
-    this.drawBuildSites(ctx, state);
+    // Cull before sorting or animating. Use the steady camera so a screen
+    // shake doesn't invalidate the cached shadows of stationary objects.
+    const cx = this.M * this.cam.x, cy = this.cam.y;
+    const inView = (x, y, pad) => Math.abs((x - y) * TW / 2 - cx) <= hw0 + pad &&
+      Math.abs((x + y) * TH / 2 - cy) <= hh0 + pad;
+    const sun = this.shadowsOn && this.atmo.sun(state);
+    const reach = sun ? Math.max(1, Math.abs(sun.cx), Math.abs(sun.cy)) : 1;
+    const objs = [], sites = [];
+    let rocks = 0;
+    for (const t of state.map.tiles) {
+      if (t.rock) rocks++;
+      if (t.build && inView(t.x + 0.5, t.y + 0.5, 64)) sites.push(t);
+      if (!t.decor) continue;
+      // Tall scenery and wires between poles can reach far beyond their anchors.
+      if (t.wireTo || t.decor === 'palm' || t.decor === 'tower' || inView(t.x + 0.5, t.y + 0.5, 64 + 135 * reach))
+        objs.push({ k: t.x + t.y + 1, kind: 'decor', t });
+    }
+    this.drawDecals(ctx, state, inView);
+    this.drawBuildSites(ctx, state, sites);
     this.drawHover(ctx, state, ui);
 
     // depth-sorted objects
-    const objs = [];
-    for (const t of state.map.tiles) if (t.decor) objs.push({ k: t.x + t.y + 1, kind: 'decor', t });
-    for (const r of this.rockBlocks(state.map)) objs.push({ k: r.x + r.y + 2 * r.size - 1, kind: 'rock', r });
+    for (const r of this.rockBlocks(state.map, rocks)) objs.push({ k: r.x + r.y + 2 * r.size - 1, kind: 'rock', r });
     if (state.map.giants) for (const gi of state.map.giants) objs.push({ k: gi.x + gi.y - 1, kind: 'giant', gi });
     // a town on the battlefield: sorted by its front corner, so men behind it are hidden and men in front are not
     for (const b of bds) objs.push({ k: b.x + b.y + (b.hx || 0) + (b.hy || 0) - 1, kind: 'town', bd: b });
@@ -1372,7 +1409,13 @@ export class Renderer {
     }
     // concrete MG bunkers: always drawn (their places are known); the gun and crew inside are not
     if (state.bunkers) for (const b of state.bunkers) objs.push({ k: b.x + b.y + 0.3, kind: 'bunker', b, u: state.units.find((u) => u.id === b.id) });
-    for (const u of state.units) if (u.visible && !u.nest && !u.match && !u.split) objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u }); // (a gun on a ship's deck stands on top of her; men playing football are the match's)
+    for (const u of state.units) {
+      if (!u.visible || u.nest || u.match || u.split) continue;
+      // Gun crews can lag several tiles behind their weapon.
+      const pad = (u.type === 'mg' || u.type === 'artillery' ? 245 : 90) + 48 * reach;
+      if (!u.onShip && !u.deck && !inView(u.x, u.y, pad)) continue;
+      objs.push({ k: u.onShip ? 1e6 : u.x + u.y, kind: 'unit', u });
+    }
     if (state.match) { // the match: every man, the ball, and two caps for each goal
       for (const pl of state.match.players) objs.push({ k: pl.x + pl.y, kind: 'player', pl });
       objs.push({ k: state.match.ball.x + state.match.ball.y, kind: 'ball', b: state.match.ball });
@@ -1384,8 +1427,8 @@ export class Renderer {
     if (state.floaters) for (const f of state.floaters) objs.push({ k: f.x + f.y - 0.8, kind: 'float', f });
     objs.sort((a, b) => a.k - b.k);
     // the shadows the sun casts (from the casters noted last frame - a frame behind, unseen), on the ground under them all
-    this.castShadows(ctx, state, this._lastCasts || []);
-    this._casts = [];
+    if (sun) this.castShadows(ctx, sun, this._lastCasts || []);
+    this._casts = sun ? [] : null;
     for (const o of objs) {
       this._still = o.kind === 'decor' || o.kind === 'rock' || o.kind === 'giant' || o.kind === 'town' || o.kind === 'hq' || o.kind === 'wreck' || o.kind === 'hulk'; // (a still caster: its shadow kept)
       if (o.kind === 'decor') this.drawDecor(ctx, o.t);
@@ -1426,7 +1469,7 @@ export class Renderer {
     this.drawHqHold(ctx, state);
     this.drawShells(ctx, state);
     this.drawThrownBodies(ctx, state, false); // jolted bodies stay low, under the smoke
-    this.drawEffects(ctx, state);
+    this.drawEffects(ctx, state, inView);
     this.drawThrownBodies(ctx, state, true); // pieces fly out of it
     this.atmo.drawWorld(ctx, state);
 
@@ -1584,8 +1627,9 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawDecals(ctx, state) {
+  drawDecals(ctx, state, inView) {
     for (const b of state.decals) {
+      if (!inView(b.x, b.y, 100)) continue;
       const age = state.time - b.t;
       if (b.grave) { this.drawGrave(ctx, b); continue; }
       if (b.fly && age < b.fly.dur) continue; // still in the air: drawn by drawThrownBodies
@@ -1712,10 +1756,9 @@ export class Renderer {
     ctx.closePath();
   }
 
-  drawBuildSites(ctx, state) {
+  drawBuildSites(ctx, state, sites) {
     let eyes = null; // (our units and headquarters: gathered once a frame, only if there are enemy works to look at)
-    for (const t of state.map.tiles) {
-      if (!t.build) continue;
+    for (const t of sites) {
       if (t.build.team !== PLAYER && !isTileSeen(state, t, eyes || (eyes = lookouts(state, PLAYER)))) continue;
       const f = Math.min(1, t.build.progress / t.build.work);
       const color = t.build.team === PLAYER ? '220,200,120' : '170,190,210';
@@ -1974,8 +2017,7 @@ export class Renderer {
    * The rock tiles gathered into boulders: wherever a 3x3 or 2x2 block of tiles is all rock it becomes one
    * great boulder, the rest single ones. Worked out once per map (rock is never destroyed).
    */
-  rockBlocks(map) {
-    const n = map.tiles.reduce((c, t) => c + (t.rock ? 1 : 0), 0);
+  rockBlocks(map, n) {
     if (this._rocks && this._rocks.map === map && this._rocks.n === n) return this._rocks.list;
     const W = map.w, used = new Uint8Array(W * map.h), list = [];
     const free = (x, y, k) => x < W && y < map.h && map.tiles[y * W + x].rock && !map.tiles[y * W + x].hidden && !used[y * W + x] && (k === undefined || !!map.tiles[y * W + x].knoll === k);
@@ -2655,10 +2697,8 @@ export class Renderer {
    * under rain clouds) - drawn on a layer of half the screen's resolution (a third at Low; soft, as a shadow is), made
    * one even shade (where shadows overlap, no darker) and laid over the ground.
    */
-  castShadows(ctx, state, casts) {
-    if (!this.shadowsOn) return; // (turned off in the menu)
-    const sun = this.atmo.sun(state);
-    if (!sun || !casts.length || sun.alpha < 0.01) return;
+  castShadows(ctx, sun, casts) {
+    if (!casts.length || sun.alpha < 0.01) return;
     const k = this.quality === 'low' ? 0.35 : 0.5, W = Math.ceil(ctx.canvas.width * k), H = Math.ceil(ctx.canvas.height * k);
     const S = this._shadowCv || (this._shadowCv = document.createElement('canvas'));
     if (S.width !== W || S.height !== H) { S.width = W; S.height = H; }
@@ -3195,10 +3235,10 @@ export class Renderer {
     }
   }
 
-  drawEffects(ctx, state) {
+  drawEffects(ctx, state, inView) {
     const anim = !!this.fx; // once loaded, impacts replace the older code-drawn blast visuals
     if (anim) {
-      const imps = state.effects.filter((q) => q.type === 'impact');
+      const imps = state.effects.filter((q) => q.type === 'impact' && inView(q.x, q.y, 300 * (q.scale || 1)));
       if (imps.length) {
         imps.sort((a, b) => a.x + a.y - (b.x + b.y));
         // The bursts are drawn into a layer at a lower density than the screen, always (they are soft clouds: it does not

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, update, orderBarrage, orderMove, placeBuild, buyUnit, damageUnit } from '../src/game.js';
+import { createGame, update, orderBarrage, orderMove, placeBuild, buyUnit, damageUnit, spawnUnit, mgCanSee } from '../src/game.js';
 import { tileAt, frontLine, teamDir } from '../src/map.js';
 import { PLAYER, ENEMY, UNIT_TYPES, BUILD } from '../src/config.js';
 
@@ -425,4 +425,61 @@ test('headquarters keeps watch like a unit: an enemy near it is seen with none o
   update(s, 0.3);
   assert.ok(near.visible, 'within its sight: seen');
   assert.ok(!far.visible || s.units.some((u) => u.team === PLAYER && Math.hypot(u.x - far.x, u.y - far.y) < 10), 'beyond it: not seen from headquarters');
+});
+
+test('large armies choose the same nearest enemy and best shot as an exhaustive scan', () => {
+  const s = createGame({ aiTeams: [], deploy() {} });
+  for (let i = 0; i < 120; i++) {
+    const type = i % 11 === 0 ? 'artillery' : i % 3 === 0 ? 'mg' : 'rifle';
+    const u = spawnUnit(s, type, i % 2, 22.5 + (i % 12) * 2, 23.5 + Math.floor(i / 12) * 2);
+    u.targetTimer = 0;
+    u.holdFire = true;
+    if (type === 'artillery') u.inTrench = false;
+    if (i % 7 === 0) u.range = 1; // still needs the closest enemy outside its range
+  }
+  s.units[17].dead = true;
+  update(s, 1 / 30);
+  for (const u of s.units) {
+    const range = UNIT_TYPES[u.type].range;
+    let nearest = null, target = null, distance = Infinity, score = Infinity;
+    for (const e of s.units) {
+      if (e.team === u.team) continue;
+      const d = Math.hypot(e.x - u.x, e.y - u.y);
+      if (d < distance) { nearest = e; distance = d; }
+      if (!range || d > (u.range || range)) continue;
+      const cost = d * (e.inTrench ? 1.4 : 1) * (e.type === 'artillery' ? 1.3 : 1) *
+        (u.type === 'mg' && !mgCanSee(s.map, u, e) ? 3 : 1);
+      if (cost < score) { target = e; score = cost; }
+    }
+    assert.equal(u.closest?.id, nearest?.id, 'nearest to ' + u.id);
+    assert.equal(u.target?.id, target?.id, 'shot for ' + u.id);
+  }
+});
+
+test('targeting respects earlier moves across cells and unit order on ties', () => {
+  const s = createGame({ aiTeams: [], deploy() {} });
+  const add = (team, x, y) => {
+    const u = spawnUnit(s, 'rifle', team, x, y);
+    u.holdFire = true; u.targetTimer = 0;
+    return u;
+  };
+  for (const t of s.map.tiles) { t.trench = 0; t.wire = 0; }
+  // Visit the cell on the right first, even though the left squad was
+  // deployed before the equally close squad on the right.
+  add(ENEMY, 35, 34);
+  const first = add(ENEMY, 29, 34);
+  add(ENEMY, 33, 34);
+  const shooter = add(PLAYER, 31, 34);
+  for (let i = 0; i < 64; i++) add(PLAYER, 38 + i % 8, 38 + Math.floor(i / 8));
+  update(s, 1 / 30);
+  assert.equal(shooter.closest.id, first.id);
+  assert.equal(shooter.target.id, first.id);
+  first.x = 29.999;
+  first.order = { kind: 'move', x: 31, y: 34 };
+  shooter.x = 31.5;
+  shooter.targetTimer = 0;
+  update(s, 1 / 30);
+  assert.ok(first.x > 30);
+  assert.equal(shooter.closest.id, first.id);
+  assert.equal(shooter.target.id, first.id);
 });

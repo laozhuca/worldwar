@@ -21,22 +21,26 @@ function valueNoise(w, h, cell, k) {
   return out;
 }
 
-const baseCache = new Map();
+// Retain only the current map size. Combine each pair in place so the six
+// full-resolution input arrays never have to coexist.
+let baseCache;
 function baseNoise(mw, mh, R) {
   const key = `${mw}x${mh}@${R}`;
-  if (baseCache.has(key)) return baseCache.get(key);
-  const n1 = valueNoise(mw, mh, R * 4.5, 1), n2 = valueNoise(mw, mh, R * 1.4, 2);
-  const n3 = valueNoise(mw, mh, R * 0.45, 3), n4 = valueNoise(mw, mh, R * 0.16, 4);
-  const n5 = valueNoise(mw, mh, R * 0.6, 5), n6 = valueNoise(mw, mh, R * 0.22, 6);
-  const big = new Float32Array(mw * mh), fine = new Float32Array(mw * mh), edge = new Float32Array(mw * mh);
-  for (let i = 0; i < big.length; i++) {
-    big[i] = n1[i] * 0.65 + n2[i] * 0.35;
-    fine[i] = n3[i] * 0.6 + n4[i] * 0.4;
-    edge[i] = n5[i] * 0.6 + n6[i] * 0.4;
+  if (baseCache?.key === key) return baseCache;
+  baseCache = null;
+  function blend(cell1, cell2, k, a, b) {
+    const field = valueNoise(mw, mh, R * cell1, k);
+    const second = valueNoise(mw, mh, R * cell2, k + 1);
+    for (let i = 0; i < field.length; i++) field[i] = field[i] * a + second[i] * b;
+    return field;
   }
-  const b = { big, fine, edge };
-  baseCache.set(key, b);
-  return b;
+  baseCache = {
+    key,
+    big: blend(4.5, 1.4, 1, 0.65, 0.35),
+    fine: blend(0.45, 0.16, 3, 0.6, 0.4),
+    edge: blend(0.6, 0.22, 5, 0.6, 0.4),
+  };
+  return baseCache;
 }
 
 /** Separable box blur (radius r), run twice for a soft tent-like falloff. */

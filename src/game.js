@@ -295,9 +295,8 @@ function separateTanks(state) {
   const solid = [...tanks, ...(state.hulks || []).map((h) => ({ x: h.x, y: h.y, hulk: true }))];
   const free = (x, y) => !rockAt(state.map, x, y) && !!tileAt(state.map, x, y);
   const shove = (u, x, y) => { const p = clampToMap(x, y); if (free(p.x, p.y)) { u.x = p.x; u.y = p.y; } };
-  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < tanks.length; i++) for (const o of solid) {
-    const u = tanks[i];
-    if (o === u || (!o.hulk && solid.indexOf(o) < i)) continue; // (each pair of tanks once)
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < tanks.length; i++) for (let j = i + 1; j < solid.length; j++) {
+    const u = tanks[i], o = solid[j];
     let dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy);
     if (d >= TANK_ROOM) continue;
     if (d < 1e-3) { dx = teamDir(u.team); dy = 0.3; d = Math.hypot(dx, dy); } // (exactly on top: part them anyway)
@@ -432,7 +431,15 @@ export function update(state, dt) {
   if (!state.truce) for (const ai of state.ais) (ai.update || updateAI)(state, ai, dt); // (an experiment may give one side another commander; a truce: both keep the peace)
   if (state.truce) { updateBurials(state, dt); if (state.pendingMatch) kickOff(state); if (state.match) updateMatch(state, dt); }
 
-  for (const u of state.units) if (!u.dead) updateUnit(state, u, dt);
+  const grid = !state.truce && state.units.length >= 64 ? targetGrid(state) : null;
+  for (let i = 0; i < state.units.length; i++) {
+    const u = state.units[i];
+    if (u.dead) continue;
+    updateUnit(state, u, dt, grid);
+    // Later units must see this move, even across a cell boundary. Grow the
+    // old cell for the rest of this tick and re-bin on the next tick.
+    if (grid) includePosition(grid.cellOf[i], u);
+  }
   separateTanks(state);
 
   for (const s of state.shells) {
@@ -686,7 +693,7 @@ function updateWeather(state) {
   WX = { rain: W.rain, snow: W.snow };
 }
 
-function updateUnit(state, u, dt) {
+function updateUnit(state, u, dt, grid) {
   if (u.match || u.split) return; // (playing football: the match moves the men; a squad broken up into its men: they are the units now)
   const t = UNIT_TYPES[u.type];
   const tile = tileAt(state.map, u.x, u.y);
@@ -740,13 +747,14 @@ function updateUnit(state, u, dt) {
 
   // --- target acquisition
   u.targetTimer -= dt;
-  if (u.targetTimer <= 0) { u.targetTimer = 0.3 + rand() * 0.15; findTargets(state, u, t); }
+  if (u.targetTimer <= 0) { u.targetTimer = 0.3 + rand() * 0.15; findTargets(state, u, t, grid); }
   if (u.target && u.target.dead) u.target = null;
   if (u.closest && u.closest.dead) u.closest = null;
-  const closeD = u.closest ? dist(u, u.closest) : Infinity;
+  const melee = u.closest && Math.abs(u.x - u.closest.x) < MELEE_RANGE &&
+    Math.abs(u.y - u.closest.y) < MELEE_RANGE && dist(u, u.closest) < MELEE_RANGE;
 
   // Charging troops stop to fight when they hit the enemy.
-  if (charging && closeD < MELEE_RANGE) { u.order = null; u.path = null; u.chargeBonus = 3; }
+  if (charging && melee) { u.order = null; u.path = null; u.chargeBonus = 3; }
 
   // --- movement
   u.moving = false;
@@ -823,7 +831,6 @@ function updateUnit(state, u, dt) {
 
   // --- the men's wind: the charge uses it up, hand-to-hand fighting too; it comes back at rest, slowly on the walk
   if (u.type === 'rifle') {
-    const melee = !!(u.closest && closeD < MELEE_RANGE);
     const rate = melee ? -STAMINA.melee : u.moving ? (charging ? -STAMINA.charge : STAMINA.walk) : STAMINA.rest;
     u.stamina = Math.max(0, Math.min(100, (u.stamina ?? 100) + rate * dt));
   }
@@ -852,7 +859,7 @@ function updateUnit(state, u, dt) {
   }
 
   // --- melee (bayonets, clubs, grenades)
-  if (u.closest && closeD < MELEE_RANGE && u.type !== 'tank') {
+  if (melee && u.type !== 'tank') {
     let dmg = u.men * t.melee * dt * 1.5;
     if (u.chargeBonus > 0) dmg *= 2.0; // the shock of a bayonet charge
     if (u.type === 'rifle') dmg *= 0.6 + 0.4 * Math.min(1, (u.stamina ?? 100) / STAMINA.winded); // (blown men fight weakly)
@@ -866,17 +873,19 @@ function updateUnit(state, u, dt) {
   }
 
   // --- small-arms fire
+  let targetDistance;
   u.fireTimer = Math.max(0, u.fireTimer - dt * (u.moving ? 0.6 : 1));
   if (t.range && (!charging || u.type === 'tank') && !u.holdFire && !u.afloat && !(u.onShip && u.pinned) && !(u.type === 'tank' && !(u.mgRounds > 0)) && u.target && u.setup <= 0 && !(u.packing > 0) && u.fireTimer <= 0) {
-    if (dist(u, u.target) <= (u.range || t.range)) { // (a unit may have its own reach: the River Clyde's guns)
-      fire(state, u, u.target, t);
+    targetDistance = dist(u, u.target);
+    if (targetDistance <= (u.range || t.range)) { // (a unit may have its own reach: the River Clyde's guns)
+      fire(state, u, u.target, t, targetDistance);
       if (u.type === 'tank') u.mgRounds--;
       u.fireTimer = t.fireInterval * (0.85 + rand() * 0.3);
     }
   }
 
   // --- digging works
-  if (t.canDig && !u.order && !(u.target && dist(u, u.target) <= t.range)) {
+  if (t.canDig && !u.order && !(u.target && (targetDistance ?? dist(u, u.target)) <= t.range)) {
     u.digTimer -= dt;
     if (u.digTimer <= 0) { u.digTimer = 0.5; u.digSite = findDigSite(state, u); }
     u.digging = false;
@@ -898,30 +907,84 @@ function updateUnit(state, u, dt) {
  * a straight run of trench with him, no traverse between: enfilade), or from high up (a ship's deck). Out of its
  * sight in his trench, its fire only pins him down (fire).
  */
-export function mgCanSee(map, u, e) {
+export function mgCanSee(map, u, e, distance) {
   if (!e.inTrench || e.climb || e.overTop) return true;
-  if (u.deck || Math.hypot(e.x - u.x, e.y - u.y) <= 1.5) return true;
+  const d = distance ?? dist(u, e);
+  if (u.deck || d <= 1.5) return true;
   if (!u.inTrench) return false;
-  const d = Math.hypot(e.x - u.x, e.y - u.y), n = Math.ceil(d * 4);
+  const n = Math.ceil(d * 4);
   for (let i = 1; i < n; i++) { const t = tileAt(map, u.x + ((e.x - u.x) * i) / n, u.y + ((e.y - u.y) * i) / n); if (!t || !t.trench) return false; }
   return true;
 }
 
-function findTargets(state, u, t) {
-  if (state.truce) { u.target = null; u.closest = null; return; } // (a truce: no one takes aim, no one closes to fight)
-  let best = null, bestScore = Infinity, closest = null, cd = Infinity;
-  for (const e of state.units) {
-    if (e.dead || e.team === u.team) continue;
-    const d = dist(u, e);
-    if (d < cd) { cd = d; closest = e; }
-    if (t.range && d <= (u.range || t.range)) {
-      // (a machine gun would rather fire at men it can see: at men down in a trench out of its sight it can only keep their heads down)
-      const score = d * (e.inTrench ? 1.4 : 1) * (e.type === 'artillery' ? 1.3 : 1) * (u.type === 'mg' && !mgCanSee(state.map, u, e) ? 3 : 1);
-      if (score < bestScore) { bestScore = score; best = e; }
+// Per-battle scratch, deliberately outside the save data. Small armies use the
+// same scoring loop without paying to build a grid.
+const grids = new WeakMap();
+const CELL = 6;
+function includePosition(cell, u) {
+  cell.x0 = Math.min(cell.x0, u.x); cell.x1 = Math.max(cell.x1, u.x);
+  cell.y0 = Math.min(cell.y0, u.y); cell.y1 = Math.max(cell.y1, u.y);
+}
+
+function targetGrid(state) {
+  let grid = grids.get(state);
+  if (!grid) {
+    grid = { cells: [], teams: [[], []], cellOf: [] };
+    grids.set(state, grid);
+  }
+  for (const cells of grid.teams) {
+    for (const cell of cells) cell.ids.length = 0;
+    cells.length = 0;
+  }
+  const cols = Math.ceil(state.map.w / CELL);
+  for (let i = 0; i < state.units.length; i++) {
+    const u = state.units[i];
+    if (u.dead) continue;
+    const key = (Math.floor(u.y / CELL) * cols + Math.floor(u.x / CELL)) * 2 + u.team;
+    const cell = grid.cells[key] ??= { ids: [] };
+    if (!cell.ids.length) {
+      grid.teams[u.team].push(cell);
+      cell.x0 = cell.x1 = u.x; cell.y0 = cell.y1 = u.y;
+    } else includePosition(cell, u);
+    cell.ids.push(i);
+    grid.cellOf[i] = cell;
+  }
+  return grid;
+}
+
+function findTargets(state, u, t, grid) {
+  if (state.truce) { u.target = null; u.closest = null; return; }
+  const range = t.range ? u.range || t.range : 0;
+  const cells = grid && grid.teams[1 - u.team];
+  let best = -1, bestScore = Infinity, closest = -1, cd = Infinity;
+  // All scoring penalties are >= 1. A cell beyond both the closest enemy
+  // and the best possible shot cannot improve either result. We still find
+  // the global closest enemy when nobody is in range.
+  for (let j = 0; j < (cells ? cells.length : 1); j++) {
+    const cell = cells && cells[j];
+    if (cell) {
+      const limit = Math.max(cd, Math.min(range, bestScore));
+      if (cell.x0 - u.x > limit || u.x - cell.x1 > limit ||
+          cell.y0 - u.y > limit || u.y - cell.y1 > limit) continue;
+    }
+    const ids = cell && cell.ids;
+    for (let k = 0; k < (ids ? ids.length : state.units.length); k++) {
+      const i = ids ? ids[k] : k, e = state.units[i];
+      if (e.dead || e.team === u.team) continue;
+      const dx = u.x - e.x, dy = u.y - e.y;
+      const limit = Math.max(cd, Math.min(range, bestScore));
+      if (Math.abs(dx) > limit || Math.abs(dy) > limit) continue;
+      const d = Math.hypot(dx, dy);
+      // Original unit order breaks ties, regardless of cell traversal order.
+      if (d < cd || (d === cd && i < closest)) { cd = d; closest = i; }
+      if (!range || d > range || d > bestScore) continue;
+      const score = d * (e.inTrench ? 1.4 : 1) * (e.type === 'artillery' ? 1.3 : 1) *
+        (u.type === 'mg' && !mgCanSee(state.map, u, e, d) ? 3 : 1);
+      if (score < bestScore || (score === bestScore && i < best)) { bestScore = score; best = i; }
     }
   }
-  u.target = best;
-  u.closest = closest;
+  u.target = state.units[best] || null;
+  u.closest = state.units[closest] || null;
 }
 
 function findDigSite(state, u) {
@@ -937,7 +1000,7 @@ function findDigSite(state, u) {
   return best;
 }
 
-function fire(state, u, target, t) {
+function fire(state, u, target, t, d) {
   const res = state.resources[u.team];
   let shots = t.burst ? (u.men >= 2 ? t.burst : Math.ceil(t.burst / 2)) : u.men;
   const need = shots * t.ammoPerShot;
@@ -945,7 +1008,6 @@ function fire(state, u, target, t) {
   if (res.ammo >= need) res.ammo -= need;
   else { ammoFactor = 0.25; shots = Math.max(1, Math.floor(shots * 0.25)); }
 
-  const d = dist(u, target);
   let acc = t.hitChance * (1 - 0.55 * (d / (u.range || t.range)));
   if (u.suppression > 50) acc *= 0.35;
   else if (u.suppression > 25) acc *= 0.7;
@@ -959,7 +1021,7 @@ function fire(state, u, target, t) {
   const tt = tileAt(state.map, target.x, target.y);
   const cover = target.inTrench && tt && tt.trench ? trenchCover(TRENCH_COVER, tt) : 1;
   // a machine gun firing on men down in a trench it cannot see into pins them down, but its bullets go over their heads
-  const seen = u.type !== 'mg' || mgCanSee(state.map, u, target);
+  const seen = u.type !== 'mg' || mgCanSee(state.map, u, target, d);
   if (seen) damageUnit(state, target, hits * t.damage * cover, null, { x: u.x, y: u.y, kind: t.burst ? 'mg' : 'rifle' });
 
   let sup = shots * t.suppressPerShot;
@@ -1156,8 +1218,9 @@ function explode(state, s) {
   // share of an outside burst that reaches men in this trench tile (wrecked works shelter less)
   const nearMiss = (tt) => TRENCH_NEAR_MISS + (1 - TRENCH_NEAR_MISS) * TRENCH_WRECK_LOSS * Math.min(1, (tt.dmg || 0) / 100);
   for (const u of state.units) {
-    if (u.dead) continue;
+    if (u.dead || Math.abs(u.x - s.x) >= 3.2 * K || Math.abs(u.y - s.y) >= 3.2 * K) continue;
     const d = Math.hypot(u.x - s.x, u.y - s.y);
+    if (d >= 3.2 * K) continue;
     const tt = u.inTrench ? tileAt(map, u.x, u.y) : null;
     // a burst in this man's own trench (his section or one joined to it) reaches him in full; one on the
     // parapet, in the open, or in a different trench spends itself on the earth walls
@@ -1168,15 +1231,13 @@ function explode(state, s) {
       if (u.nest) cover = 0; // a concrete emplacement: a shell pins the crew down, it cannot kill them
       damageUnit(state, u, 90 * (1 - (d / (1.6 * K)) * 0.6) * cover, { x: s.x, y: s.y, d }); // heavy shell: twice the old blast (a naval shell: the same damage, over K times the reach)
     }
-    if (d < 3.2 * K) {
-      // shell shock: men near a heavy impact stay down for several seconds, so a slow but steady
-      // bombardment keeps a trench quiet between shells
-      u.shock = Math.max(u.shock || 0, 2 + 6 * (1 - d / (3.2 * K)));
-      let sup = 120 * (1 - d / (3.2 * K)) + 30;
-      if (u.order && u.order.kind === 'charge') sup *= 0.5;
-      if (sheltered) sup *= 0.7;
-      u.suppression = Math.min(100, u.suppression + sup);
-    }
+    // shell shock: men near a heavy impact stay down for several seconds, so a slow but steady
+    // bombardment keeps a trench quiet between shells
+    u.shock = Math.max(u.shock || 0, 2 + 6 * (1 - d / (3.2 * K)));
+    let sup = 120 * (1 - d / (3.2 * K)) + 30;
+    if (u.order && u.order.kind === 'charge') sup *= 0.5;
+    if (sheltered) sup *= 0.7;
+    u.suppression = Math.min(100, u.suppression + sup);
   }
   const RT = Math.ceil(1.3 * K);
   for (let dy = -RT; dy <= RT; dy++) for (let dx = -RT; dx <= RT; dx++) {
@@ -1325,10 +1386,11 @@ function updateCapture(state) {
     if (u.dead || u.type === 'artillery') continue;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const t = tileAt(map, u.x + dx, u.y + dy);
-      if (!t) continue;
+      // Only hostile works or a capturable trench can change hands.
+      if (!t || (!(t.build && t.build.team !== u.team) && !(t.trench && t.owner !== u.team))) continue;
       const cx = t.x + 0.5, cy = t.y + 0.5;
       if (Math.hypot(u.x - cx, u.y - cy) > 1.0) continue;
-      const contested = state.units.some((e) => !e.dead && e.team !== u.team && Math.hypot(e.x - cx, e.y - cy) < 1.5);
+      const contested = state.units.some((e) => !e.dead && e.team !== u.team && Math.abs(e.x - cx) < 1.5 && Math.abs(e.y - cy) < 1.5 && Math.hypot(e.x - cx, e.y - cy) < 1.5);
       if (contested) continue;
       if (t.build && t.build.team !== u.team) { t.build = null; markChanged(map, t.x, t.y); }
       if (t.trench && t.owner !== u.team) {
@@ -1373,7 +1435,10 @@ function refreshVisibility(state) {
     if (e.team === PLAYER) { e.visible = true; continue; }
     // (a skirmish battlefield: the weather closes the view in, and men among the trees are seen only close to)
     const k = !state.weather ? 1 : state.weather.sight * (inWoods(state.map, e) ? 0.6 : 1);
-    e.visible = !!e.afloat || !!e.onShip || mine.some((u) => Math.hypot(u.x - e.x, u.y - e.y) <= u.sight * k);
+    e.visible = !!e.afloat || !!e.onShip || mine.some((u) => {
+      const radius = u.sight * k, dx = u.x - e.x, dy = u.y - e.y;
+      return Math.abs(dx) <= radius && Math.abs(dy) <= radius && Math.hypot(dx, dy) <= radius;
+    });
   }
 }
 

@@ -117,3 +117,18 @@ test('a late voice decode cannot repopulate the previous army cache', async (t) 
   assert.equal(await pending, null);
   assert.deepEqual(Object.keys(voices.decoded), ['fr']);
 });
+
+test('terrain damage stays local for repeated hits and separate shell groups', (t) => {
+  const r = renderer(t);
+  Object.assign(r, { relief: { W: 69, Ht: 69 }, gw: 2304, gh: 1376, OX: 1152, OY: 128 });
+  const hits = Array(100).fill({ x: 22, y: 44 });
+  hits.push({ x: 24, y: 43 }, { x: 46, y: 24 }, { x: 47, y: 24 });
+  const regions = r.groundRegions(hits);
+  assert.equal(regions.length, 2);
+  assert.ok(regions.every(({ clip }) => clip.w * clip.h < r.gw * r.gh / 10));
+  const [edge] = r.groundRegions([{ x: -9, y: 76 }]);
+  assert.deepEqual([edge.x0, edge.y0], [0, 68]);
+  assert.equal(r.groundRegions([]), null, 'no damage list requires a full redraw');
+  const widespread = Array.from({ length: 16 }, (_, i) => ({ x: i % 4 * 10, y: Math.floor(i / 4) * 10 }));
+  assert.equal(r.groundRegions(widespread), null, 'bound the number of patches per redraw');
+});
