@@ -1367,8 +1367,16 @@ export class Renderer {
     // the whole field's image, unless the sharp one of the part in view covers the screen (one full-screen layer, not two)
     const Hc = this.hi, hw0 = this.vw / 2 / z + 2, hh0 = this.vh / 2 / z + 2, vx0 = Math.min(this.M * (this.cam.x - hw0), this.M * (this.cam.x + hw0)) + this.OX, vy0 = this.cam.y - hh0 + this.OY;
     const covered = Hc && !Hc.dirty && vx0 >= Hc.r.x && vy0 >= Hc.r.y && vx0 + 2 * hw0 <= Hc.r.x + Hc.r.w && vy0 + 2 * hh0 <= Hc.r.y + Hc.r.h;
-    if (!covered) ctx.drawImage(this.ground, -this.OX, -this.OY, this.gw, this.gh);
-    if (Hc && !Hc.dirty) ctx.drawImage(Hc.c, Hc.r.x - this.OX, Hc.r.y - this.OY, Hc.r.w, Hc.r.h); // (the part in view, sharp)
+    // (each drawn only where it is on screen: the rest of a big image would still be sampled by the graphics card)
+    const part = (img, rx, ry, rw, rh) => {
+      const x0 = Math.max(rx, vx0), y0 = Math.max(ry, vy0), x1 = Math.min(rx + rw, vx0 + 2 * hw0), y1 = Math.min(ry + rh, vy0 + 2 * hh0);
+      if (x1 <= x0 || y1 <= y0) return;
+      const kx = img.width / rw, ky = img.height / rh;
+      const sx = Math.floor((x0 - rx) * kx), sy = Math.floor((y0 - ry) * ky), sw = Math.min(img.width - sx, Math.ceil((x1 - rx) * kx) - sx), sh = Math.min(img.height - sy, Math.ceil((y1 - ry) * ky) - sy);
+      ctx.drawImage(img, sx, sy, sw, sh, rx + sx / kx - this.OX, ry + sy / ky - this.OY, sw / kx, sh / ky);
+    };
+    if (!covered) part(this.ground, 0, 0, this.gw, this.gh);
+    if (Hc && !Hc.dirty) part(Hc.c, Hc.r.x, Hc.r.y, Hc.r.w, Hc.r.h); // (the part in view, sharp)
     this.drawSurf(ctx, state.map);
     this.drawBridges(ctx, state.map, state.units);
 
@@ -2703,13 +2711,13 @@ export class Renderer {
     const S = this._shadowCv || (this._shadowCv = document.createElement('canvas'));
     if (S.width !== W || S.height !== H) { S.width = W; S.height = H; }
     const m = ctx.getTransform(), W0 = ctx.canvas.width, H0 = ctx.canvas.height, sl = Math.hypot(sun.cx, sun.cy) + 1;
-    const lay = (g, still, m1 = m) => { // (the casters that stand still, or those that move, on a layer)
+    const lay = (g, still, m1 = m, mx = 0, my = 0) => { // (the casters that stand still, or those that move, on a layer; mx, my: its margin past the screen, in screen pixels)
       g.setTransform(m1.a * k, m1.b * k, m1.c * k, m1.d * k, m1.e * k, m1.f * k);
       g.imageSmoothingEnabled = true;
       for (const c of casts) {
         if (c.still !== still) continue;
-        const X = m.a * c.x + m.e, Y = m.d * c.y + m.f, R = Math.abs(m.d) * (Math.abs(c.dy) * sl + Math.abs(c.dw)); // (off the screen, and its shadow too: skipped)
-        if (X < -R || Y < -R || X > W0 + R || Y > H0 + R) continue;
+        const X = m1.a * c.x + m1.e, Y = m1.d * c.y + m1.f, R = Math.abs(m.d) * (Math.abs(c.dy) * sl + Math.abs(c.dw)); // (off the layer, and its shadow too: skipped)
+        if (X < -R || Y < -R || X > W0 + 2 * mx + R || Y > H0 + 2 * my + R) continue;
         g.save(); g.translate(c.x, c.y); g.transform(1, 0, -sun.cx * this.M, -sun.cy, 0, 0); if (c.m) g.scale(-1, 1);
         g.drawImage(c.im, c.sx, c.sy, c.sw, c.sh, c.dx, c.dy, c.dw, c.dh);
         g.restore();
@@ -2723,21 +2731,27 @@ export class Renderer {
     // (a shell's shake of the view is left out of the key - it would redraw them all, every frame of a barrage - and
     // the layer only shifted by it)
     const [qx, qy] = this._shakePx || [0, 0], m0 = new DOMMatrix([m.a, m.b, m.c, m.d, m.e - qx, m.f - qy]);
-    const key = [m0.a, m0.d, m0.e, m0.f, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
+    // (laid with a margin all round (a quarter of the screen, at most), so that panning only shifts it: drawn again once the
+    // view has moved past the margin, or zoomed)
+    const PX = Math.ceil(Math.min(W * 0.25, 64 * Math.abs(m0.a) * k)), PY = Math.ceil(Math.min(H * 0.25, 64 * Math.abs(m0.d) * k)); // (no further than the scenery is gathered past the screen's edge: draw's inView)
+    const key = [m0.a, m0.d, W, H, sun.cx.toFixed(3), sun.cy.toFixed(3), n, sx.toFixed(1)].join();
     const T = this._stillCv || (this._stillCv = document.createElement('canvas'));
-    const fresh = key !== this._stillKey;
+    const at = this._stillAt;
+    const fresh = key !== this._stillKey || !at || Math.abs(m0.e - at[0]) * k > PX * 0.9 || Math.abs(m0.f - at[1]) * k > PY * 0.9;
     if (fresh) {
-      if (T.width !== W || T.height !== H) { T.width = W; T.height = H; }
-      const gt = T.getContext('2d'); gt.setTransform(1, 0, 0, 1, 0, 0); gt.clearRect(0, 0, W, H);
-      lay(gt, true, m0); this._stillKey = key;
+      if (T.width !== W + 2 * PX || T.height !== H + 2 * PY) { T.width = W + 2 * PX; T.height = H + 2 * PY; }
+      const gt = T.getContext('2d'); gt.setTransform(1, 0, 0, 1, 0, 0); gt.clearRect(0, 0, T.width, T.height);
+      lay(gt, true, new DOMMatrix([m0.a, m0.b, m0.c, m0.d, m0.e + PX / k, m0.f + PY / k]), PX / k, PY / k);
+      this._stillKey = key; this._stillAt = [m0.e, m0.f];
     }
     // the men's shadows (over the still ones) are drawn again only ten times a second, not every frame - at once,
     // though, when the view has moved (they would lag behind the field)
-    const now = performance.now();
-    if (fresh || !(now - (this._shadowAt || 0) < 100)) {
-      this._shadowAt = now;
+    const now = performance.now(), moved = !this._shadowView || this._shadowView[0] !== m0.e || this._shadowView[1] !== m0.f;
+    if (fresh || moved || !(now - (this._shadowAt || 0) < 100)) {
+      this._shadowAt = now; this._shadowView = [m0.e, m0.f];
       const g = S.getContext('2d');
-      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(T, 0, 0); g.globalCompositeOperation = 'source-over';
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy';
+      g.drawImage(T, -PX + (m0.e - this._stillAt[0]) * k, -PY + (m0.f - this._stillAt[1]) * k); g.globalCompositeOperation = 'source-over';
       lay(g, false, m0);
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgb(16,12,20)'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
     }
