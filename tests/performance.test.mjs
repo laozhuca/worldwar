@@ -53,21 +53,22 @@ test('impact cache fits the shared budget and uses prewarmed frames on every qua
   r.fx = sheet('impact');
   r.fx2 = sheet('impact2');
   r.fx3 = sheet('impact3');
+  r.fxEarth = sheet('earth');
   r.fxWater = sheet('water-impact');
   for (const quality of ['high', 'medium', 'auto', 'low']) {
     r.quality = quality;
     r.clearBlends();
     assert.equal(r.blendBytes, 0);
     assert.ok(r.prewarmFx(Infinity));
-    assert.equal(r.blends.size, quality === 'low' ? 186 : 277);
+    assert.equal(r.blends.size, quality === 'low' ? 257 : 383);
     assert.ok(r.blendBytes <= r.fxQuality.bytes);
-    const frame = r.blends.get('impact:0');
+    const frame = r.blends.get('earth:0');
     assert.ok(frame);
-    assert.equal(r.blendFx(r.fx, 0), frame);
+    assert.equal(r.blendFx(r.fxEarth, 0), frame);
     assert.equal(r.blendBytes, [...r.blends.values()].reduce((sum, c) => sum + c.width * c.height * 4, 0));
     r.clearBlends('water-impact');
     assert.ok(!r.blends.has('water-impact:0'));
-    assert.equal(r.blends.get('impact:0'), frame);
+    assert.equal(r.blends.get('earth:0'), frame);
   }
 });
 

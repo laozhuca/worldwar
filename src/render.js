@@ -3471,7 +3471,7 @@ export class Renderer {
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
       this.fx = { name: 'impact', meta, img, shadow: sh, flash: fl };
-      const more = [['impact2', 'fx2'], ['impact3', 'fx3']].map(([name, key]) =>
+      const more = [['earth', 'fxEarth'], ['impact2', 'fx2'], ['impact3', 'fx3']].map(([name, key]) =>
         this.loadSheet(name).then((sheet) => { if (sheet) this[key] = { ...this.fx, ...sheet }; }));
       for (const n of ['flame', 'flame2', 'wisp', 'wisp1', 'wisp3']) { this.fxLoop(n); more.push(this._loopP[n]); } // (a wreck's fire and smoke)
       return Promise.all(more);
@@ -3676,7 +3676,7 @@ export class Renderer {
     if (this._prewarmed) return true;
     if (!this.fx) return false;
     const now = performance.now(), Q = this._pwq || (this._pwq = new Set()), pw = this._pw || (this._pw = []);
-    for (const F of [this.fx, this.fx2, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
+    for (const F of [this.fxEarth, this.fx, this.fx2, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
       if (!F || Q.has(F)) continue;
       Q.add(F);
       const end = F === this.fxWater ? Math.min(F.meta.frameCount - 1, 19) : F.meta.frameCount - 1;
@@ -3694,10 +3694,12 @@ export class Renderer {
 
 
   drawImpact(ctx, e, base) {
-    // Pick a stable fireball for each shell so its animation never changes mid-burst.
+    // on land one of three bursts at random, stable for each shell: most often the old hand-drawn fountain of
+    // earth, else one of Unity's fireballs
+    const r = hash(e.x * 3.1, e.y * 1.7);
     const F = e.water ? (this.fxWater || this.fx)
       : e.big ? (this.fx3 || this.fx)
-      : this.fx2 && hash(e.x * 3.1, e.y * 1.7) < 0.5 ? this.fx2 : this.fx;
+      : this.fxEarth && r < 0.6 ? this.fxEarth : this.fx2 && r < 0.8 ? this.fx2 : this.fx;
     const M = F.meta, T = M.frameTimes, N = M.frameCount;
     // at sea only the rising column of the sheet is played (its later frames are a billowing cloud, which
     // water does not make), slowed down, and fading out as the water falls back
