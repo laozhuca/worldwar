@@ -8,22 +8,32 @@ import { goals, boardSpot } from './football.js';
 const GIFT_OF = ['r', 'g', 't', 'o']; // (the Christmas Truce: a parcel in red, one in green, a little tree, a string of baubles)
 
 // Ground is rendered supersampled for sharpness when zoomed in (lighter on low-memory devices).
-const LOWMEM = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory < 4;
+// Some mobile browsers omit deviceMemory. Use a conservative fallback on touch devices.
+export function lowMemoryDevice(nav) {
+  if (nav.deviceMemory > 0) return nav.deviceMemory <= 4;
+  return nav.maxTouchPoints > 0 && (!nav.hardwareConcurrency || nav.hardwareConcurrency <= 6);
+}
+const LOWMEM = lowMemoryDevice(globalThis.navigator || {});
 const BASE_GS = LOWMEM ? 1 : 1.5;
 let GS = BASE_GS; // (the scale being drawn at: the whole field's image, or a sharper one of the part in view)
 // zoomed in, the part of the field in view is drawn again at the screen's own resolution (up to HI_MAX image pixels per
 // world pixel), over the whole field's image: sharp ground however close the camera is
-const HI_MAX = LOWMEM ? 2 : 4, HI_PIXELS = LOWMEM ? 12e6 : 40e6;
+const HI_MAX = LOWMEM ? 2 : 4;
 /** The player's graphics quality (the game menu): the screen density drawn at (at most), the sharp ground's finest
  *  detail (0: none), and the finest sprite sheets drawn from (0 full size, 1 half). */
 /** How close the camera may come (5x: the men's full detail and more). */
 export const MAX_ZOOM = 5;
 export const QUALITY = {
-  auto: { dpr: 2, hi: HI_MAX, lod: 0, auto: true }, // (the density follows the zoom: see autoDensity)
-  high: { dpr: 2, hi: HI_MAX, lod: 0 },
-  medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), lod: 0 },
-  low: { dpr: 1, hi: 0, lod: 1 },
+  auto: { dpr: 2, hi: HI_MAX, pixels: 16e6, lod: 0, auto: true }, // (the density follows the zoom: see autoDensity)
+  high: { dpr: 2, hi: HI_MAX, pixels: 24e6, lod: 0 },
+  medium: { dpr: 1.5, hi: Math.min(2, HI_MAX), pixels: 10e6, lod: 0 },
+  low: { dpr: 1, hi: 0, pixels: 0, lod: 1 },
 };
+// Blasts are composited at reduced resolution even on a retina display. Match
+// that density on lighter settings while keeping the original High animation.
+const FX_LOW = { scale: 0.5, steps: 2, bytes: 16 * 1048576 };
+const FX_NORMAL = { scale: 2 / 3, steps: 3, bytes: 36 * 1048576 };
+const FX_HIGH = { scale: 1, steps: 3, bytes: 80 * 1048576 };
 function supersample(ctx) {
   if (ctx.__gs) return ctx;
   const st = ctx.setTransform.bind(ctx);
@@ -196,25 +206,37 @@ export class Renderer {
     this.groundDrawn = false;
     this.atmo = new Atmosphere();
     this.quality = (() => { try { const q = localStorage.getItem('ww-gfx'); return QUALITY[q] ? q : 'low'; } catch { return 'low'; } })(); // (a new player starts at Low; a choice once made is kept)
+    this.blends = new Map();
+    this.blendBytes = 0;
     this.autoDpr = 1;
     this.resize();
   }
 
   /** Change the graphics quality (and remember it). */
   setQuality(q) {
-    if (!QUALITY[q]) return;
+    if (!QUALITY[q] || this.quality === q) return;
+    const oldBlends = this.fxQuality;
     this.quality = q;
+    if (oldBlends !== this.fxQuality) this.clearBlends();
+    if (q === 'low') {
+      // Low never samples the full-size sheets of a multi-resolution atlas.
+      for (const A of Object.values(this.atlas || {})) if (A.lods > 1) {
+        A.lv[0].fill(null);
+        A.want[0].fill(false);
+      }
+    }
     try { localStorage.setItem('ww-gfx', q); } catch {}
-    this.hi = this._hb = null;
+    this.releaseHi();
+    if (this._impLayer) this._impLayer.width = 0;
     this.resize();
   }
 
-  /** The quality in force: Auto's screen density is the one its zoom calls for. */
-  Q() { const q = QUALITY[this.quality] || QUALITY.auto; return q.auto ? { ...q, dpr: this.autoDpr } : q; }
+  /** Static per-quality limits. Auto applies its current density in resize(). */
+  Q() { return QUALITY[this.quality] || QUALITY.auto; }
   /** Auto: drawn at 1x the screen's density zoomed out, 1.5x part way in, its full density (up to 2x) close in - where
    *  the detail can be seen (a little apart going up and coming down, so it does not flicker at a threshold). */
   autoDensity() {
-    if (!(QUALITY[this.quality] || {}).auto) return;
+    if (!this.Q().auto) return;
     const z = this.cam.zoom, cur = this.autoDpr, up = (t) => z > t + 0.1, down = (t) => z < t - 0.1;
     let want = cur;
     if (cur === 1 && up(1.5)) want = up(2.5) ? 2 : 1.5;
@@ -224,11 +246,13 @@ export class Renderer {
   }
 
   resize() {
-    this.dpr = Math.min(this.Q().dpr, window.devicePixelRatio || 1);
+    const q = this.Q();
+    this.dpr = Math.min(q.auto ? this.autoDpr : q.dpr, window.devicePixelRatio || 1);
     this.vw = this.canvas.clientWidth || window.innerWidth;
     this.vh = this.canvas.clientHeight || window.innerHeight;
-    this.canvas.width = Math.round(this.vw * this.dpr);
-    this.canvas.height = Math.round(this.vh * this.dpr);
+    const w = Math.round(this.vw * this.dpr), h = Math.round(this.vh * this.dpr);
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== h) this.canvas.height = h;
   }
 
   worldToScreen(wx, wy) {
@@ -277,6 +301,42 @@ export class Renderer {
     this.cam.y = fit(this.cam.y, V.y0 + (this.vh / 2 - top) / z, V.y1 - (this.vh / 2 - bottom) / z);
   }
 
+  // Keep only the active battle's art, including pending requests and reinforcements.
+  retainBattleAssets(state, allies, buildings) {
+    const armies = [...state.nations, ...allies, ...state.units.map((u) => u.nation).filter(Boolean)];
+    const keep = new Set(['units', this.propGroup((SEASONS[state.season] || SEASONS.winter).snow),
+      ...armies.map((n) => 'soldiers-' + n)]);
+    for (const group of Object.keys(this.atlasLoading || {})) {
+      if (keep.has(group)) continue;
+      delete this.atlasLoading[group];
+      delete this.atlas[group];
+    }
+    const pictures = new Set(buildings.map((b) => b.img));
+    for (const key of Object.keys(this.backdrops || {})) if (!pictures.has(key)) delete this.backdrops[key];
+    this.releaseHi();
+    this._lastCasts = this._stillKey = this._shore = null;
+    this.trackLast?.clear();
+    this.tankTracks = [];
+    for (const c of [this._pslot?.c, this._pslot?.l, this._impLayer, this._shadowCv, this._stillCv]) {
+      if (c) c.width = 0;
+    }
+  }
+
+  // Approximate RGBA storage of the renderer's canvases, excluding images and GPU copies.
+  canvasBytes() {
+    let pixels = 0;
+    for (const c of [this.canvas, this.ground, this.layer, this.hi?.c, this._hb?.c,
+      this._pslot?.c, this._pslot?.l, this._hsslot?.c, this._hsslot?.l, this._tileTmp,
+      this._shadowCv, this._stillCv, this._impLayer, this._mask, this.field,
+      this._summer, this._ponds, this._roads, this.atmo.light, this.atmo.grainSheet, this.atmo._rainCv,
+      this._gnoise, this._puff, this.atmo.noise, this.fx?.shadow, this.fx?.flash, ...Object.values(this._dark || {}).map((f) => f.img),
+      this.rcv?.shade.cv, this.rcv?.snow.cv,
+      this.rcv?.water.cv, this.rcv?.earth.cv]) {
+      if (c) pixels += c.width * c.height;
+    }
+    return pixels * 4 + (this.blendBytes || 0);
+  }
+
   // ------------------------------------------------------------ ground layer
 
   /**
@@ -292,6 +352,7 @@ export class Renderer {
     // never pairs a cached old sheet with new frames
     const p = retry(() => fetch(base + group + '.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }))
       .then((meta) => {
+        if (this.atlasLoading[group] !== p) return;
         // each sheet comes full size and at a half and a quarter (scripts/pack-atlases.mjs): the two smaller sets are
         // loaded now - zoomed out they are all the screen can show - and a full-size sheet only once a closer view
         // draws from it (until it arrives, the half one stands in)
@@ -301,11 +362,12 @@ export class Renderer {
         const now = lods > 1 ? [lods - 1, lods - 2] : [0];
         return Promise.all(now.flatMap((l) => Array.from({ length: n }, (_, i) => { A.want[l][i] = true; return retry((r) => loadImage(url(i, l, r))).then((im) => { A.lv[l][i] = im; }); })))
           .then(() => {
+            if (this.atlasLoading[group] !== p) return; // evicted while the sheets were loading
             this.atlas[group] = A;
             if (group.startsWith('props')) this.groundDrawn = false; // redraw the ground with the real props
           });
       })
-      .catch((e) => { console.warn('Sprite sheet unavailable:', group, e.message); delete this.atlasLoading[group]; });
+      .catch((e) => { console.warn('Sprite sheet unavailable:', group, e.message); if (this.atlasLoading[group] === p) delete this.atlasLoading[group]; });
     this.atlasLoading[group] = p;
     return p;
   }
@@ -350,6 +412,7 @@ export class Renderer {
     if (!A.want[L][i]) {
       A.want[L][i] = true;
       retry((r) => loadImage(A.url(i, L, r))).then((im) => {
+        if (this.atlas[A.group] !== A || !A.want[L][i]) return;
         A.lv[L][i] = im;
         if (A.group.startsWith('props') && this.hi) this.hi.dirty = true; // (the sharp ground drawn meanwhile: drawn again)
       }).catch(() => { A.want[L][i] = false; });
@@ -739,7 +802,7 @@ export class Renderer {
       const minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
       clip = { x: Math.floor(minX + this.OX), y: Math.floor(minY + this.OY - 40), w: Math.ceil(maxX - minX), h: Math.ceil(maxY - minY + 60) };
     }
-    if (clip) {
+    if (clip && clip.w * clip.h * GS * GS <= 2e6) {
       // Incremental: draw the changed area into a small patch canvas (cheap), then copy it in
       const patch = this.paintRegion(map, S, clip, GS, this._pslot || (this._pslot = {}));
       g.save();
@@ -749,7 +812,14 @@ export class Renderer {
       g.restore();
       // and into the sharp image of the part in view, where it falls in it
       for (const H of [this.hi, this._hb]) if (H && clip.x < H.r.x + H.r.w && clip.x + clip.w > H.r.x && clip.y < H.r.y + H.r.h && clip.y + clip.h > H.r.y) { // (and the one being built)
-        const hp = this.paintRegion(map, S, clip, H.k, this._hpslot || (this._hpslot = {})), hg = H.c.getContext('2d');
+        // Widely separated changes can span the entire map. Rebuild in strips
+        // instead of allocating a pair of map-sized supersampled scratch buffers.
+        if (clip.w * clip.h * H.k * H.k > 1.5e6) {
+          if (H === this.hi) H.dirty = true;
+          else { H.c.width = 0; this._hb = null; }
+          continue;
+        }
+        const hp = this.paintRegion(map, S, clip, H.k, this._hsslot || (this._hsslot = {})), hg = H.c.getContext('2d');
         const gs = GS; GS = 1; // (its context may be one patched to draw at GS: here, plain image pixels)
         hg.save(); hg.setTransform(1, 0, 0, 1, 0, 0);
         const x = (clip.x - H.r.x) * H.k, y = (clip.y - H.r.y) * H.k;
@@ -758,7 +828,8 @@ export class Renderer {
       }
       return;
     }
-    this.hi = this._hb = null; // (a full redraw: the sharp image is made again when the camera next rests)
+    if (this._pslot) this._pslot.c.width = this._pslot.l.width = 0;
+    this.releaseHi(); // (a full redraw: the sharp image is made again when the camera next rests)
     this._clip = null;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -767,6 +838,7 @@ export class Renderer {
       this.drawGroundInner(g, map, S);
     } finally {
       g.restore();
+      if (this.layer) this.layer.width = 0; // full-map compositing scratch, unused between rebuilds
       if (!this.tex) map.changes = [];
     }
   }
@@ -794,43 +866,71 @@ export class Renderer {
     return patch;
   }
 
+  get buildingTerrain() { return !!this._hb; }
+
+  releaseHi() {
+    for (const c of [this.hi?.c, this._hb?.c, this._hsslot?.c, this._hsslot?.l]) {
+      if (c) c.width = 0;
+    }
+    this.hi = this._hb = this._hsslot = this._hiKey = null;
+  }
+
   /** Zoomed in: once the camera rests, draw the part of the field in view (and a margin) again at the screen's
    *  resolution; it is shown over the whole field's coarser image until the view leaves it. */
   updateHi(map, S, now) {
     const z = this.cam.zoom, d = this.dpr, c = this.cam;
-    const HM = this.Q().hi; // (the quality's finest: none at Low)
-    let k = Math.min(HM, Math.ceil(z * d * 2) / 2);
-    if (k < BASE_GS * 1.25 || !this.tex || !this.relief || !this.groundDrawn) { this.hi = null; return; }
-    const hw = this.vw / 2 / z, hh = this.vh / 2 / z, xa = this.M * (c.x - hw), xb = this.M * (c.x + hw);
-    const v = { x: Math.min(xa, xb) + this.OX, y: c.y - hh + this.OY, w: hw * 2, h: hh * 2 };
+    const q = this.Q(), requested = Math.min(q.hi, Math.ceil(z * d * 2) / 2);
+    if (requested < BASE_GS * 1.25 || !this.tex || !this.relief || !this.groundDrawn) {
+      if (this.hi || this._hb || this._hsslot) this.releaseHi();
+      return;
+    }
+    const hw = this.vw / 2 / z, hh = this.vh / 2 / z;
+    const x = this.M * c.x + this.OX, y = c.y + this.OY;
     const H = this.hi;
-    if (H && !H.dirty && H.k === k && v.x >= H.r.x && v.y >= H.r.y && v.x + v.w <= H.r.x + H.r.w && v.y + v.h <= H.r.y + H.r.h) return; // (still good)
-    // wait for the camera to rest (scrolling or zooming, the coarse image does)
-    const key = `${c.x.toFixed(1)}|${c.y.toFixed(1)}|${z.toFixed(3)}`;
+    // The chosen scale can be lower than requested. Reuse it while the view
+    // remains inside the cached area, even at the clipped edges of the map.
+    if (H && !H.dirty && H.requested === requested &&
+        Math.max(0, x - hw) >= H.r.x && Math.max(0, y - hh) >= H.r.y &&
+        Math.min(this.gw, x + hw) <= H.r.x + H.r.w && Math.min(this.gh, y + hh) <= H.r.y + H.r.h) {
+      if (this._hb) { this._hb.c.width = 0; this._hb = null; }
+      return;
+    }
+    const key = [x, y, z, d, this.vw, this.vh].join();
     if (key !== this._hiKey) { this._hiKey = key; this._hiAt = now; return; }
     if (now - this._hiAt < 180) return;
-    const m = 0.35, r = { x: v.x - v.w * m, y: v.y - v.h * m, w: v.w * (1 + 2 * m), h: v.h * (1 + 2 * m) };
-    r.x = Math.max(0, r.x); r.y = Math.max(0, r.y); r.w = Math.min(this.gw - r.x, r.w); r.h = Math.min(this.gh - r.y, r.h);
-    while (r.w * r.h * k * k > HI_PIXELS && k > BASE_GS * 1.25) k -= 0.5;
-    // built a strip per frame (no pause when the camera stops), then shown whole
+    const budget = LOWMEM ? Math.min(8e6, q.pixels) : q.pixels;
+    // Fit the requested detail first, giving up the pan margin before reducing scale.
+    let k = requested, margin = LOWMEM ? 1.3 : 1.7, r, w, h;
+    while (true) {
+      const left = Math.max(0, x - hw * margin), top = Math.max(0, y - hh * margin);
+      r = { x: left, y: top, w: Math.min(this.gw, x + hw * margin) - left, h: Math.min(this.gh, y + hh * margin) - top };
+      w = Math.ceil(r.w * k); h = Math.ceil(r.h * k);
+      if (w > 0 && h > 0 && w * h <= budget) break;
+      if (margin > 1.05) margin = 1.05;
+      else k -= 0.5;
+      if (k <= BASE_GS || w <= 0 || h <= 0) { this.releaseHi(); return; }
+    }
     let B = this._hb;
-    if (!B || B.k !== k || B.r.x !== r.x || B.r.y !== r.y || B.r.w !== r.w || B.r.h !== r.h) {
-      const c2 = this._hiSpare && this._hiSpare !== (H && H.c) ? this._hiSpare : document.createElement('canvas');
-      c2.width = Math.ceil(r.w * k); c2.height = Math.ceil(r.h * k); c2.getContext('2d').clearRect(0, 0, c2.width, c2.height);
-      B = this._hb = { c: c2, r, k, row: 0, rows: Math.max(1, Math.ceil(r.h * r.w * k * k / 1.2e6)) };
+    if (!B || B.key !== key) {
+      const c2 = B?.c || document.createElement('canvas');
+      c2.width = w;
+      if (c2.height !== h) c2.height = h;
+      B = this._hb = { c: c2, key, row: 0, rows: Math.ceil(w * h / 1.2e6), r, k };
     }
     const sh = r.h / B.rows, y0 = r.y + B.row * sh, strip = { x: r.x, y: y0, w: r.w, h: sh };
     const sc = this.paintRegion(map, S, strip, k, this._hsslot || (this._hsslot = {})), bg = B.c.getContext('2d');
     bg.drawImage(sc, 0, Math.round((y0 - r.y) * k));
     if (++B.row < B.rows) return;
     this._hb = null;
-    if (H) this._hiSpare = H.c; // (the old one's canvas, reused for the next)
-    this.hi = { c: B.c, r: { x: r.x, y: r.y, w: B.c.width / k, h: B.c.height / k }, k };
+    if (H) H.c.width = 0; // drop the old backing store as soon as the replacement is complete
+    this.hi = { c: B.c, requested, r: { x: r.x, y: r.y, w: B.c.width / k, h: B.c.height / k }, k };
   }
 
   drawGroundInner(g, map, S) {
 
-    const cover = new Float32Array(map.w * map.h);
+    const count = map.w * map.h;
+    if (this._cover?.length !== count) this._cover = new Float32Array(count);
+    const cover = this._cover;
     for (const t of map.tiles) cover[t.y * map.w + t.x] = snowCover(t, S);
 
     PAT = this.tex ? (name) => this.pattern(g, name) : null;
@@ -1246,7 +1346,7 @@ export class Renderer {
     const Hc = this.hi, hw0 = this.vw / 2 / z + 2, hh0 = this.vh / 2 / z + 2, vx0 = Math.min(this.M * (this.cam.x - hw0), this.M * (this.cam.x + hw0)) + this.OX, vy0 = this.cam.y - hh0 + this.OY;
     const covered = Hc && !Hc.dirty && vx0 >= Hc.r.x && vy0 >= Hc.r.y && vx0 + 2 * hw0 <= Hc.r.x + Hc.r.w && vy0 + 2 * hh0 <= Hc.r.y + Hc.r.h;
     if (!covered) ctx.drawImage(this.ground, -this.OX, -this.OY, this.gw, this.gh);
-    if (this.hi) ctx.drawImage(this.hi.c, this.hi.r.x - this.OX, this.hi.r.y - this.OY, this.hi.r.w, this.hi.r.h); // (the part in view, sharp)
+    if (Hc && !Hc.dirty) ctx.drawImage(Hc.c, Hc.r.x - this.OX, Hc.r.y - this.OY, Hc.r.w, Hc.r.h); // (the part in view, sharp)
     this.drawSurf(ctx, state.map);
     this.drawBridges(ctx, state.map, state.units);
 
@@ -1832,7 +1932,10 @@ export class Renderer {
   loadBackdrop(bd) {
     if (!bd || bd.prop) return Promise.resolve(); // (a prop is in the atlas)
     this.backdrops = this.backdrops || {};
-    if (!this.backdrops[bd.img]) this.backdrops[bd.img] = retry(() => loadImage(bd.img)).then((im) => { this.backdrops[bd.img].img = im; return im; }).catch(() => null);
+    if (!this.backdrops[bd.img]) {
+      const p = retry(() => loadImage(bd.img)).then((im) => { p.img = im; return im; }).catch(() => null);
+      this.backdrops[bd.img] = p;
+    }
     return this.backdrops[bd.img];
   }
 
@@ -3282,8 +3385,50 @@ export class Renderer {
   // ------------------------------------------------------------ shell bursts
 
   /** Load the graded hand-drawn impact frames (assets/fx/impact.webp, built by scripts/process-impact.mjs). */
-  loadImpact() {
-    if (this.fx || this.fxLoading) return this.fxLoading;
+  loadImpact(map) {
+    const land = this.loadLandImpact();
+    // Ponds need the splash and ripple, but only unblocked sea tiles have surf.
+    const water = map.tiles.some((t) => t.sea);
+    const coast = water && map.tiles.some((t) => t.sea && !t.block);
+    if (!coast) this.surfLoading = this.fxSurf = null;
+    else if (!this.surfLoading) {
+      const pending = this.loadSheet('surf').then((sheet) => {
+        if (this.surfLoading === pending) this.fxSurf = sheet;
+      });
+      this.surfLoading = pending;
+    }
+    if (!water && this.seaLoading) {
+      this.seaLoading = this.fxWater = this.fxRipple = null;
+      this.clearBlends('water-impact');
+    }
+    if (water && !this.seaLoading) {
+      const pending = Promise.all([this.loadSheet('water-impact'), this.loadSheet('ripple'), land])
+        .then(([sheet, ripple]) => {
+          if (this.seaLoading !== pending) return;
+          this.fxRipple = ripple;
+          if (sheet && this.fx) this.fxWater = { ...this.fx, ...sheet };
+        });
+      this.seaLoading = pending;
+    }
+    return Promise.all([land, this.seaLoading, this.surfLoading]).then(() => {
+      if (!this.fx) return;
+      this._prewarmed = false;
+      // Split the work across tasks, even when the loading screen hides the map.
+      return new Promise((done) => {
+        const step = () => { if (this.prewarmFx(12)) done(); else setTimeout(step, 0); };
+        step();
+      });
+    });
+  }
+
+  loadSheet(name) {
+    const path = 'assets/fx/' + name;
+    return Promise.all([fetch(path + '.json').then((r) => r.json()), loadImage(path + '.webp')])
+      .then(([meta, img]) => ({ name, meta, img })).catch(() => null);
+  }
+
+  loadLandImpact() {
+    if (this.fxLoading) return this.fxLoading;
     this.fxLoading = Promise.all([
       retry(() => fetch('assets/fx/impact.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })),
       retry((n) => loadImage(`assets/fx/impact.webp${n ? '?r=' + n : ''}`)),
@@ -3296,30 +3441,11 @@ export class Renderer {
       const fg = fl.getContext('2d'), fr = fg.createRadialGradient(32, 32, 0, 32, 32, 32);
       fr.addColorStop(0, 'rgba(255,240,210,1)'); fr.addColorStop(0.3, 'rgba(240,190,130,0.6)'); fr.addColorStop(1, 'rgba(200,140,90,0)');
       fg.fillStyle = fr; fg.fillRect(0, 0, 64, 64);
-      this.fx = { meta, img, shadow: sh, flash: fl };
-      const more = []; // (the rest, waited for too: the loading screen covers them, not the first shells)
-      // a second blast, mixed at random with the first (optional)
-      more.push(Promise.all([fetch('assets/fx/impact2.json').then((r) => r.json()), loadImage('assets/fx/impact2.webp')])
-        .then(([m2, i2]) => { this.fx2 = { ...this.fx, meta: m2, img: i2 }; }).catch(() => {}));
-      // the earth a shell throws up (the old hand-drawn fountain): on land the burst most often chosen
-      more.push(Promise.all([fetch('assets/fx/earth.json').then((r) => r.json()), loadImage('assets/fx/earth.webp')])
-        .then(([me, ie]) => { this.fxEarth = { ...this.fx, meta: me, img: ie }; }).catch(() => {}));
-      // a tank blowing up: a bigger, rolling fireball
-      more.push(Promise.all([fetch('assets/fx/impact3.json').then((r) => r.json()), loadImage('assets/fx/impact3.webp')])
-        .then(([m3, i3]) => { this.fx3 = { ...this.fx, meta: m3, img: i3 }; }).catch(() => {}));
-      // a shell in the sea: the same column graded into water (optional)
-      more.push(Promise.all([fetch('assets/fx/water-impact.json').then((r) => r.json()), loadImage('assets/fx/water-impact.webp')])
-        .then(([wm, wi]) => { this.fxWater = { ...this.fx, meta: wm, img: wi }; }).catch(() => {}));
-      more.push(Promise.all([fetch('assets/fx/surf.json').then((r) => r.json()), loadImage('assets/fx/surf.webp')])
-        .then(([sm, si]) => { this.fxSurf = { meta: sm, img: si }; }).catch(() => {}));
-      more.push(Promise.all([fetch('assets/fx/ripple.json').then((r) => r.json()), loadImage('assets/fx/ripple.webp')])
-        .then(([rm, ri]) => { this.fxRipple = { meta: rm, img: ri }; }).catch(() => {}));
+      this.fx = { name: 'impact', meta, img, shadow: sh, flash: fl };
+      const more = [['earth', 'fxEarth'], ['impact2', 'fx2'], ['impact3', 'fx3']].map(([name, key]) =>
+        this.loadSheet(name).then((sheet) => { if (sheet) this[key] = { ...this.fx, ...sheet }; }));
       for (const n of ['flame', 'flame2', 'wisp', 'wisp1', 'wisp3']) { this.fxLoop(n); more.push(this._loopP[n]); } // (a wreck's fire and smoke)
-      // and the bursts' frames made while the loading screen shows (in slices, so the page keeps drawing)
-      return Promise.all(more).then(() => new Promise((done) => {
-        const step = () => { if (this.prewarmFx(12)) done(); else setTimeout(step, 0); };
-        step();
-      }));
+      return Promise.all(more);
     }).catch((e) => { this.fxLoading = null; console.warn('Impact animation unavailable:', e.message); });
     return this.fxLoading;
   }
@@ -3336,8 +3462,7 @@ export class Renderer {
    */
   drawSurf(ctx, map) {
     const F = this.fxSurf;
-    if (this._seaMap !== map) { this._seaMap = map; this._hasSea = map.tiles.some((t) => t.sea); } // (asked once, not every frame)
-    if (!F || !this._hasSea) return;
+    if (!F) return;
     if (!this._shore || this._shore.map !== map) {
       const W = map.w, rows = [];
       for (const t of map.tiles) {
@@ -3447,32 +3572,52 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Frame time t of an impact sheet, B-spline blended: a canvas. The blends are kept (a third of a frame apart, the
-   *  least used dropped past a limit): drawing a canvas just redrawn costs several times one left as it is, so a
-   *  barrage re-blending one buffer for every burst, every frame, made the game lag. */
-  blendFx(F, t) {
-    const M = F.meta, T = M.frameTimes, N = M.frameCount;
-    const S = M.frameSize, cols = M.columns;
-    let i = 0;
-    while (i < N - 1 && t >= T[i + 1]) i++;
-    const u = Math.round((i < N - 1 ? i + (t - T[i]) / (T[i + 1] - T[i]) : N - 1) * 3) / 3;
-    const C = this.fxCache(F);
-    const c = C.get(u);
-    if (c) { C.delete(u); C.set(u, c); return c; } // (most recently used last)
-    return this.blendAt(F, u);
+  get fxQuality() {
+    if (this.quality === 'low' || LOWMEM) return FX_LOW;
+    return this.quality === 'high' ? FX_HIGH : FX_NORMAL;
   }
 
-  /** An impact sheet's kept blends (its own: the sheets are made as copies of the first, so not a property of it). */
-  fxCache(F) { const W = this._fxc || (this._fxc = new WeakMap()); let C = W.get(F); if (!C) W.set(F, (C = new Map())); return C; }
+  dropBlend(key) {
+    const c = this.blends.get(key);
+    this.blendBytes -= c.width * c.height * 4;
+    this.blends.delete(key);
+    c.width = 0;
+  }
 
-  /** Blend an impact sheet at frame position u (a third of a frame apart) and keep it. */
-  blendAt(F, u) {
-    const M = F.meta, N = M.frameCount, S = M.frameSize, cols = M.columns, C = this.fxCache(F);
-    let c;
+  clearBlends(sheet) {
+    for (const key of this.blends.keys()) {
+      if (!sheet || key.startsWith(sheet + ':')) this.dropBlend(key);
+    }
+    this._pw = [];
+    this._pwq = new Set();
+    this._prewarmed = false;
+  }
+
+  /** Quantise every burst to the same frames as prewarming, so a barrage reuses the blends. */
+  blendFx(F, t) {
+    const { frameTimes: T, frameCount: N } = F.meta, steps = this.fxQuality.steps;
+    let i = 0;
+    while (i < N - 1 && t >= T[i + 1]) i++;
+    const index = Math.round((i < N - 1 ? i + (t - T[i]) / (T[i + 1] - T[i]) : N - 1) * steps);
+    return this.blendAt(F, index);
+  }
+
+  /** One byte budget and least-recently-used queue shared by all impact sheets. */
+  blendAt(F, index) {
+    const key = F.name + ':' + index, hit = this.blends.get(key);
+    if (hit) {
+      this.blends.delete(key);
+      this.blends.set(key, hit);
+      return hit;
+    }
+    const q = this.fxQuality, u = index / q.steps;
+    const M = F.meta, N = M.frameCount, S = M.frameSize, cols = M.columns;
+    const size = Math.round(S * q.scale), bytes = size * size * 4;
+    while (this.blends.size && this.blendBytes + bytes > q.bytes) this.dropBlend(this.blends.keys().next().value);
     // Blend in frame-index space with a cubic B-spline over four neighbouring frames: the weights always
     // sum to 1 and change smoothly through every drawn frame, so there is no pulse as each one passes
     // (a plain two-frame crossfade reads as stop motion). Premultiplied sum.
-    c = document.createElement('canvas'); c.width = c.height = S;
+    const c = document.createElement('canvas'); c.width = c.height = size;
     const b = c.getContext('2d');
     const i0 = Math.floor(u), f = u - i0, f2 = f * f, f3 = f2 * f;
     const bw = [(1 - f) ** 3 / 6, (3 * f3 - 6 * f2 + 4) / 6, (-3 * f3 + 3 * f2 + 3 * f + 1) / 6, f3 / 6];
@@ -3484,14 +3629,15 @@ export class Renderer {
     for (const [j, w] of ws) {
       b.globalCompositeOperation = first ? 'source-over' : 'lighter';
       b.globalAlpha = w / wsum;
-      b.drawImage(F.img, (j % cols) * S, Math.floor(j / cols) * S, S, S, 0, 0, S, S);
+      b.drawImage(F.img, (j % cols) * S, Math.floor(j / cols) * S, S, S, 0, 0, size, size);
       first = false;
     }
-    C.set(u, c);
-    if (C.size > 120) C.delete(C.keys().next().value);
+    this.blends.set(key, c);
+    this.blendBytes += bytes;
     // (drawn once, out of sight, so its image is sent to the graphics card now, not when the burst first shows)
     const w = this._warm || (this._warm = document.createElement('canvas'));
-    w.width = w.height = 2; w.getContext('2d').drawImage(c, 0, 0, 2, 2);
+    if (w.width !== 2) w.width = w.height = 2;
+    w.getContext('2d').drawImage(c, 0, 0, 2, 2);
     return c;
   }
 
@@ -3501,19 +3647,19 @@ export class Renderer {
     if (this._prewarmed) return true;
     if (!this.fx) return false;
     const now = performance.now(), Q = this._pwq || (this._pwq = new Set()), pw = this._pw || (this._pw = []);
-    for (const F of [this.fx, this.fx2, this.fxEarth, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
+    for (const F of [this.fxEarth, this.fx, this.fx2, this.fx3, this.fxWater]) { // (each sheet queued once it has loaded)
       if (!F || Q.has(F)) continue;
       Q.add(F);
       const end = F === this.fxWater ? Math.min(F.meta.frameCount - 1, 19) : F.meta.frameCount - 1;
-      for (let u = 0; u <= end * 3; u++) pw.push([F, u / 3]);
+      for (let i = 0; i <= end * this.fxQuality.steps; i++) pw.push([F, i]);
     }
     for (const n of ['wisp', 'wisp1', 'wisp3']) this.darkLoop(n); // (the wrecks' smoke: darkened once loaded)
     while (pw.length && performance.now() - now < budget) {
-      const [F, u] = pw.shift();
-      if (!this.fxCache(F).has(u)) this.blendAt(F, u);
+      const [F, index] = pw.shift();
+      this.blendAt(F, index);
     }
     if (pw.length) return false;
-    if (Q.size === 5) this._prewarmed = true; // (all five sheets made; one that failed to load is never waited for)
+    this._prewarmed = true; // loadImpact rechecks the queue when pending sheets settle
     return true;
   }
 

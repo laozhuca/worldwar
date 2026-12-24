@@ -1328,3 +1328,18 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
 /* the clock: a click steps the game's speed */
 #topbar .res.clock { cursor: pointer; }
 #topbar .res.clock:hover { background: rgba(255, 255, 255, 0.06); }
+
+#performance-stats {
+  position: fixed;
+  top: max(4rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #15120ddd;
+  color: #f1e6cf;
+  font: 12px/1.5 monospace;
+  white-space: pre;
+}

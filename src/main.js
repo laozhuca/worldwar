@@ -58,16 +58,17 @@ let booted; const bootDone = new Promise((r) => { booted = r; });
 renderer.texLoading = bootDone.then(() => renderer.loadTextures()); // (the ground's textures: after the start screen)
 function useArmies(state) {
   renderer.nations = state.nations;
-  bootDone.then(() => { // (the battle's sprites, ready in the background for the first battle)
-    renderer.loadImpact();
-    renderer.loadProps(state.season);
-    voices.prepare(state.nations[PLAYER]);
-    renderer.loadArmies(state.nations);
-  });
   const [a, b] = state.nations.map((n) => NATIONS[n].name);
   document.getElementById('matchup').textContent = `${a} vs ${b}`;
 }
 useArmies(app.state);
+// Preload the selected field's season instead of the placeholder game's winter art.
+bootDone.then(() => {
+  renderer.loadImpact(app.state.map);
+  renderer.loadProps(battlefieldOf(app.battlefield).season);
+  voices.prepare(app.state.nations[PLAYER]);
+  renderer.loadArmies(app.state.nations);
+});
 const ofSide = (side) => Object.keys(NATIONS).filter((k) => NATIONS[k].alliance === side && !NATIONS[k].campaign);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 /** Nations to play with: the chosen ones, or a fresh random draw of side and nations. */
@@ -104,7 +105,7 @@ function truceSounds(s) {
 function truceEvent(s, ev) {
   if (ev.type === 'bark') {
     const u = s.units.find((q) => q.id === ev.id);
-    if (u && !u.dead && u.visible !== false) { const say = () => voices.bark(u, u.nation || s.nations[u.team], ev.kind || 'xmas', true); if (ev.delay) setTimeout(say, ev.delay * 1000); else say(); }
+    if (u && !u.dead && u.visible !== false) { const say = () => app.state === s && voices.bark(u, u.nation || s.nations[u.team], ev.kind || 'xmas', true); if (ev.delay) setTimeout(say, ev.delay * 1000); else say(); }
     return true;
   }
   if (ev.type === 'goal') {
@@ -427,6 +428,13 @@ byId('btn-pause').addEventListener('click', () => app.togglePause());
 byId('btn-help').addEventListener('click', () => app.toggleHelp());
 // ---- the game menu: the switches that used to sit along the top bar, and the way back to the main menu
 const gm = document.getElementById('game-menu');
+let fpsLimit = 0;
+try {
+  const saved = +localStorage.getItem('ww-fps');
+  if (saved === 30 || saved === 60) fpsLimit = saved;
+} catch {}
+const statsPanel = byId('performance-stats');
+let statsStart = 0, frames = 0, simMs = 0, drawMs = 0;
 let gmWasPaused = false;
 const setFilm = (i) => { film = i; document.getElementById('stage').style.filter = FILM[film]; paintGameMenu(); }; // (the canvas with the grading over it)
 const setSpeed = (v) => { app.speed = v; paintGameMenu(); };
@@ -445,6 +453,10 @@ function paintGameMenu() {
   sp.style.setProperty('--fill', `${((app.speed - 0.5) / 2.5) * 100}%`);
   gm.querySelectorAll('[data-film]').forEach((b) => b.classList.toggle('active', +b.dataset.film === film));
   gm.querySelectorAll('[data-gfx]').forEach((b) => b.classList.toggle('active', b.dataset.gfx === renderer.quality));
+  gm.querySelectorAll('[data-fps]').forEach((b) => b.classList.toggle('active', +b.dataset.fps === fpsLimit));
+  const stats = byId('gm-stats');
+  stats.textContent = statsPanel.hidden ? 'Off' : 'On';
+  stats.classList.toggle('off', statsPanel.hidden);
   // the preview of the battlefield in the chosen look
   const pv = document.getElementById('gm-preview'); if (pv) pv.style.filter = FILM[film] || 'none';
   for (const el of gm.querySelectorAll('.gm-vol')) { const v = sound[el.dataset.vol + 'Vol']; el.value = v; el.style.setProperty('--fill', `${v * 100}%`); el.nextElementSibling.textContent = `${Math.round(v * 100)}%`; el.classList.toggle('muted', sound.muted); }
@@ -487,6 +499,16 @@ function closeGameMenu(resume = true) {
 byId('gm-speed').addEventListener('input', (e) => setSpeed(+e.target.value)); // (a slider: half speed to three times)
 gm.querySelectorAll('[data-film]').forEach((b) => b.addEventListener('click', () => setFilm(+b.dataset.film)));
 gm.querySelectorAll('[data-gfx]').forEach((b) => b.addEventListener('click', () => { renderer.setQuality(b.dataset.gfx); renderer.clampCam(); paintGameMenu(); })); // (graphics quality)
+gm.querySelectorAll('[data-fps]').forEach((b) => b.addEventListener('click', () => {
+  fpsLimit = +b.dataset.fps;
+  try { localStorage.setItem('ww-fps', fpsLimit); } catch {}
+  paintGameMenu();
+}));
+byId('gm-stats').addEventListener('click', () => {
+  statsPanel.hidden = !statsPanel.hidden;
+  statsStart = 0;
+  paintGameMenu();
+});
 gm.querySelectorAll('.gm-vol').forEach((el) => el.addEventListener('input', () => setLevel(el.dataset.vol, +el.value)));
 byId('gm-mute').addEventListener('click', toggleMute);
 // the weather drawn or not (rain, snow, dust, mist): the player's choice, remembered
@@ -532,7 +554,26 @@ function showEnd(state) {
   if (won) scene.textContent = side === 'central' ? 'Triumph on the Trench Ridge' : 'Triumphant Soldiers at Dawn';
 }
 
-let last = performance.now();
+function reportFrame(now, sim, draw) {
+  if (!statsStart) { statsStart = now; frames = simMs = drawMs = 0; return; }
+  frames++;
+  simMs += sim;
+  drawMs += draw;
+  const elapsed = now - statsStart;
+  if (elapsed < 1000) return;
+  statsPanel.textContent = [
+    Math.round(frames * 1000 / elapsed) + ' FPS · ' + (elapsed / frames).toFixed(1) + ' ms/frame',
+    'Sim ' + (simMs / frames).toFixed(1) + ' ms · Draw ' + (drawMs / frames).toFixed(1) + ' ms',
+    app.state.units.length + ' units · ~' + Math.round(renderer.canvasBytes() / 1048576) + ' MiB canvases',
+  ].join('\n');
+  statsStart = now; frames = simMs = drawMs = 0;
+}
+
+let last = performance.now(), nextFrame = 0, previousRate = 0, interactiveUntil = 0;
+function wakeView() { interactiveUntil = performance.now() + 300; }
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'resize']) {
+  window.addEventListener(event, wakeView, { passive: true, capture: true });
+}
 let acc = 0;
 let miniTimer = 0;
 let clockTimer = 0;
@@ -568,19 +609,43 @@ function battleLabels(s) {
   for (const el of document.querySelectorAll('#topbar .ai-ver')) { el.textContent = s.tutorial ? `AI ${AI_VERSION}` : `AI ${AI_VERSION} · ${D}`; el.className = 'ai-ver d-' + d; }
 }
 
+let frameId;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  frameId = requestAnimationFrame(frame);
+  if (loading) { last = now; nextFrame = statsStart = 0; return; }
+  // The loading screen uncovers a prepared battlefield. Other menu screens
+  // cover the view entirely and have their own animations and input handlers.
+  const covered = app.paused && ((lastPanel !== 'loading-panel' && app.overlayOpen()) || !gm.classList.contains('hidden'));
+  const idle = covered || (app.paused && now > interactiveUntil && !ui.keys.size && !ui.edgeDir &&
+    !renderer.buildingTerrain && renderer.groundDrawn);
+  // Pace against a deadline to avoid dropping to 20 fps on a 60 Hz display
+  // when one 30 fps frame arrives late.
+  const rate = idle ? 5 : fpsLimit;
+  if (rate && rate === previousRate && now + 0.5 < nextFrame) return;
+  const interval = rate ? 1000 / rate : 0;
+  nextFrame = (rate === previousRate && now - nextFrame < interval ? nextFrame : now) + interval;
+  previousRate = rate;
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
+  if (covered) {
+    truceSounds(app.state);
+    pauseSign.classList.add('hidden');
+    sound.tick(true);
+    sound.holdMusic(app.started && app.state.winner < 0 && !app.overlayOpen());
+    statsStart = 0;
+    return;
+  }
   const s = app.state;
   battleLabels(s);
-  if (loading) { last = now; requestAnimationFrame(frame); return; } // nothing is drawn while the loading screen is up
   const held = (tutorial && tutorial.holding()) || !!opening; // the tutorial's battle waits for the player's order; a level's opening scene holds it too
+  const timing = !statsPanel.hidden, startSim = timing && performance.now();
   if (!app.paused && !held) {
     acc += dt * app.speed;
     let n = 0;
     while (acc >= STEP && n < 12) { update(s, STEP); if (s.campaign) stepCampaign(s); acc -= STEP; n++; }
     if (n >= 12) acc = 0;
   }
+  const simulation = timing && performance.now() - startSim;
   if (tutorial && !app.paused) tutorial.tick(held ? dt : dt * app.speed);
   if (opening && !app.paused) opening.tick(dt);
   campaignScene(s, dt);
@@ -608,7 +673,9 @@ function frame(now) {
   const pausedInPlay = app.started && app.paused && s.winner < 0 && document.getElementById('overlay').classList.contains('hidden');
   pauseSign.classList.toggle('hidden', !pausedInPlay);
   sound.holdMusic(pausedInPlay);
+  const startDraw = timing && performance.now();
   renderer.draw(s, ui);
+  if (timing) reportFrame(now, simulation, performance.now() - startDraw);
   hqAlert(s);
   miniTimer -= dt;
   if (miniTimer <= 0) { miniTimer = 0.25; renderer.drawMinimap(mctx, s, mini.width, mini.height); }
@@ -628,9 +695,15 @@ function frame(now) {
   campaignTimer -= dt;
   if (campaignTimer <= 0) { campaignTimer = 0.5; showObjectives(s); }
   if (s.winner >= 0 && !endShown) showEnd(s);
-  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+function syncFrameLoop() {
+  cancelAnimationFrame(frameId);
+  last = performance.now();
+  nextFrame = statsStart = 0;
+  if (!document.hidden) frameId = requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', syncFrameLoop);
+syncFrameLoop();
 
 export { iso };
 
@@ -926,17 +999,22 @@ async function loadBattle(state) {
   document.getElementById('load-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
   sound.init();
   const nat = (k) => (NATIONS[k] ? NATIONS[k].name : k);
+  const allies = (state.campaign && levelById(state.campaign.id).allies) || [];
+  const buildings = [state.backdrop, ...(state.buildings || [])].filter(Boolean)
+    .flatMap((b) => [b, b.half, !b.ruined && b.ruin]).filter(Boolean);
+  renderer.retainBattleAssets(state, allies, buildings);
+  renderer.loadArmies(state.nations);
+  voices.retainArmy(state.nations[PLAYER]);
   const jobs = [
     ['Ground textures', renderer.texLoading],
     ['Trenches and scenery', renderer.loadProps(state.season)],
     ['Guns and machine guns', renderer.loadAtlas('units')],
     [`The ${nat(state.nations[0])} army`, renderer.loadAtlas('soldiers-' + state.nations[0])],
     [`The ${nat(state.nations[1])} army`, renderer.loadAtlas('soldiers-' + state.nations[1])],
-    ...((state.campaign && levelById(state.campaign.id).allies) || []).map((n) => [`The ${nat(n)} army`, renderer.loadAtlas('soldiers-' + n)]),
-    ...(state.backdrop ? [[state.backdrop.name || 'The town', renderer.loadBackdrop(state.backdrop)]] : []),
-    ...(state.buildings && state.buildings.length ? [['The town', Promise.all([state.backdrop, ...state.buildings].filter(Boolean).flatMap((b) => [b, ...(b.half ? [b.half] : []), ...(b.ruin && !b.ruined ? [b.ruin] : [])]).map((b) => renderer.loadBackdrop(b)))]] : []),
+    ...allies.map((n) => [`The ${nat(n)} army`, renderer.loadAtlas('soldiers-' + n)]),
+    ...(buildings.length ? [[state.backdrop?.name || 'The town', Promise.all(buildings.map((b) => renderer.loadBackdrop(b)))]] : []),
     ...((state.campaign && levelById(state.campaign.id).pictures) || []).map((src) => ['Pictures', new Promise((r) => { const i = new Image(); i.onload = i.onerror = r; i.src = src; })]),
-    ['Shell bursts', renderer.loadImpact()],
+    ['Shell bursts', renderer.loadImpact(state.map)],
     ['Sounds of battle', sound.sampleLoad],
     ['Voices', voices.prepare(state.nations[PLAYER])],
   ];

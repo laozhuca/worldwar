@@ -251,25 +251,42 @@ export class Voices {
     return fetch(url).then((r) => r.json()).then((m) => { this.recordings = m; this.prepare(); }).catch(() => {});
   }
 
+  /** Drop previews and inactive armies at battle changes. A pending request
+   *  may finish after eviction or after a new request for the same file. */
+  retainArmy(nation) {
+    this.stopClip();
+    this.barks.length = 0;
+    this.nation = voiceOf(nation);
+    const lines = this.recordings?.[this.nation] || {};
+    const keep = new Set(Object.values(lines).flat().map((c) => c.file));
+    for (const file of Object.keys(this.decoded)) if (!keep.has(file)) delete this.decoded[file];
+  }
+
+  decode(file, ctx) {
+    if (this.decoded[file]) return this.decoded[file];
+    const pending = fetch('assets/voice/' + file).then((r) => r.arrayBuffer())
+      .then((a) => this.decoded[file] === pending ? ctx.decodeAudioData(a) : null)
+      .then((buf) => {
+        if (this.decoded[file] !== pending) return null;
+        this.decoded[file] = buf;
+        return buf;
+      }).catch(() => {
+        if (this.decoded[file] === pending) delete this.decoded[file];
+        return null;
+      });
+    this.decoded[file] = pending;
+    return pending;
+  }
+
   /** Decode the recordings of the player's army (needs the audio context, which a first click creates). */
   prepare(nation = this.nation, other = false) {
     nation = voiceOf(nation);
     if (!other) this.nation = nation; // (another army's - the Saxons talking on Christmas Day - is decoded without becoming ours)
     const ctx = this.sound && this.sound.ctx;
     if (!ctx || !this.recordings || !nation || !this.recordings[nation]) return Promise.resolve();
-    const all = [];
-    for (const list of Object.values(this.recordings[nation])) {
-      for (const c of list) {
-        if (!this.decoded[c.file]) {
-          this.decoded[c.file] = fetch('assets/voice/' + c.file).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a))
-            .then((b) => { this.decoded[c.file] = b; return b; }).catch(() => { delete this.decoded[c.file]; });
-        }
-        all.push(this.decoded[c.file]);
-      }
-    }
-    return Promise.all(all);
+    const clips = Object.values(this.recordings[nation]).flat();
+    return Promise.all(clips.map((c) => this.decode(c.file, ctx)));
   }
-
 
   /** Decoded recordings for this kind of line; a selected unit mixes general and unit-type replies. */
   clipsFor(nation, kind, unit) {
@@ -292,12 +309,7 @@ export class Voices {
     const list = (R.select || []).concat(R.select_rifle || []);
     if (!list.length) return;
     const c = list[Math.floor(Math.random() * list.length)];
-    let buf = this.decoded[c.file];
-    if (!buf) {
-      buf = this.decoded[c.file] = fetch('assets/voice/' + c.file).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a))
-        .then((b) => { this.decoded[c.file] = b; return b; }).catch(() => { delete this.decoded[c.file]; return null; });
-    }
-    buf = await buf;
+    const buf = await this.decode(c.file, ctx);
     if (buf instanceof AudioBuffer) this.playClip(buf, { seed: Math.random() });
   }
 

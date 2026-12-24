@@ -1,5 +1,10 @@
 {
  "strings": [
+  [" ms/frame", " 毫秒/帧"],
+  ["Sim ", "模拟 "],
+  [" ms · Draw ", " 毫秒 · 绘制 "],
+  [" units · ~", " 个单位 · 约 "],
+  [" MiB canvases", " MiB 画布"],
   [
    "The church of Dixmude",
    "迪克斯迈德教堂"
@@ -2786,6 +2791,9 @@
   ]
  ],
  "html": [
+  ["FPS limit", "帧率上限"],
+  ["Performance stats", "性能统计"],
+  ["Off", "关"],
   [
    "Men",
    "兵员"
