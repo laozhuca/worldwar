@@ -1,0 +1,103 @@
+1
+00:00:00,000 --> 00:00:02,020
+The Great War, 1914–1918.
+
+2
+00:00:02,020 --> 00:00:05,400
+This is WorldWar: a game of trench warfare
+
+3
+00:00:05,400 --> 00:00:08,580
+you play for free, in your browser.
+
+4
+00:00:09,200 --> 00:00:11,710
+From the main menu, start a new game.
+
+5
+00:00:12,130 --> 00:00:13,390
+Choose your nation.
+
+6
+00:00:13,390 --> 00:00:16,840
+Britain, France, Italy, Russia or the United States,
+
+7
+00:00:16,840 --> 00:00:20,840
+against Germany, Austria-Hungary or the Ottoman Empire.
+
+8
+00:00:21,370 --> 00:00:24,750
+Set the difficulty, then pick one of ten battlefields,
+
+9
+00:00:24,750 --> 00:00:26,560
+each drawn from a real front.
+
+10
+00:00:26,560 --> 00:00:28,660
+Here, Picardy, on the Somme.
+
+11
+00:00:33,230 --> 00:00:36,080
+Your line faces theirs across no man's land:
+
+12
+00:00:36,080 --> 00:00:37,510
+mud, craters and wire,
+
+13
+00:00:37,510 --> 00:00:40,700
+and machine guns covering every metre of it.
+
+14
+00:00:43,030 --> 00:00:46,380
+Drag to select your men, and right-click to move them.
+
+15
+00:00:48,200 --> 00:00:50,340
+Supplies arrive every 20 seconds.
+
+16
+00:00:50,340 --> 00:00:52,100
+Spend them on rifle squads,
+
+17
+00:00:52,100 --> 00:00:54,910
+machine gun teams and field batteries.
+
+18
+00:00:57,500 --> 00:00:59,150
+Before you attack, press B,
+
+19
+00:00:59,150 --> 00:01:01,950
+and call down a barrage on their trench.
+
+20
+00:01:06,470 --> 00:01:09,660
+Then press C, and send the infantry over the top.
+
+21
+00:01:10,100 --> 00:01:11,430
+Cross the open quickly.
+
+22
+00:01:11,430 --> 00:01:15,470
+Their machine guns cut down anyone who lingers in no man's land.
+
+23
+00:01:17,800 --> 00:01:19,600
+Take the trench, then dig in.
+
+24
+00:01:19,600 --> 00:01:23,540
+New trenches and barbed wire hold the ground you have won.
+
+25
+00:01:28,000 --> 00:01:28,950
+Ten battlefields,
+
+26
+00:01:28,950 --> 00:01:31,960
+and a campaign from the Yser to the Dardanelles.
