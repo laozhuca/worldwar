@@ -2795,6 +2795,7 @@
   ["The bombers are grounded: the weather is too bad to fly", "轰炸机停飞：天气太差，无法飞行"],
   ["The bombers are rearming: ready in ${clock(w)}", "轰炸机正在重新装弹：${clock(w)} 后就绪"],
   ["Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ", "空袭（Z）：一架轰炸机向目标投下两枚重型炸弹。免费，每 ${AIR_INTERVAL / 60} 分钟一次，仅限白天且天气晴朗时。"],
+  ["The bombers are rearming: the time left is under the button", "轰炸机正在重新装弹：剩余时间显示在按钮下方"],
   ["Ready: click, then click the target.", "已就绪：点击此按钮，再点击目标。"],
   ["Bombers on their way", "轰炸机已出发"],
   ["Enemy bombers overhead!", "敌军轰炸机临空！"]

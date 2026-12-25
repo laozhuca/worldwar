@@ -121,13 +121,14 @@ export class UI {
     else this.refuse('No battery ready and in range');
   }
 
-  /** Why there can be no air raid now (a sentence), or null: one is ready and the sky is clear. */
-  airRefusal() {
+  /** Why there can be no air raid now (a sentence), or null: one is ready and the sky is clear. still: without the
+   *  seconds to wait (for the tooltip, which would flicker if its text changed every second) */
+  airRefusal(still = false) {
     const s = this.state, g = grounded(s), w = airWait(s, PLAYER);
     if (s.truce) return 'No air raids: it is Christmas Day';
     if (g === 'night') return 'The bombers cannot fly at night';
     if (g === 'weather') return 'The bombers are grounded: the weather is too bad to fly';
-    if (w > 0) return `The bombers are rearming: ready in ${clock(w)}`;
+    if (w > 0) return still ? 'The bombers are rearming: the time left is under the button' : `The bombers are rearming: ready in ${clock(w)}`;
     return null;
   }
   /** The Air raid button (or its key): the target mode, or a word on why not. */
@@ -160,8 +161,9 @@ export class UI {
     b.classList.toggle('grounded', !!g);
     b.classList.toggle('active', this.mode === 'air');
     b.querySelector('.air-t').textContent = w > 0 ? clock(w) : g === 'night' ? 'Night' : g ? 'Weather' : 'Ready';
-    b.title = `Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ` +
-      (this.airRefusal() || 'Ready: click, then click the target.');
+    const tip = `Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ` +
+      (this.airRefusal(true) || 'Ready: click, then click the target.');
+    if (b.title !== tip) b.title = tip; // (set only when it says something new: setting it again restarts the tooltip)
     if (this.mode === 'air' && !ready) this.setMode(null);
   }
 
