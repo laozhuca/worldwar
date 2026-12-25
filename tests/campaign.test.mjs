@@ -573,3 +573,22 @@ test('Amiens: the bombers fly four hours into the day (08:20), Entente bombers f
   const e = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
   assert.ok(orderAirRaid(s, PLAYER, e.x, e.y) && s.planes[0].side === 'e');
 });
+
+test('bombers only at Amiens of the campaign: none in the other levels, for either side', async () => {
+  const { airReady, airForce } = await import('../src/game.js');
+  const { LEVELS } = await import('../src/campaign.js');
+  for (const L of LEVELS) {
+    const s = createLevelGame(L.id);
+    s.time = 3 * s.dayLength / 4 + 1; s.startHour = 9; s.skyRain = 0; s.weather = null; s.truce = false; // (a clear morning, the raid long due)
+    if (L.id === 'amiens') assert.ok(airForce(s), 'Amiens has bombers');
+    else assert.ok(!airForce(s) && !airReady(s, PLAYER) && !airReady(s, ENEMY), `no bombers in ${L.id}`);
+  }
+});
+
+test('no bombers in the tutorial', async () => {
+  const { airReady, airForce } = await import('../src/game.js');
+  const { createTutorialGame } = await import('../src/tutorial.js');
+  const s = createTutorialGame();
+  s.time = 1e5;
+  assert.ok(!airForce(s) && !airReady(s, PLAYER) && !airReady(s, ENEMY));
+});

@@ -227,8 +227,10 @@ export function airWait(state, team) { const a = state.air; return Math.max(0, (
 export function airSpan(state) { return airInterval(state); }
 /** Seconds of battle between raids: AIR_HOURS on the battle's clock (a level with a longer day has longer between). */
 export function airInterval(state) { return (AIR_HOURS / 24) * (state.dayLength || DAY_LENGTH); }
+/** Does this battle have bombers at all? Every skirmish does; of the campaign, only Amiens. */
+export function airForce(state) { return !state.tutorial && (!state.campaign || state.campaign.id === 'amiens'); }
 /** Can team send its bombers now? */
-export function airReady(state, team) { return !state.truce && !state.tutorial && airWait(state, team) <= 0 && !grounded(state); }
+export function airReady(state, team) { return airForce(state) && !state.truce && airWait(state, team) <= 0 && !grounded(state); }
 /**
  * Send team's bombers at (tx, ty): from its own side (its headquarters' side of the target), over it, and away.
  * Returns false (nothing sent) unless a raid is ready and the sky allows it.

@@ -1,6 +1,6 @@
 // DOM HUD + mouse/keyboard input.
 import { PLAYER, UNIT_TYPES, BUILD, MAP_W, MAP_H } from './config.js';
-import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, airSpan, grounded } from './game.js';
+import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, airSpan, grounded, airForce } from './game.js';
 import { AIR_HOURS } from './config.js';
 import { frontLine, teamDir } from './map.js';
 import { gatherForMatch } from './truce.js';
@@ -147,7 +147,7 @@ export class UI {
   airHud() {
     const s = this.state, b = this._airBtn || (this._airBtn = $('air-btn'));
     if (!b) return;
-    const hide = !s || !!s.tutorial || !!s.truce || !!s.match || !this.app.started;
+    const hide = !s || !airForce(s) || !!s.truce || !!s.match || !this.app.started; // (only in a skirmish, and at Amiens)
     if (b.classList.contains('hidden') !== hide) b.classList.toggle('hidden', hide);
     if (hide) { if (this.mode === 'air') this.setMode(null); return; }
     const w = airWait(s, PLAYER), g = grounded(s), ready = airReady(s, PLAYER);
@@ -608,7 +608,7 @@ export class UI {
           case 'escape': if (this.mode) this.setMode(null); else this.selected.clear(); break;
           case 'c': if (this.state.truce) this.refuse('No charging: it is Christmas Day'); else if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
           case 'b': if (!this.state.truce) this.setMode('bombard'); break;
-          case 'z': if (!this.state.tutorial) this.airButton(); break;
+          case 'z': if (airForce(this.state)) this.airButton(); break;
           case 'g': if (this.state.truce) this.truceMode('bury'); break;
           case 'k': if (this.state.truce) this.truceMode('football'); break;
           case 't': this.setMode('build:trench'); break;
