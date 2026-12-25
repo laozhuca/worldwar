@@ -161,3 +161,7 @@ Drop transparent-background PNG/WebP files into `art-src/` and run `node scripts
 Nation portraits use `art-src/soldier-<nation>.webp` when present (`uk`, `france`, `usa`, `italy`, `russia`, `germany`, `austria`, `ottoman`); otherwise the rendered 3D portrait is shown.
 
 After re-rendering props or soldiers (`npm run props`), rebuild the sprite sheets with `npm run atlas` (needs Playwright). The game downloads only the sheets for the current season and the two nations in play, each with retries, so one slow download never leaves the battlefield on the fallback drawings.
+
+## License
+
+The code is MIT-licensed. The art, music, sound, voices, videos and story are all rights reserved. See [LICENSE](LICENSE) for the details.
