@@ -3,7 +3,7 @@ import { updateMatch, startMatch } from './football.js';
 import {
   PLAYER, ENEMY, UNIT_TYPES, HQ_THREAT_RADIUS, TRENCH_COVER, TRENCH_ARTY, BUILD, SUPPLY_INTERVAL, TRENCH_HIT, TRENCH_NEAR, TRENCH_TOUGH, TRENCH_NEAR_MISS, TRENCH_WRECK_LOSS, trenchCover,
   BASE_INCOME, CAPTURE_BONUS, START_RES, SUPPRESSION_DECAY, CHARGE_SPEED, STAMINA, MELEE_RANGE,
-  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE, AIR_INTERVAL, AIR_FIRST, AIR_BIG, NATIONS, SEASONS, TILE_H,
+  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE, AIR_HOURS, AIR_FIRST, AIR_BIG, NATIONS, SEASONS, TILE_H,
 } from './config.js';
 import { createMap, tileAt, frontLine, teamDir, clampToMap, rockAt, offRock, makesSquare } from './map.js';
 import { findPath } from './path.js';
@@ -194,7 +194,7 @@ export function orderHalt(state, units) {
 
 /** Order the given batteries to bombard (tx,ty). Returns number of batteries that fired. */
 // ---------------------------------------------------------------- air raids
-// Each side has its bombers: one raid ready AIR_FIRST seconds into the battle, then another every AIR_INTERVAL seconds, free.
+// Each side has its bombers: one raid ready AIR_FIRST seconds into the battle, then another every AIR_HOURS hours of the battle's day (its clock), free.
 // They fly only by day and in a clear sky. A raid is one bomber flying in from its own side over the target and
 // on beyond, dropping two bombs about it; each bursts over the reach of the warship's heavy shell at Gallipoli (big: AIR_BIG) with half as much force again
 // (AIR_POWER). The bomber comes in from beyond the far edge of the battlefield and flies on out past the other.
@@ -224,7 +224,9 @@ export function grounded(state) {
 /** Seconds until team's next raid is ready (0: ready). */
 export function airWait(state, team) { const a = state.air; return Math.max(0, (a ? a[team] : AIR_FIRST) - state.time); }
 /** How long team's present wait for its bombers is in all (seconds): the first, or the time between raids. */
-export function airSpan(state) { return state.air ? AIR_INTERVAL : AIR_FIRST; }
+export function airSpan(state) { return state.air ? airInterval(state) : AIR_FIRST; }
+/** Seconds of battle between raids: AIR_HOURS on the battle's clock (a level with a longer day has longer between). */
+export function airInterval(state) { return (AIR_HOURS / 24) * (state.dayLength || DAY_LENGTH); }
 /** Can team send its bombers now? */
 export function airReady(state, team) { return !state.truce && !state.tutorial && airWait(state, team) <= 0 && !grounded(state); }
 /**
@@ -234,7 +236,7 @@ export function airReady(state, team) { return !state.truce && !state.tutorial &
 export function orderAirRaid(state, team, tx, ty) {
   if (!airReady(state, team)) return false;
   const c = clampToMap(tx, ty); tx = c.x; ty = c.y;
-  (state.air || (state.air = [AIR_FIRST, AIR_FIRST]))[team] = state.time + AIR_INTERVAL;
+  (state.air || (state.air = [AIR_FIRST, AIR_FIRST]))[team] = state.time + airInterval(state);
   const hq = state.map.hq[team];
   let dx = tx - (hq.x + 0.5), dy = ty - (hq.y + 0.5), L = Math.hypot(dx, dy);
   if (L < 3) { dx = teamDir(team); dy = 0; L = 1; }

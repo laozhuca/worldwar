@@ -137,7 +137,7 @@ export const DIG_RADIUS = 3.5;
 export const DIG_RATE = 0.1; // work per man per second
 
 export const SUPPLY_INTERVAL = 20; // seconds between supply convoys
-export const AIR_INTERVAL = 120; // seconds between a side's air raids
+export const AIR_HOURS = 4; // hours of the battle's day (its clock, not the seconds played) between a side's air raids
 export const AIR_FIRST = 120; // seconds into the battle when each side's first raid is ready
 export const AIR_BIG = 3; // a bomb's burst: as the warship's heavy shell at Gallipoli (three times a field gun's)
 export const BASE_INCOME = { men: 14, ammo: 60, supplies: 52 };

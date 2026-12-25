@@ -486,7 +486,7 @@ test('targeting respects earlier moves across cells and unit order on ties', () 
 
 test('air raid: ready two minutes in, two heavy bombs on the target, then five minutes to wait; never at night or in rain', async () => {
   const { orderAirRaid, airReady, airWait, grounded, AIR_ALT, AIR_SPEED } = await import('../src/game.js');
-  const { AIR_INTERVAL } = await import('../src/config.js');
+  const { airInterval } = await import('../src/game.js');
   const s = createGame({ aiTeams: [], season: 'thaw' });
   s.supplyTimer = 1e9;
   assert.equal(grounded(s), null, 'a clear morning');
@@ -503,7 +503,7 @@ test('air raid: ready two minutes in, two heavy bombs on the target, then five m
     const a = Math.atan2(p.dy, p.dx) / (Math.PI / 4); assert.ok(Math.abs(a - Math.round(a)) < 1e-6, 'it flies one of the eight headings it is drawn in');
     const ex = p.x0 + p.dx * AIR_SPEED * p.end, ey = p.y0 + p.dy * AIR_SPEED * p.end, e = clampToMap(ex, ey, 0); assert.ok(Math.hypot(e.x - ex, e.y - ey) >= 8, 'and leaves 8 tiles beyond the far edge'); }
   assert.ok(!airReady(s, PLAYER) && !orderAirRaid(s, PLAYER, sq.x, sq.y), 'one raid at a time');
-  assert.ok(Math.abs(airWait(s, PLAYER) - AIR_INTERVAL) < 0.01);
+  assert.ok(Math.abs(airWait(s, PLAYER) - 70) < 0.01 && airInterval(s) === 70, 'the next in four hours of the day (70 s of a 7-minute day)');
   let bursts = 0, maxZ = 0;
   for (let t = 0; t < 60; t += 1 / 30) {
     const before = s.effects.filter((e) => e.type === 'impact').length;

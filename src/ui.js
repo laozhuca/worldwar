@@ -1,7 +1,7 @@
 // DOM HUD + mouse/keyboard input.
 import { PLAYER, UNIT_TYPES, BUILD, MAP_W, MAP_H } from './config.js';
 import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, airSpan, grounded } from './game.js';
-import { AIR_INTERVAL } from './config.js';
+import { AIR_HOURS } from './config.js';
 import { frontLine, teamDir } from './map.js';
 import { gatherForMatch } from './truce.js';
 
@@ -161,7 +161,7 @@ export class UI {
     b.classList.toggle('grounded', !!g);
     b.classList.toggle('active', this.mode === 'air');
     b.querySelector('.air-t').textContent = w > 0 ? clock(w) : g === 'night' ? 'Night' : g ? 'Weather' : 'Ready';
-    const tip = `Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ` +
+    const tip = `Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_HOURS} hours of the day, by day and in a clear sky only. ` +
       (this.airRefusal(true) || 'Ready: click, then click the target.');
     if (b.title !== tip) b.title = tip; // (set only when it says something new: setting it again restarts the tooltip)
     if (this.mode === 'air' && !ready) this.setMode(null);
