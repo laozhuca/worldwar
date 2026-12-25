@@ -525,3 +525,17 @@ test('air raid: ready two minutes in, two heavy bombs on the target, then five m
   const w = createGame({ aiTeams: [], season: 'winter' });
   assert.equal(grounded(w), 'weather', 'snowing hard at the start of a winter battle');
 });
+
+test('a bomber overhead reveals the enemy under it, as a squad on the ground would', async () => {
+  const { orderAirRaid } = await import('../src/game.js');
+  const s = createGame({ aiTeams: [], season: 'thaw' });
+  s.supplyTimer = 1e9; s.air = [0, 0];
+  const hq = s.map.hq[ENEMY];
+  const deep = s.units.filter((u) => u.team === ENEMY).sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0];
+  step(s, 0.5);
+  assert.ok(!deep.visible, 'far behind his lines: unseen');
+  assert.ok(orderAirRaid(s, PLAYER, deep.x, deep.y));
+  let seen = false;
+  for (let t = 0; t < 40 && !seen; t += 0.25) { step(s, 0.25); seen = deep.visible; }
+  assert.ok(seen, 'seen as the bomber passes over');
+});

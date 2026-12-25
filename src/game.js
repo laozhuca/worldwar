@@ -1523,6 +1523,8 @@ export function lookouts(state, team) {
     const t = tileAt(state.map, q.x + 0.5, q.y + 0.5);
     if (t && t.owner === team) out.push({ x: q.x + 0.5, y: q.y + 0.5, sight: HQ_SIGHT });
   }
+  // a bomber overhead sees what is under it as a squad on the ground would
+  if (state.planes) for (const p of state.planes) if (p.team === team) out.push({ x: p.x, y: p.y, sight: UNIT_TYPES.rifle.sight });
   return out;
 }
 
