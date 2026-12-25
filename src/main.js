@@ -669,6 +669,12 @@ function frame(now) {
   s.events.length = 0;
   truceSounds(s);
 
+  // the bombers' engines: loud as they are near the middle of the view, higher coming on and lower going away
+  sound.planes(app.paused || !s.planes ? [] : s.planes.map((p) => {
+    const ox = center.x - p.x, oy = center.y - p.y, d = Math.hypot(ox, oy), reach = 40 / Math.max(0.5, renderer.cam.zoom);
+    const closing = d > 0.01 ? (ox * p.dx + oy * p.dy) / d : 0; // (+1 coming straight on, -1 going straight away)
+    return { id: p.id, vol: Math.max(0, 1 - d / reach), rate: 1 + 0.05 * closing };
+  }));
   sound.tick(app.paused);
   // the battle paused in play (not behind a menu): a big pause sign in the middle, and the music waits
   const pausedInPlay = app.started && app.paused && s.winner < 0 && document.getElementById('overlay').classList.contains('hidden');

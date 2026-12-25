@@ -355,12 +355,51 @@ export class Sound {
     }
   }
 
+  /**
+   * The bombers' engines: a buzzing drone for each bomber in the air, as loud as it is near (vol 0-1), a little
+   * higher while it comes on and lower once it has passed (rate ~1). list: [{ id, vol, rate }]; a bomber gone from it
+   * fades out. Called every frame (an empty list when the battle is paused).
+   */
+  planes(list) {
+    if (!this.ctx) return;
+    const c = this.ctx, t0 = c.currentTime, on = this.drones || (this.drones = new Map());
+    const seen = new Set();
+    for (const p of list) {
+      seen.add(p.id);
+      let d = on.get(p.id);
+      if (!d) {
+        if (!this.enabled) continue;
+        const g = c.createGain(), f = c.createBiquadFilter(), oscs = [];
+        g.gain.value = 0.0001; f.type = 'lowpass'; f.frequency.value = 1100; f.Q.value = 0.8;
+        f.connect(g); g.connect(this.master);
+        // two engines a little out of tune (the beat between them), a rasping overtone, the propellers' flutter
+        for (const [fr, type, k] of [[88, 'sawtooth', 0.55], [91.5, 'sawtooth', 0.45], [176, 'square', 0.12], [264, 'sawtooth', 0.08]]) {
+          const o = c.createOscillator(), og = c.createGain();
+          o.type = type; o.frequency.value = fr; og.gain.value = k;
+          const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 17 + fr / 40; lg.gain.value = 0.35 * k; lfo.connect(lg); lg.connect(og.gain); lfo.start();
+          o.connect(og); og.connect(f); o.start();
+          oscs.push({ o, fr, lfo });
+        }
+        d = { g, oscs }; on.set(p.id, d);
+      }
+      const v = this.enabled ? Math.max(0.0001, 0.3 * p.vol * p.vol) : 0.0001;
+      d.g.gain.setTargetAtTime(v, t0, 0.15);
+      for (const q of d.oscs) q.o.frequency.setTargetAtTime(q.fr * (p.rate || 1), t0, 0.3);
+    }
+    for (const [id, d] of on) {
+      if (seen.has(id)) continue;
+      on.delete(id);
+      d.g.gain.setTargetAtTime(0.0001, t0, 0.25);
+      for (const q of d.oscs) { q.o.stop(t0 + 1.5); q.lfo.stop(t0 + 1.5); }
+    }
+  }
+
   play(type, vol = 1, id, delay = 0) {
     if (!this.ctx || !this.enabled || vol <= 0.02) return;
     if (type === 'mg' && this.samples.mg && id !== undefined) { this.playGun(id, vol); return; }
     if (type === 'cheer') { this.cheer(); return; }
     const now = performance.now();
-    const gap = { kick: 120, goal: 1500, applause: 6000, spade: 4200, flare: 4000, tank: 350, splash: 60, boom: 60, artyfire: 90, mg: 110, rifle: 70, supply: 500, whistle: 2500, cry: 2500, death: 250, boots: 3000, bootsSnow: 3000, incoming: 300, plane: 2000 }[type] || 80;
+    const gap = { kick: 120, goal: 1500, applause: 6000, spade: 4200, flare: 4000, tank: 350, splash: 60, boom: 60, artyfire: 90, mg: 110, rifle: 70, supply: 500, whistle: 2500, cry: 2500, death: 250, boots: 3000, bootsSnow: 3000, incoming: 300 }[type] || 80;
     if (now - (this.last[type] || 0) < gap) return;
     this.last[type] = now;
     if (this.playSample(type, vol, delay)) return;
@@ -372,22 +411,6 @@ export class Sound {
       case 'artyfire':
         this.burst({ dur: 0.5, freq: 500, vol: 0.5 * vol });
         break;
-      case 'plane': { // a bomber passing over: the drone of its engines swelling as it comes, a little lower as it goes
-        const c = this.ctx, t0 = c.currentTime, T = 7.4, peak = Math.max(0.05, 0.22 * vol);
-        const g = c.createGain(), f = c.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = 0.7;
-        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + T * 0.48); g.gain.exponentialRampToValueAtTime(0.0001, t0 + T);
-        f.connect(g); g.connect(this.master);
-        for (const [fr, type, k] of [[74, 'sawtooth', 1], [76.5, 'sawtooth', 0.8], [148, 'square', 0.18]]) {
-          const o = c.createOscillator(), og = c.createGain();
-          o.type = type; o.frequency.setValueAtTime(fr * 1.06, t0); o.frequency.linearRampToValueAtTime(fr, t0 + T * 0.5); o.frequency.linearRampToValueAtTime(fr * 0.93, t0 + T);
-          og.gain.value = k;
-          // the beat of the propellers: a slow throb on the drone
-          const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 9 + k * 3; lg.gain.value = 0.25 * k; lfo.connect(lg); lg.connect(og.gain); lfo.start(t0); lfo.stop(t0 + T + 0.1);
-          o.connect(og); og.connect(f); o.start(t0); o.stop(t0 + T + 0.1);
-        }
-        break;
-      }
       case 'crash': // a tree going down under a tank: the crack of the trunk and the crunch of branches
         this.burst({ dur: 0.12, freq: 2200, type: 'bandpass', q: 1.2, vol: 0.5 * vol });
         this.burst({ dur: 0.45, freq: 600, vol: 0.45 * vol, delay: 0.05 });

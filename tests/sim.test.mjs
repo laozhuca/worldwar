@@ -496,10 +496,11 @@ test('air raid: ready at the start, two heavy bombs on the target, then five min
   assert.ok(orderAirRaid(s, PLAYER, sq.x, sq.y));
   assert.equal(s.planes.length, 1);
   assert.equal(s.planes[0].side, 'e', 'the British fly an Entente bomber');
+  { const { clampToMap } = await import('../src/map.js'); const p = s.planes[0], c = clampToMap(p.x, p.y, 0); assert.ok(Math.hypot(c.x - p.x, c.y - p.y) > 5, 'the bomber comes in from beyond the edge of the battlefield'); }
   assert.ok(!airReady(s, PLAYER) && !orderAirRaid(s, PLAYER, sq.x, sq.y), 'one raid at a time');
   assert.ok(Math.abs(airWait(s, PLAYER) - AIR_INTERVAL) < 0.01);
   let bursts = 0, maxZ = 0;
-  for (let t = 0; t < 10; t += 1 / 30) {
+  for (let t = 0; t < 60; t += 1 / 30) {
     const before = s.effects.filter((e) => e.type === 'impact').length;
     update(s, 1 / 30);
     for (const b of s.bombs || []) maxZ = Math.max(maxZ, b.z || 0);

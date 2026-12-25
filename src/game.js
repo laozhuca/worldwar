@@ -196,11 +196,13 @@ export function orderHalt(state, units) {
 // ---------------------------------------------------------------- air raids
 // Each side has its bombers: one raid ready when the battle starts, then another every AIR_INTERVAL seconds, free.
 // They fly only by day and in a clear sky. A raid is one bomber flying in from its own side over the target and
-// on beyond, dropping two bombs about it; each bursts as the warship's heavy shell at Gallipoli (big: AIR_BIG).
+// on beyond, dropping two bombs about it; each bursts over the reach of the warship's heavy shell at Gallipoli (big: AIR_BIG) with half as much force again
+// (AIR_POWER). The bomber comes in from beyond the far edge of the battlefield and flies on out past the other.
 const DAY_LENGTH = 420; // seconds of game time per 24 hours (as atmosphere.js)
 export const AIR_ALT = 190; // the bombers' height over the field (world pixels: about five tiles)
-export const AIR_SPEED = 7; // tiles a second
-const AIR_RUN = 26; // tiles flown before the target and after it
+export const AIR_SPEED = 7 * 2 / 3; // tiles a second
+export const AIR_POWER = 1.5; // a bomb's force: half as much again as the warship's heavy shell, over the same reach
+const AIR_MARGIN = 8; // tiles beyond the battlefield's edge where a bomber comes into sight and leaves it
 const BOMB_FALL = 1.5; // seconds from release to the ground
 /** The hour of the battle's day (0-24). */
 export function battleHour(state) { return ((state.startHour ?? 9) + (state.time / (state.dayLength || DAY_LENGTH)) * 24) % 24; }
@@ -236,15 +238,18 @@ export function orderAirRaid(state, team, tx, ty) {
   if (L < 3) { dx = teamDir(team); dy = 0; L = 1; }
   dx /= L; dy /= L;
   const side = (NATIONS[state.nations[team]] || {}).alliance === 'central' ? 'c' : 'e';
+  // from beyond the far edge of the whole battlefield behind its own lines, to beyond the edge on the other side
+  const edge = (sg) => { let L = 0; for (;;) { const x = tx + sg * dx * (L + 0.5), y = ty + sg * dy * (L + 0.5), c = clampToMap(x, y, 0); if (Math.abs(c.x - x) > 1e-6 || Math.abs(c.y - y) > 1e-6 || L > 400) return L + AIR_MARGIN; L += 0.5; } };
+  const runIn = edge(-1), runOut = edge(1);
   const drops = [];
   for (const k of [-1, 1]) { // two bombs, one short of the target and one beyond it, a little to either side
     const along = k * (0.9 + rand() * 0.6), off = (rand() - 0.5) * 1.6;
     const ix = tx + dx * along - dy * off, iy = ty + dy * along + dx * off;
-    drops.push({ x: ix, y: iy, at: (AIR_RUN + along) / AIR_SPEED - BOMB_FALL });
+    drops.push({ x: ix, y: iy, at: (runIn + along) / AIR_SPEED - BOMB_FALL });
   }
   state.planes = state.planes || [];
-  state.planes.push({ team, side, x0: tx - dx * AIR_RUN, y0: ty - dy * AIR_RUN, dx, dy, x: tx - dx * AIR_RUN, y: ty - dy * AIR_RUN, t: 0, end: (2 * AIR_RUN) / AIR_SPEED, drops, tx, ty });
-  state.events.push({ type: 'plane', x: tx, y: ty });
+  state.planeSeq = (state.planeSeq || 0) + 1;
+  state.planes.push({ id: state.planeSeq, team, side, x0: tx - dx * runIn, y0: ty - dy * runIn, dx, dy, x: tx - dx * runIn, y: ty - dy * runIn, t: 0, end: (runIn + runOut) / AIR_SPEED, drops, tx, ty });
   if (team === PLAYER) pushMessage(state, 'Bombers on their way', 'info');
   else pushMessage(state, 'Enemy bombers overhead!', 'warn');
   return true;
@@ -267,7 +272,7 @@ function updateAir(state, dt) {
       b.t += dt;
       const k = Math.min(1, b.t / BOMB_FALL);
       b.x = b.x0 + (b.tx - b.x0) * k; b.y = b.y0 + (b.ty - b.y0) * k; b.z = AIR_ALT * (1 - k * k);
-      if (k >= 1) { b.done = true; explode(state, { x: b.tx, y: b.ty, team: b.team, big: AIR_BIG }); }
+      if (k >= 1) { b.done = true; explode(state, { x: b.tx, y: b.ty, team: b.team, big: AIR_BIG, power: AIR_POWER }); }
     }
     state.bombs = state.bombs.filter((b) => !b.done);
   }
@@ -1294,6 +1299,7 @@ function sameTrench(map, a, b, steps = 2) {
 function explode(state, s) {
   const { map } = state;
   const K = s.big || 1; // a heavy naval shell: K times the blast, its reach and its burst
+  const P = s.power || 1; // (a bomb: more force over the same reach)
   // where the shell burst: inside a trench cut, or outside (parapet, open ground)
   const cut = trenchCutAt(map, s.x, s.y);
   // share of an outside burst that reaches men in this trench tile (wrecked works shelter less)
@@ -1310,7 +1316,7 @@ function explode(state, s) {
       let cover = tt && tt.trench ? trenchCover(TRENCH_ARTY, tt) : (u.pinned ? 0.8 : 1);
       if (sheltered) cover *= nearMiss(tt);
       if (u.nest) cover = 0; // a concrete emplacement: a shell pins the crew down, it cannot kill them
-      damageUnit(state, u, 90 * (1 - (d / (1.6 * K)) * 0.6) * cover, { x: s.x, y: s.y, d }); // heavy shell: twice the old blast (a naval shell: the same damage, over K times the reach)
+      damageUnit(state, u, 90 * P * (1 - (d / (1.6 * K)) * 0.6) * cover, { x: s.x, y: s.y, d }); // heavy shell: twice the old blast (a naval shell: the same damage, over K times the reach)
     }
     // shell shock: men near a heavy impact stay down for several seconds, so a slow but steady
     // bombardment keeps a trench quiet between shells
@@ -1342,12 +1348,12 @@ function explode(state, s) {
     // planks over a trench: a direct hit or two and a near miss or three smash them; whatever battery is on
     // them goes down into the trench with them
     if (t.bridge) {
-      t.bridgeHp = (t.bridgeHp ?? BRIDGE_HP) - (hit ? 60 : 22) * (0.75 + rand() * 0.5);
+      t.bridgeHp = (t.bridgeHp ?? BRIDGE_HP) - (hit ? 60 : 22) * P * (0.75 + rand() * 0.5);
       if (t.bridgeHp <= 0) breakBridge(state, t);
     }
     // trench works: hard to damage, harder still when sandbagged or concreted
     if (t.trench) {
-      t.dmg = Math.min(100, (t.dmg || 0) + (hit ? TRENCH_HIT : TRENCH_NEAR) * (0.75 + rand() * 0.5) / TRENCH_TOUGH[t.trench]);
+      t.dmg = Math.min(100, (t.dmg || 0) + (hit ? TRENCH_HIT : TRENCH_NEAR) * P * (0.75 + rand() * 0.5) / TRENCH_TOUGH[t.trench]);
       if (t.build && t.build.type === 'trench' && t.build.repair) t.build.progress = 0; // the repair starts again
       markChanged(map, t.x, t.y);
     }
@@ -1376,7 +1382,7 @@ function explode(state, s) {
   }
   state.effects.push({ type: 'dirt', x: s.x, y: s.y, age: 0, life: 1.1, parts });
   state.events.push({ type: 'boom', x: s.x, y: s.y });
-  shellBuildings(state, s, K);
+  shellBuildings(state, s, K, P);
 }
 
 /** A building's strength: a shell bursting on it takes about BUILDING_HIT, one bursting close beside it a quarter. */
@@ -1386,13 +1392,13 @@ export const BUILDING_HP = 100, BUILDING_HIT = 30;
  * landing on or right beside it; at half strength it is half-destroyed (b.half: its roof mostly gone), at none it falls in - drawn from then on as its ruin, in a cloud of dust
  * and flying rubble with a crash. Its ground stays impassable (the rubble of it).
  */
-function shellBuildings(state, s, K) {
+function shellBuildings(state, s, K, P = 1) {
   for (const b of [state.backdrop, ...(state.buildings || [])]) { // (a level's town behind headquarters too)
     if (!b || !b.ruin || b.ruined) continue;
     const ox = Math.max(0, Math.abs(s.x - b.x) - b.hx), oy = Math.max(0, Math.abs(s.y - b.y) - b.hy), d = Math.hypot(ox, oy);
     if (d > 1.2 * K) continue;
     const was = b.hp ?? BUILDING_HP, full = b.full || (b.name === 'The church' ? 2 * BUILDING_HP : BUILDING_HP);
-    b.hp = was - (d < 0.15 ? BUILDING_HIT * (0.8 + rand() * 0.4) : BUILDING_HIT * 0.25) * K;
+    b.hp = was - (d < 0.15 ? BUILDING_HIT * (0.8 + rand() * 0.4) : BUILDING_HIT * 0.25) * K * P;
     // down to half its strength: half-destroyed (the roof mostly gone), in a smaller cloud of dust
     if (b.half && b.hp <= full / 2 && b.hp > 0) {
       b.img = b.half.img; b.ax = b.half.ax; b.ay = b.half.ay; b.half = null;
