@@ -3,7 +3,7 @@ import { updateMatch, startMatch } from './football.js';
 import {
   PLAYER, ENEMY, UNIT_TYPES, HQ_THREAT_RADIUS, TRENCH_COVER, TRENCH_ARTY, BUILD, SUPPLY_INTERVAL, TRENCH_HIT, TRENCH_NEAR, TRENCH_TOUGH, TRENCH_NEAR_MISS, TRENCH_WRECK_LOSS, trenchCover,
   BASE_INCOME, CAPTURE_BONUS, START_RES, SUPPRESSION_DECAY, CHARGE_SPEED, STAMINA, MELEE_RANGE,
-  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE, AIR_INTERVAL, AIR_BIG, NATIONS, SEASONS,
+  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE, AIR_INTERVAL, AIR_BIG, NATIONS, SEASONS, TILE_H,
 } from './config.js';
 import { createMap, tileAt, frontLine, teamDir, clampToMap, rockAt, offRock, makesSquare } from './map.js';
 import { findPath } from './path.js';
@@ -236,10 +236,18 @@ export function orderAirRaid(state, team, tx, ty) {
   const hq = state.map.hq[team];
   let dx = tx - (hq.x + 0.5), dy = ty - (hq.y + 0.5), L = Math.hypot(dx, dy);
   if (L < 3) { dx = teamDir(team); dy = 0; L = 1; }
-  dx /= L; dy /= L;
+  // its course: the nearest of the eight headings its pictures are rendered in (the map's axes and diagonals), so it
+  // flies the way it points
+  const a8 = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+  dx = Math.cos(a8); dy = Math.sin(a8);
+  if (Math.abs(dx) < 1e-9) dx = 0; if (Math.abs(dy) < 1e-9) dy = 0;
   const side = (NATIONS[state.nations[team]] || {}).alliance === 'central' ? 'c' : 'e';
-  // from beyond the far edge of the whole battlefield behind its own lines, to beyond the edge on the other side
-  const edge = (sg) => { let L = 0; for (;;) { const x = tx + sg * dx * (L + 0.5), y = ty + sg * dy * (L + 0.5), c = clampToMap(x, y, 0); if (Math.abs(c.x - x) > 1e-6 || Math.abs(c.y - y) > 1e-6 || L > 400) return L + AIR_MARGIN; L += 0.5; } };
+  // from beyond the far edge of the whole battlefield behind its own lines, to beyond the edge on the other side: it
+  // comes into sight and leaves it AIR_MARGIN tiles out from the edge - both where it is over the ground and where it
+  // is seen, AIR_ALT up (on the screen, that far toward the map's top corner)
+  const up = AIR_ALT / TILE_H; // (tiles along x and along y that its height lifts it on the screen)
+  const out = (x, y) => { const c = clampToMap(x, y, 0); return Math.hypot(c.x - x, c.y - y); };
+  const edge = (sg) => { let L = 0; for (;;) { const x = tx + sg * dx * L, y = ty + sg * dy * L; if (L > 600 || (out(x, y) >= AIR_MARGIN && out(x - up, y - up) >= AIR_MARGIN)) return L; L += 0.5; } };
   const runIn = edge(-1), runOut = edge(1);
   const drops = [];
   for (const k of [-1, 1]) { // two bombs, one short of the target and one beyond it, a little to either side
