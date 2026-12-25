@@ -1351,3 +1351,28 @@ html, body, button, #overlay, #bottom, #topbar { touch-action: manipulation; }
   font: 12px/1.5 monospace;
   white-space: pre;
 }
+
+/* ---------- the air raid button: round, under the top bar at the left, its ring filling as the next raid comes ready ---------- */
+#air-btn { position: absolute; top: calc(var(--top-h, 40px) + 10px); left: 12px; z-index: 5; width: 60px; height: 60px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(201, 178, 122, 0.55); background: radial-gradient(circle at 50% 40%, rgba(46, 40, 30, 0.95), rgba(16, 13, 10, 0.95));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); cursor: pointer; color: #e8d9b0; display: grid; place-items: center; }
+#air-btn.hidden { display: none; }
+#air-btn .air-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+#air-btn .air-ring circle { fill: none; stroke-width: 4; }
+#air-btn .air-ring .trk { stroke: rgba(255, 255, 255, 0.1); }
+#air-btn .air-ring .arc { stroke: #e8b84a; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--air, 1) * 100); stroke-linecap: round; }
+#air-btn .air-ico { width: 34px; height: 34px; fill: currentColor; transform: rotate(-35deg); pointer-events: none; }
+#air-btn .air-t { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; color: #e6dbc3;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000; pointer-events: none; }
+#air-btn.ready { color: #fff0c4; border-color: rgba(240, 200, 110, 0.95); box-shadow: 0 0 12px rgba(232, 184, 74, 0.55), 0 2px 10px rgba(0, 0, 0, 0.6); }
+#air-btn.ready .arc { stroke: #f4cd63; }
+#air-btn.active { background: radial-gradient(circle at 50% 40%, rgba(120, 70, 30, 0.95), rgba(40, 20, 10, 0.95)); }
+#air-btn.cooling { cursor: progress; }
+#air-btn.cooling .air-ico { opacity: 0.55; }
+#air-btn.grounded { filter: grayscale(1) brightness(0.65); cursor: not-allowed; }
+#air-btn:not(.hidden) ~ #messages { left: 84px; }
+@media (max-width: 700px), (max-height: 500px) {
+  #air-btn { width: 46px; height: 46px; top: calc(var(--top-h, 40px) + 6px); left: 6px; }
+  #air-btn .air-ico { width: 26px; height: 26px; }
+  #air-btn:not(.hidden) ~ #messages { left: 60px; width: calc(100% - 72px); }
+}

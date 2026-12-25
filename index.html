@@ -9,29 +9,29 @@
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
   <meta name="theme-color" content="#15120d">
-  <link rel="stylesheet" href="style.css?v=59c6bf9b" />
+  <link rel="stylesheet" href="style.css?v=6eb4c97d" />
   <!-- stamp:begin (scripts/stamp.mjs) -->
   <script type="importmap">
   {
     "imports": {
-      "./src/ai.js": "./src/ai.js?v=c50f2598",
+      "./src/ai.js": "./src/ai.js?v=533d5282",
       "./src/atmosphere.js": "./src/atmosphere.js?v=ab2420e9",
-      "./src/audio.js": "./src/audio.js?v=3430dc25",
+      "./src/audio.js": "./src/audio.js?v=a1c785ff",
       "./src/battlefields.js": "./src/battlefields.js?v=ac82cb64",
       "./src/campaign.js": "./src/campaign.js?v=834af476",
-      "./src/config.js": "./src/config.js?v=199509ca",
+      "./src/config.js": "./src/config.js?v=b3ac2b3c",
       "./src/football.js": "./src/football.js?v=61f6015a",
-      "./src/game.js": "./src/game.js?v=8400a967",
-      "./src/main.js": "./src/main.js?v=1361f268",
+      "./src/game.js": "./src/game.js?v=6cbf9bcf",
+      "./src/main.js": "./src/main.js?v=eb9138f9",
       "./src/map.js": "./src/map.js?v=99de9315",
       "./src/model-view.js": "./src/model-view.js?v=50bbd868",
       "./src/path.js": "./src/path.js?v=23c490f7",
       "./src/relief.js": "./src/relief.js?v=274c9eb2",
-      "./src/render.js": "./src/render.js?v=4611c89e",
+      "./src/render.js": "./src/render.js?v=47cf90ec",
       "./src/save.js": "./src/save.js?v=a1d5bf24",
       "./src/truce.js": "./src/truce.js?v=dbba457c",
       "./src/tutorial.js": "./src/tutorial.js?v=811c9861",
-      "./src/ui.js": "./src/ui.js?v=97ecc4d9",
+      "./src/ui.js": "./src/ui.js?v=b71c784c",
       "./src/voice.js": "./src/voice.js?v=da6169a3"
     }
   }
@@ -90,6 +90,12 @@
       </div>
     </div>
 
+    <!-- the air raid: one bomber, free, ready at the start and then every five minutes; by day and in a clear sky only -->
+    <button id="air-btn" class="hidden" title="Air raid (Z)" aria-label="Air raid">
+      <svg class="air-ring" viewBox="0 0 60 60" aria-hidden="true"><circle class="trk" cx="30" cy="30" r="26"/><circle class="arc" cx="30" cy="30" r="26" pathLength="100"/></svg>
+      <svg class="air-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M30 6h4l1 14h22l2 3v4l-2 2H35l-1 15 7 3v3l-2 2H25l-2-2v-3l7-3-1-15H7l-2-2v-4l2-3h22z"/><path d="M5 31h54v3H5z" opacity=".55"/></svg>
+      <span class="air-t"></span>
+    </button>
     <div id="messages"></div>
     <div id="objectives" class="hidden"></div>
     <div id="story" class="hidden"><img class="pic hidden" alt=""><div class="who"></div><div class="line"></div><div class="hint"></div></div>
@@ -251,6 +257,7 @@
               <tr><td>Right-click</td><td>Move (Ctrl+right-click = charge)</td></tr>
               <tr><td><kbd>C</kbd> then click</td><td>Charge target</td></tr>
               <tr><td><kbd>B</kbd> then click</td><td>Bombard (selected or all ready batteries)</td></tr>
+              <tr><td><kbd>Z</kbd> then click</td><td>Air raid: a bomber drops two heavy bombs (free, every 5 min; by day, clear sky only)</td></tr>
               <tr><td><kbd>T</kbd> <kbd>U</kbd> <kbd>X</kbd></td><td>Dig / reinforce trench / lay wire (drag to paint)</td></tr>
               <tr><td><kbd>H</kbd></td><td>Halt</td></tr>
               <tr><td><kbd>R</kbd> <kbd>M</kbd> <kbd>F</kbd> <kbd>V</kbd></td><td>Recruit rifle / MG / battery / tank</td></tr>
@@ -414,6 +421,6 @@
       setTimeout(function () { fail(''); }, 20000);
     })();
   </script>
-  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=1361f268"></script>
+  <script type="module" onerror="window.__bootFail && window.__bootFail('the game\'s scripts could not be downloaded')" src="src/main.js?v=eb9138f9"></script>
 </body>
 </html>

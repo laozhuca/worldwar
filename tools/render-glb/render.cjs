@@ -12,6 +12,8 @@
 //   --ruin   a seed: the building shelled to a ruin (walls broken off ragged, a corner blown in, soot, rubble)
 //   --snow   snow lying on whatever faces up (roof slopes, wall tops, sills, rubble), in drifts
 //   --half   with --ruin: half-destroyed instead (the roof mostly gone, the walls standing, one corner torn down)
+//   --pitch  the nose (the model's forward end) tipped down, radians (a falling bomb)
+//   --air    model | shadow: something in the air - the model without a shadow under it, or only its shadow
 //
 // Prints the sprite's ground anchor (ax, ay: where the model's centre on the ground falls in the cropped
 // image) and its footprint in tiles (hx, hy: half-widths along the map's x and y), for the level's setup.
@@ -27,6 +29,8 @@ const job = { yaw: opt('yaw', Math.PI), S: opt('scale', 1.6), P: opt('px', 2) },
 { const i = args.indexOf('--cut'); if (i >= 0) job.cut = JSON.parse(args[i + 1]); }
 if (args.includes('--ruin')) job.ruin = opt('ruin', 1); // (a seed: the building shelled to a ruin, rubble about it)
 if (args.includes('--snow')) job.snow = true; // (snow lying on it: roofs, wall tops, the rubble)
+if (args.includes('--pitch')) job.pitch = opt('pitch', 0); // (radians: the nose tipped down)
+{ const i = args.indexOf('--air'); if (i >= 0) job.air = args[i + 1]; } // ('model': no shadow under it; 'shadow': only its shadow)
 if (args.includes('--half')) job.half = true; // (with --ruin: damaged only - roof mostly gone, walls standing) // boxes of the model to leave out: '[[[x0,y0,z0],[x1,y1,z1]], ...]'
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };

@@ -3,7 +3,7 @@ import { updateMatch, startMatch } from './football.js';
 import {
   PLAYER, ENEMY, UNIT_TYPES, HQ_THREAT_RADIUS, TRENCH_COVER, TRENCH_ARTY, BUILD, SUPPLY_INTERVAL, TRENCH_HIT, TRENCH_NEAR, TRENCH_TOUGH, TRENCH_NEAR_MISS, TRENCH_WRECK_LOSS, trenchCover,
   BASE_INCOME, CAPTURE_BONUS, START_RES, SUPPRESSION_DECAY, CHARGE_SPEED, STAMINA, MELEE_RANGE,
-  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE,
+  WIRE_SLOW, BUILD_RADIUS_FRIENDLY, BUILD_RADIUS_ENEMY, DIG_RADIUS, DIG_RATE, AIR_INTERVAL, AIR_BIG, NATIONS, SEASONS,
 } from './config.js';
 import { createMap, tileAt, frontLine, teamDir, clampToMap, rockAt, offRock, makesSquare } from './map.js';
 import { findPath } from './path.js';
@@ -193,6 +193,86 @@ export function orderHalt(state, units) {
 }
 
 /** Order the given batteries to bombard (tx,ty). Returns number of batteries that fired. */
+// ---------------------------------------------------------------- air raids
+// Each side has its bombers: one raid ready when the battle starts, then another every AIR_INTERVAL seconds, free.
+// They fly only by day and in a clear sky. A raid is one bomber flying in from its own side over the target and
+// on beyond, dropping two bombs about it; each bursts as the warship's heavy shell at Gallipoli (big: AIR_BIG).
+const DAY_LENGTH = 420; // seconds of game time per 24 hours (as atmosphere.js)
+export const AIR_ALT = 190; // the bombers' height over the field (world pixels: about five tiles)
+export const AIR_SPEED = 7; // tiles a second
+const AIR_RUN = 26; // tiles flown before the target and after it
+const BOMB_FALL = 1.5; // seconds from release to the ground
+/** The hour of the battle's day (0-24). */
+export function battleHour(state) { return ((state.startHour ?? 9) + (state.time / (state.dayLength || DAY_LENGTH)) * 24) % 24; }
+/**
+ * Why the bombers cannot fly now: 'night' (before 07:00 or after 18:00), 'weather' (rain, snowing hard, blowing
+ * dust) - or null, a clear day. The weather is the battlefield's own (state.weather); a campaign level's passing
+ * showers are the screen's (state.skyRain, set by the game each frame), its winter snow the same spells as drawn.
+ */
+export function grounded(state) {
+  const h = battleHour(state);
+  if (h < 7 || h > 18) return 'night';
+  const W = state.weather, season = SEASONS[state.season] || SEASONS.winter;
+  const rain = W ? W.rain || 0 : state.tutorial ? 0 : state.skyRain || 0;
+  const t = state.time, spell = Math.max(0, Math.min(1, (Math.sin(t / 97 + 1.3) + Math.sin(t / 41) * 0.5 - 0.55) / 0.55));
+  const snow = W ? W.snow || 0 : season.precip === 'snow' ? 0.3 + 0.7 * spell * spell * (3 - 2 * spell) : 0; // (atmosphere.js: snowfall)
+  if (rain > 0.1 || snow > 0.5 || (W && (W.dust || 0) > 0.3)) return 'weather';
+  return null;
+}
+/** Seconds until team's next raid is ready (0: ready). */
+export function airWait(state, team) { const a = state.air; return Math.max(0, (a ? a[team] : 0) - state.time); }
+/** Can team send its bombers now? */
+export function airReady(state, team) { return !state.truce && !state.tutorial && airWait(state, team) <= 0 && !grounded(state); }
+/**
+ * Send team's bombers at (tx, ty): from its own side (its headquarters' side of the target), over it, and away.
+ * Returns false (nothing sent) unless a raid is ready and the sky allows it.
+ */
+export function orderAirRaid(state, team, tx, ty) {
+  if (!airReady(state, team)) return false;
+  const c = clampToMap(tx, ty); tx = c.x; ty = c.y;
+  (state.air || (state.air = [0, 0]))[team] = state.time + AIR_INTERVAL;
+  const hq = state.map.hq[team];
+  let dx = tx - (hq.x + 0.5), dy = ty - (hq.y + 0.5), L = Math.hypot(dx, dy);
+  if (L < 3) { dx = teamDir(team); dy = 0; L = 1; }
+  dx /= L; dy /= L;
+  const side = (NATIONS[state.nations[team]] || {}).alliance === 'central' ? 'c' : 'e';
+  const drops = [];
+  for (const k of [-1, 1]) { // two bombs, one short of the target and one beyond it, a little to either side
+    const along = k * (0.9 + rand() * 0.6), off = (rand() - 0.5) * 1.6;
+    const ix = tx + dx * along - dy * off, iy = ty + dy * along + dx * off;
+    drops.push({ x: ix, y: iy, at: (AIR_RUN + along) / AIR_SPEED - BOMB_FALL });
+  }
+  state.planes = state.planes || [];
+  state.planes.push({ team, side, x0: tx - dx * AIR_RUN, y0: ty - dy * AIR_RUN, dx, dy, x: tx - dx * AIR_RUN, y: ty - dy * AIR_RUN, t: 0, end: (2 * AIR_RUN) / AIR_SPEED, drops, tx, ty });
+  state.events.push({ type: 'plane', x: tx, y: ty });
+  if (team === PLAYER) pushMessage(state, 'Bombers on their way', 'info');
+  else pushMessage(state, 'Enemy bombers overhead!', 'warn');
+  return true;
+}
+function updateAir(state, dt) {
+  if (state.planes && state.planes.length) {
+    for (const p of state.planes) {
+      p.t += dt;
+      p.x = p.x0 + p.dx * AIR_SPEED * p.t; p.y = p.y0 + p.dy * AIR_SPEED * p.t;
+      for (const d of p.drops) if (!d.gone && p.t >= d.at) { // released: it keeps the bomber's speed as it falls
+        d.gone = true;
+        (state.bombs || (state.bombs = [])).push({ team: p.team, x0: p.x, y0: p.y, x: p.x, y: p.y, tx: d.x, ty: d.y, t: 0, dx: p.dx, dy: p.dy });
+        state.events.push({ type: 'incoming', x: d.x, y: d.y });
+      }
+    }
+    state.planes = state.planes.filter((p) => p.t < p.end);
+  }
+  if (state.bombs && state.bombs.length) {
+    for (const b of state.bombs) {
+      b.t += dt;
+      const k = Math.min(1, b.t / BOMB_FALL);
+      b.x = b.x0 + (b.tx - b.x0) * k; b.y = b.y0 + (b.ty - b.y0) * k; b.z = AIR_ALT * (1 - k * k);
+      if (k >= 1) { b.done = true; explode(state, { x: b.tx, y: b.ty, team: b.team, big: AIR_BIG }); }
+    }
+    state.bombs = state.bombs.filter((b) => !b.done);
+  }
+}
+
 export function orderBarrage(state, units, tx, ty) {
   if (state.truce) return 0;
   let n = 0;
@@ -449,6 +529,7 @@ export function update(state, dt) {
     if (s.t <= 0) explode(state, s);
   }
   state.shells = state.shells.filter((s) => s.t > 0);
+  updateAir(state, dt);
 
   if (state.units.some((u) => u.dead)) state.units = state.units.filter((u) => !u.dead);
 

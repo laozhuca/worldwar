@@ -1,7 +1,7 @@
 // Isometric (2:1, "45 degree") canvas renderer.
 import { TILE_W as TW, TILE_H as TH, MAP_W, MAP_H, MAP_R, PLAYER, ENEMY, UNIT_TYPES, SEASONS } from './config.js';
 import { tileAt, teamDir } from './map.js';
-import { canBuild, MG_PACK, GUN_LIMBER, CLIMB_D, lookouts } from './game.js';
+import { canBuild, MG_PACK, GUN_LIMBER, CLIMB_D, lookouts, AIR_ALT } from './game.js';
 import { Atmosphere } from './atmosphere.js';
 import { Relief } from './relief.js';
 import { goals, boardSpot } from './football.js';
@@ -310,7 +310,7 @@ export class Renderer {
   // Keep only the active battle's art, including pending requests and reinforcements.
   retainBattleAssets(state, allies, buildings) {
     const armies = [...state.nations, ...allies, ...state.units.map((u) => u.nation).filter(Boolean)];
-    const keep = new Set(['units', this.propGroup((SEASONS[state.season] || SEASONS.winter).snow),
+    const keep = new Set(['units', 'air', this.propGroup((SEASONS[state.season] || SEASONS.winter).snow),
       ...armies.map((n) => 'soldiers-' + n)]);
     for (const group of Object.keys(this.atlasLoading || {})) {
       if (keep.has(group)) continue;
@@ -381,6 +381,7 @@ export class Renderer {
   loadProps(season) {
     const S = (SEASONS[season] || SEASONS.winter).snow;
     this.loadAtlas('units');
+    this.loadAtlas('air'); // (the bombers and their bombs)
     return this.loadAtlas(this.propGroup(S));
   }
   get props() { return this.atlas && this.atlas[this.propGroup()]; }
@@ -1509,6 +1510,7 @@ export class Renderer {
     this.drawThrownBodies(ctx, state, false); // jolted bodies stay low, under the smoke
     this.drawEffects(ctx, state, inView);
     this.drawThrownBodies(ctx, state, true); // pieces fly out of it
+    this.drawAir(ctx, state, sun);
     this.atmo.drawWorld(ctx, state);
 
     // screen-space overlays
@@ -1837,6 +1839,12 @@ export class Renderer {
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.2 * TW / 2 * 1.41, 2.2 * TH / 2 * 1.41, 0, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
       ctx.beginPath(); ctx.moveTo(p.x - 10, p.y); ctx.lineTo(p.x + 10, p.y); ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x, p.y + 5); ctx.stroke();
+    } else if (ui.mode === 'air') { // the air raid's target: where the two bombs will fall about
+      const p = iso(x, y);
+      ctx.strokeStyle = 'rgba(255,90,50,0.95)'; ctx.lineWidth = 2; ctx.setLineDash([10, 5]);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 3.2 * TW / 2 * 1.41, 3.2 * TH / 2 * 1.41, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(p.x - 14, p.y); ctx.lineTo(p.x + 14, p.y); ctx.moveTo(p.x, p.y - 7); ctx.lineTo(p.x, p.y + 7); ctx.stroke();
     } else if (ui.mode === 'charge') {
       const p = iso(x, y);
       ctx.strokeStyle = 'rgba(255,220,90,0.95)'; ctx.lineWidth = 2;
@@ -3276,6 +3284,42 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(back.x, back.y);
       for (let k = 1; k <= 4; k++) { const q = at(s, tail + ((u - tail) * k) / 4); ctx.lineTo(q.x, q.y); }
       ctx.stroke();
+    }
+  }
+
+  /**
+   * The air raids: each bomber's shadow on the ground (cast away from the sun, as far as its height makes it; under
+   * it when there are no shadows), then the falling bombs, then the bombers themselves over everything.
+   */
+  drawAir(ctx, state, sun) {
+    const planes = state.planes, bombs = state.bombs;
+    if (!(planes && planes.length) && !(bombs && bombs.length)) return;
+    const dir8 = (hx, hy) => ((Math.round(Math.atan2(hy, hx) / (Math.PI / 4)) % 8) + 8) % 8;
+    const off = (z) => { // (where a thing z px up casts its shadow, from its ground point)
+      if (!sun) return { x: 0, y: 0, a: 0.28 };
+      const L = Math.min(1.3, Math.hypot(sun.cx, sun.cy)), l = Math.hypot(sun.cx, sun.cy) || 1;
+      return { x: (sun.cx / l) * L * z * this.M, y: (sun.cy / l) * L * z, a: Math.max(0.12, sun.alpha * 0.75) };
+    };
+    if (planes) for (const p of planes) {
+      const g = iso(p.x, p.y), o = off(AIR_ALT);
+      ctx.save(); ctx.globalAlpha = o.a;
+      this.drawFrame(ctx, 'air', `plane_${p.side}_sh${dir8(p.dx, p.dy)}`, g.x + o.x, g.y + o.y, 1);
+      ctx.restore();
+    }
+    if (bombs) for (const b of bombs) {
+      const g = iso(b.x, b.y), z = b.z || 0, k = 1 - z / AIR_ALT;
+      ctx.fillStyle = `rgba(10,8,6,${0.1 + 0.3 * k})`; // (its shadow closing on it as it falls)
+      const o = off(z);
+      ctx.beginPath(); ctx.ellipse(g.x + o.x, g.y + o.y, 5, 2.5, 0, 0, TAU); ctx.fill();
+      if (!this.drawFrame(ctx, 'air', `bomb_d${dir8(b.dx, b.dy)}_p${k < 0.3 ? 0 : 1}`, g.x, g.y - z, 1)) {
+        ctx.fillStyle = '#1e1e1a'; ctx.beginPath(); ctx.ellipse(g.x, g.y - z, 3, 7, 0, 0, TAU); ctx.fill();
+      }
+    }
+    if (planes) for (const p of planes) {
+      const g = iso(p.x, p.y), bob = Math.sin(state.time * 1.3 + p.x) * 3;
+      if (!this.drawFrame(ctx, 'air', `plane_${p.side}_d${dir8(p.dx, p.dy)}`, g.x, g.y - AIR_ALT + bob, 1)) {
+        ctx.fillStyle = '#3a3a30'; ctx.beginPath(); ctx.ellipse(g.x, g.y - AIR_ALT + bob, 60, 14, 0, 0, TAU); ctx.fill();
+      }
     }
   }
 

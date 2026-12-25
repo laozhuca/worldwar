@@ -483,3 +483,39 @@ test('targeting respects earlier moves across cells and unit order on ties', () 
   assert.equal(shooter.closest.id, first.id);
   assert.equal(shooter.target.id, first.id);
 });
+
+test('air raid: ready at the start, two heavy bombs on the target, then five minutes to wait; never at night or in rain', async () => {
+  const { orderAirRaid, airReady, airWait, grounded, AIR_ALT } = await import('../src/game.js');
+  const { AIR_INTERVAL } = await import('../src/config.js');
+  const s = createGame({ aiTeams: [], season: 'thaw' });
+  s.supplyTimer = 1e9;
+  assert.equal(grounded(s), null, 'a clear morning');
+  assert.ok(airReady(s, PLAYER) && airReady(s, ENEMY), 'both sides have a raid ready at the start');
+  const sq = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
+  const men0 = sq.men;
+  assert.ok(orderAirRaid(s, PLAYER, sq.x, sq.y));
+  assert.equal(s.planes.length, 1);
+  assert.equal(s.planes[0].side, 'e', 'the British fly an Entente bomber');
+  assert.ok(!airReady(s, PLAYER) && !orderAirRaid(s, PLAYER, sq.x, sq.y), 'one raid at a time');
+  assert.ok(Math.abs(airWait(s, PLAYER) - AIR_INTERVAL) < 0.01);
+  let bursts = 0, maxZ = 0;
+  for (let t = 0; t < 10; t += 1 / 30) {
+    const before = s.effects.filter((e) => e.type === 'impact').length;
+    update(s, 1 / 30);
+    for (const b of s.bombs || []) maxZ = Math.max(maxZ, b.z || 0);
+    bursts += Math.max(0, s.effects.filter((e) => e.type === 'impact' && e.scale > 2).length - before);
+  }
+  assert.equal(bursts, 2, 'two bombs, each bursting as a heavy naval shell');
+  assert.ok(maxZ > AIR_ALT * 0.8, 'dropped from the bomber\'s height');
+  assert.equal(s.planes.length, 0, 'the bomber has flown on');
+  assert.ok(sq.dead || sq.men < men0, 'the squad under the bombs was hit');
+  // night, rain and a heavy snowfall keep the bombers on the ground
+  const n = createGame({ aiTeams: [], season: 'thaw' });
+  n.startHour = 21;
+  assert.equal(grounded(n), 'night'); assert.ok(!airReady(n, PLAYER) && !orderAirRaid(n, PLAYER, 40, 40));
+  const r = createGame({ aiTeams: [], season: 'thaw' });
+  r.weather = { rain: 0.8 };
+  assert.equal(grounded(r), 'weather'); assert.ok(!airReady(r, PLAYER));
+  const w = createGame({ aiTeams: [], season: 'winter' });
+  assert.equal(grounded(w), 'weather', 'snowing hard at the start of a winter battle');
+});

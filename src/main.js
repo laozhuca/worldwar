@@ -649,6 +649,7 @@ function frame(now) {
   if (tutorial && !app.paused) tutorial.tick(held ? dt : dt * app.speed);
   if (opening && !app.paused) opening.tick(dt);
   campaignScene(s, dt);
+  s.skyRain = renderer.atmo.rain(s); // (the passing showers are the screen's: the bombers keep to the ground in them)
   ui.update(dt);
   renderer.update(dt, app.paused || held ? 0 : dt * app.speed, s);
   if (renderer.atmo.gustStarted) { sound.windGust(renderer.atmo.gustStarted.dur + renderer.atmo.gustStarted.travel); renderer.atmo.gustStarted = null; } // the wind in the woods

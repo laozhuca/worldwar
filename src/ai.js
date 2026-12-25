@@ -1,7 +1,7 @@
 // Computer commander. Works for either team (used for the enemy, and for both in tests).
 import { PLAYER, UNIT_TYPES, DIFFICULTY } from './config.js';
 import { tileAt, frontLine, clampToMap } from './map.js';
-import { buyUnit, orderMove, orderBarrage, orderHalt, placeBuild, teamDir } from './game.js';
+import { buyUnit, orderMove, orderBarrage, orderHalt, placeBuild, teamDir, airReady, orderAirRaid } from './game.js';
 
 const rand = Math.random;
 /** A tactic the commander's level allows (a level without the flag: allowed - campaign levels built on the old table). */
@@ -83,6 +83,24 @@ function staticGuns(state, ai, mine, foes, res, L) {
   if (orderBarrage(state, [guns[0]], tgt.x, tgt.y)) ai.defensive = L.defensiveGap;
 }
 
+/**
+ * The bombers, whenever they can fly: on the thickest crowd of the enemy's men in the field (three units at least
+ * within the bombs' reach), and none of ours close by.
+ */
+function airRaid(state, me, mine, foes) {
+  if (!airReady(state, me)) return;
+  let best = null, bestN = 2.5;
+  for (const f of foes) {
+    if (f.onShip || f.deck) continue;
+    let n = 0;
+    for (const g of foes) { const d = Math.hypot(g.x - f.x, g.y - f.y); if (d < 3) n += g.type === 'rifle' ? 1 : 1.3; }
+    if (n <= bestN) continue;
+    if (mine.some((u) => Math.hypot(u.x - f.x, u.y - f.y) < 5)) continue;
+    best = f; bestN = n;
+  }
+  if (best) orderAirRaid(state, me, best.x, best.y);
+}
+
 export function updateAI(state, ai, dt) {
   if (ai.op) updateOp(state, ai, dt);
   ai.think -= dt; ai.harass -= dt; ai.defensive -= dt; ai.offensive -= dt; ai.wireTimer -= dt;
@@ -95,6 +113,7 @@ export function updateAI(state, ai, dt) {
   const L = ai.level || DIFFICULTY.medium;
   const mine = state.units.filter((u) => !u.dead && u.team === me);
   const foes = state.units.filter((u) => !u.dead && u.team === foe);
+  airRaid(state, me, mine, foes);
   if (L.static) { // holding fixed positions (a campaign level): no recruiting, no moves, only the guns
     staticGuns(state, ai, mine, foes, res, L);
     return;

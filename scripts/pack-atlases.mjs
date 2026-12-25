@@ -20,7 +20,7 @@ const SHEET = 2048, PAD = 4, QUALITY = 0.9, LODS = 3; // (full, half, quarter)
 const groups = {};
 const props = JSON.parse(readFileSync(join(A, 'props', 'manifest.json'), 'utf8'));
 for (const [k, m] of Object.entries(props)) {
-  const g = k.startsWith('mg_') || k.startsWith('gun_') || k.startsWith('tank_') ? 'units' : k.endsWith('_s') ? 'props-snow' : 'props-bare';
+  const g = k.startsWith('mg_') || k.startsWith('gun_') || k.startsWith('tank_') ? 'units' : k.startsWith('plane_') || k.startsWith('bomb_') ? 'air' : k.endsWith('_s') ? 'props-snow' : 'props-bare'; // (air: the bombers and their bombs)
   (groups[g] ||= []).push({ name: k, file: join(A, 'props', k + '.png'), ...m });
 }
 for (const nation of readdirSync(join(A, 'soldiers'))) {

@@ -2788,7 +2788,16 @@
   [
    "The shadows cast by the sun, moving through the day (off: a lighter load on a slow device)",
    "阳光投下的影子，随一天的时间移动（关闭可减轻较慢设备的负担）"
-  ]
+  ],
+  ["AIR RAID: click or tap the target. A bomber flies in from our lines and drops two heavy bombs around it. Right-click or press Air raid again to cancel.", "空袭：点击或轻触目标。一架轰炸机从我方阵地飞来，在目标周围投下两枚重型炸弹。右键或再次按下空袭按钮取消。"],
+  ["No air raids: it is Christmas Day", "不能空袭：今天是圣诞节"],
+  ["The bombers cannot fly at night", "轰炸机夜间无法起飞"],
+  ["The bombers are grounded: the weather is too bad to fly", "轰炸机停飞：天气太差，无法飞行"],
+  ["The bombers are rearming: ready in ${clock(w)}", "轰炸机正在重新装弹：${clock(w)} 后就绪"],
+  ["Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ", "空袭（Z）：一架轰炸机向目标投下两枚重型炸弹。免费，每 ${AIR_INTERVAL / 60} 分钟一次，仅限白天且天气晴朗时。"],
+  ["Ready: click, then click the target.", "已就绪：点击此按钮，再点击目标。"],
+  ["Bombers on their way", "轰炸机已出发"],
+  ["Enemy bombers overhead!", "敌军轰炸机临空！"]
  ],
  "html": [
   ["FPS limit", "帧率上限"],
@@ -3725,7 +3734,11 @@
   [
    "Next battlefield",
    "下一个战场"
-  ]
+  ],
+  ["Air raid (Z)", "空袭（Z）"],
+  ["Air raid", "空袭"],
+  ["Air raid: a bomber drops two heavy bombs (free, every 5 min; by day, clear sky only)", "空袭：一架轰炸机投下两枚重型炸弹（免费，每 5 分钟一次；仅限白天、天气晴朗时）"],
+  ["then click", "然后点击"]
  ],
  "raw": [
   [
@@ -4032,6 +4045,7 @@
    "src/ui.js",
    "<span class=\"st-winded\">winded</span>",
    "<span class=\"st-winded\">疲惫</span>"
-  ]
+  ],
+  ["src/ui.js", "g === 'night' ? 'Night' : g ? 'Weather' : 'Ready'", "g === 'night' ? '夜间' : g ? '天气' : '就绪'"]
  ]
 }

@@ -1,6 +1,7 @@
 // DOM HUD + mouse/keyboard input.
 import { PLAYER, UNIT_TYPES, BUILD, MAP_W, MAP_H } from './config.js';
-import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN } from './game.js';
+import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, grounded } from './game.js';
+import { AIR_INTERVAL } from './config.js';
 import { frontLine, teamDir } from './map.js';
 import { gatherForMatch } from './truce.js';
 
@@ -8,6 +9,8 @@ const $ = (id) => document.getElementById(id);
 /** Is (x, y) between the artillery's minimum and maximum range of this battery? */
 const inRange = (u, x, y) => { const d = Math.hypot(u.x - x, u.y - y), A = UNIT_TYPES.artillery; return d <= A.artyRange && d >= A.artyMinRange; };
 const fmt = (n) => Math.floor(n).toString();
+/** Seconds as m:ss. */
+const clock = (t) => { const n = Math.ceil(t); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
 export class UI {
   constructor(app, renderer, sound, voices = null) {
@@ -72,6 +75,7 @@ export class UI {
       bury: 'BURY: click or tap a place out in no man\'s land. The squads go there and bury the fallen lying near it. Right-click to cancel.',
       football: 'FOOTBALL: click or tap a stretch of open ground. One of the squads plays a match there against the nearest German squad. Right-click to cancel.',
       charge: 'CHARGE: click or tap a target. Troops run, ignore pinning, and fight hand-to-hand on arrival. Right-click or press Charge again to cancel.',
+      air: 'AIR RAID: click or tap the target. A bomber flies in from our lines and drops two heavy bombs around it. Right-click or press Air raid again to cancel.',
       bombard: 'BOMBARD: click or tap a target area for a barrage. Shift-click to keep the mode on. Right-click or press Bombard again to cancel.',
       'build:trench': `DIG TRENCH (${BUILD.trench.supplies} supplies/tile): click or drag. On a shell-damaged trench it digs it out again. Rifle squads nearby do the digging.`,
       'build:upgrade': `REINFORCE TRENCH (${BUILD.upgrade.supplies} supplies/tile): click our trench tiles. Max level 3.`,
@@ -115,6 +119,50 @@ export class UI {
     else if (cands.filter((u) => inRange(u, x, y)).every((u) => u.barrage)) this.refuse('The batteries in range are already firing');
     else if (cands.filter((u) => inRange(u, x, y)).every((u) => u.barrage || u.cooldown > 0)) this.refuse(`The batteries in range are reloading (ready in ${Math.ceil(Math.min(...cands.filter((u) => inRange(u, x, y)).map((u) => u.barrage ? 99 : u.cooldown)))} s)`);
     else this.refuse('No battery ready and in range');
+  }
+
+  /** Why there can be no air raid now (a sentence), or null: one is ready and the sky is clear. */
+  airRefusal() {
+    const s = this.state, g = grounded(s), w = airWait(s, PLAYER);
+    if (s.truce) return 'No air raids: it is Christmas Day';
+    if (g === 'night') return 'The bombers cannot fly at night';
+    if (g === 'weather') return 'The bombers are grounded: the weather is too bad to fly';
+    if (w > 0) return `The bombers are rearming: ready in ${clock(w)}`;
+    return null;
+  }
+  /** The Air raid button (or its key): the target mode, or a word on why not. */
+  airButton() {
+    if (this.mode === 'air') { this.setMode(null); return; }
+    const why = this.airRefusal();
+    if (why) { this.refuse(why); return; }
+    this.setMode('air');
+  }
+  doAirRaid(x, y) {
+    const why = this.airRefusal();
+    if (why) { this.refuse(why); return; }
+    if (orderAirRaid(this.state, PLAYER, x, y)) this.sound.ui('click');
+  }
+  /** Per frame: the button's ring (how near the next raid is), and whether it can be pressed. */
+  airHud() {
+    const s = this.state, b = this._airBtn || (this._airBtn = $('air-btn'));
+    if (!b) return;
+    const hide = !s || !!s.tutorial || !!s.truce || !!s.match || !this.app.started;
+    if (b.classList.contains('hidden') !== hide) b.classList.toggle('hidden', hide);
+    if (hide) { if (this.mode === 'air') this.setMode(null); return; }
+    const w = airWait(s, PLAYER), g = grounded(s), ready = airReady(s, PLAYER);
+    const k = Math.max(0, Math.min(1, 1 - w / AIR_INTERVAL)).toFixed(3), sec = Math.ceil(w);
+    const key = `${k}|${sec}|${g}|${ready}|${this.mode === 'air'}`;
+    if (this._airKey === key) return;
+    this._airKey = key;
+    b.style.setProperty('--air', k);
+    b.classList.toggle('ready', ready);
+    b.classList.toggle('cooling', w > 0);
+    b.classList.toggle('grounded', !!g);
+    b.classList.toggle('active', this.mode === 'air');
+    b.querySelector('.air-t').textContent = w > 0 ? clock(w) : g === 'night' ? 'Night' : g ? 'Weather' : 'Ready';
+    b.title = `Air raid (Z): one bomber drops two heavy bombs on a target. Free, every ${AIR_INTERVAL / 60} minutes, by day and in a clear sky only. ` +
+      (this.airRefusal() || 'Ready: click, then click the target.');
+    if (this.mode === 'air' && !ready) this.setMode(null);
   }
 
   /** Christmas Day: Bury or Football, for the rifle squads selected (or a word on what to select). */
@@ -419,6 +467,7 @@ export class UI {
       if (g.moved) return; // it was a scroll
       // a tap
       const m = this.r.screenToMap(g.x0, g.y0);
+      if (this.mode === 'air') { this.doAirRaid(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'bombard') { this.doBombard(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'charge') { this.doCharge(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'bury') { this.doBury(m.x, m.y); this.setMode(null); return; }
@@ -473,6 +522,7 @@ export class UI {
         this.painting = true;
         return;
       }
+      if (this.mode === 'air') { this.doAirRaid(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'bombard') { this.doBombard(m.x, m.y); if (!e.shiftKey) this.setMode(null); return; }
       if (this.mode === 'charge') { this.doCharge(m.x, m.y); this.setMode(null); return; }
       if (this.mode === 'bury') { this.doBury(m.x, m.y); this.setMode(null); return; }
@@ -556,6 +606,7 @@ export class UI {
           case 'escape': if (this.mode) this.setMode(null); else this.selected.clear(); break;
           case 'c': if (this.state.truce) this.refuse('No charging: it is Christmas Day'); else if (this.selectedUnits().some((u) => u.type === 'rifle')) this.setMode('charge'); else this.refuse('Select rifle squads to charge'); break;
           case 'b': if (!this.state.truce) this.setMode('bombard'); break;
+          case 'z': if (!this.state.tutorial) this.airButton(); break;
           case 'g': if (this.state.truce) this.truceMode('bury'); break;
           case 'k': if (this.state.truce) this.truceMode('football'); break;
           case 't': this.setMode('build:trench'); break;
@@ -585,6 +636,7 @@ export class UI {
       const m = 'build:' + b.dataset.build;
       this.setMode(this.mode === m ? null : m);
     }));
+    $('air-btn')?.addEventListener('click', (e) => { e.stopPropagation(); this.sound.init(); this.airButton(); });
     document.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => {
       const c = b.dataset.cmd;
       if (c === 'halt') this.halt();
@@ -655,6 +707,7 @@ export class UI {
     }
 
     this.recruitCooldown();
+    this.airHud();
     this.updateCursor();
     this.hudTimer -= dt;
     if (this.hudTimer <= 0) { this.hudTimer = 0.15; this.updateHud(); }
@@ -684,6 +737,7 @@ export class UI {
     else if (this.edgeDir && this.mouse.inside && !this.touchMode && !this.dragBox) c = 'scroll-' + (this.edgeShown || this.edgeDir);
     else if (this.mouse.inside && !this.touchMode && !this.dragBox && !this.panDrag) {
       if (this.mode === 'charge' || this.mode === 'bury' || this.mode === 'football') c = this.mode;
+      else if (this.mode === 'air') c = 'bombard';
       else if (this.mode === 'bombard') { const m = this.r.screenToMap(this.mouse.x, this.mouse.y), st = this.bombardState(m.x, m.y); c = st === 'ok' ? 'bombard' : 'bombard-' + st; } // the gun-sight: ready, waiting, or out of reach
       else if (!this.mode) {
         const sel = this.selectedUnits();
