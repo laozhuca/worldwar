@@ -86,7 +86,7 @@ for (const [g, items] of Object.entries(groups)) {
       return out;
     }, { w: sh.w, h: sh.h, payload, q: QUALITY, lods: LODS });
     urls.forEach((url, l) => { const buf = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(join(OUT, `${g}-${s}${['', 'h', 'q'][l]}.webp`), buf); total += buf.length; });
-    for (const it of sh.items) frames[it.name] = { s, x: it.x, y: it.y, w: it.w, h: it.h, ax: it.ax, ay: it.ay, scale: it.scale };
+    for (const it of sh.items) frames[it.name] = { s, x: it.x, y: it.y, w: it.w, h: it.h, ax: it.ax, ay: it.ay, scale: it.scale, ...(it.props ? { props: it.props } : {}) }; // (props: a bomber's propeller discs)
   }
   // v: a content hash, added to the sheet URLs so browsers never pair a cached old sheet with new frames
   const v = createHash('sha1').update(Buffer.concat(sheets.flatMap((_, i) => ['', 'h', 'q'].map((l) => readFileSync(join(OUT, `${g}-${i}${l}.webp`)))))).digest('hex').slice(0, 10);

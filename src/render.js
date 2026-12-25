@@ -3316,10 +3316,39 @@ export class Renderer {
       }
     }
     if (planes) for (const p of planes) {
-      const g = iso(p.x, p.y), bob = Math.sin(state.time * 1.3 + p.x) * 3;
-      if (!this.drawFrame(ctx, 'air', `plane_${p.side}_d${dir8(p.dx, p.dy)}`, g.x, g.y - AIR_ALT + bob, 1)) {
+      const g = iso(p.x, p.y), bob = Math.sin(state.time * 1.3 + p.x) * 3, d = dir8(p.dx, p.dy), name = `plane_${p.side}_d${d}`;
+      const behind = d >= 4 && d <= 6; // (flying away from us: its propellers are behind the wings)
+      if (behind) this.drawProps(ctx, name, g.x, g.y - AIR_ALT + bob, state.time + p.id, p.side);
+      if (!this.drawFrame(ctx, 'air', name, g.x, g.y - AIR_ALT + bob, 1)) {
         ctx.fillStyle = '#3a3a30'; ctx.beginPath(); ctx.ellipse(g.x, g.y - AIR_ALT + bob, 60, 14, 0, 0, TAU); ctx.fill();
       }
+      if (!behind) this.drawProps(ctx, name, g.x, g.y - AIR_ALT + bob, state.time + p.id, p.side);
+    }
+  }
+  /**
+   * A bomber's propellers, spinning: over each disc they sweep (located in the sprite when it was rendered, its blades
+   * left out of the picture) a faint blur of the whole disc and the blades as smeared streaks, turning fast.
+   */
+  drawProps(ctx, name, x, y, t, side) {
+    const A = this.atlas && this.atlas.air, f = A && A.frames[name];
+    if (!f || !f.props) return;
+    const k = 1 / f.scale, blades = side === 'e' ? 4 : 2;
+    for (let i = 0; i < f.props.length; i++) {
+      const [cx, cy, ax, ay, bx, by] = f.props[i];
+      if (Math.abs(ax * by - ay * bx) < 4) continue; // (seen edge on: nothing to show)
+      ctx.save();
+      ctx.transform(ax * k, ay * k, bx * k, by * k, x + cx * k, y + cy * k); // (the disc as a unit circle)
+      ctx.fillStyle = 'rgba(48,40,30,0.16)'; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill();
+      const th = t * 47 * (i ? -1 : 1) + i; // (the two engines turn opposite ways)
+      for (let b = 0; b < blades; b++) {
+        const a0 = th + (b * TAU) / blades;
+        for (let s = 0; s < 3; s++) { // (each blade smeared over its last few positions, fading)
+          ctx.fillStyle = `rgba(40,32,24,${0.3 - s * 0.08})`;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 0.97, a0 - 0.22 - s * 0.24, a0 + 0.06 - s * 0.24); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'rgba(60,54,44,0.9)'; ctx.beginPath(); ctx.arc(0, 0, 0.14, 0, TAU); ctx.fill(); // (the hub)
+      ctx.restore();
     }
   }
 

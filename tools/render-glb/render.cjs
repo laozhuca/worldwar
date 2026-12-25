@@ -14,6 +14,8 @@
 //   --half   with --ruin: half-destroyed instead (the roof mostly gone, the walls standing, one corner torn down)
 //   --pitch  the nose (the model's forward end) tipped down, radians (a falling bomb)
 //   --air    model | shadow: something in the air - the model without a shadow under it, or only its shadow
+//   --rings  parts about the nose's axis left out (a propeller's blades, drawn spinning in the game instead)
+//   --marks  points or discs (about the nose's axis) in the model's coordinates: printed as 'at', from the anchor
 //
 // Prints the sprite's ground anchor (ax, ay: where the model's centre on the ground falls in the cropped
 // image) and its footprint in tiles (hx, hy: half-widths along the map's x and y), for the level's setup.
@@ -30,7 +32,9 @@ const job = { yaw: opt('yaw', Math.PI), S: opt('scale', 1.6), P: opt('px', 2) },
 if (args.includes('--ruin')) job.ruin = opt('ruin', 1); // (a seed: the building shelled to a ruin, rubble about it)
 if (args.includes('--snow')) job.snow = true; // (snow lying on it: roofs, wall tops, the rubble)
 if (args.includes('--pitch')) job.pitch = opt('pitch', 0); // (radians: the nose tipped down)
-{ const i = args.indexOf('--air'); if (i >= 0) job.air = args[i + 1]; } // ('model': no shadow under it; 'shadow': only its shadow)
+{ const i = args.indexOf('--air'); if (i >= 0) job.air = args[i + 1]; }
+{ const i = args.indexOf('--rings'); if (i >= 0) job.rings = JSON.parse(args[i + 1]); } // (parts about the nose's axis to leave out: '[{"x":[x0,x1],"y":y,"z":z,"r":[r0,r1]}]')
+{ const i = args.indexOf('--marks'); if (i >= 0) job.marks = JSON.parse(args[i + 1]); } // (points or discs to locate in the picture: '[{"p":[x,y,z],"r":r}]') // ('model': no shadow under it; 'shadow': only its shadow)
 if (args.includes('--half')) job.half = true; // (with --ruin: damaged only - roof mostly gone, walls standing) // boxes of the model to leave out: '[[[x0,y0,z0],[x1,y1,z1]], ...]'
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };
@@ -61,10 +65,10 @@ server.listen(0, async () => {
       for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (a[(y * c.width + x) * 4 + 3] > 6) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
       const og = o.getContext('2d'); og.filter = `saturate(${sat})`; og.drawImage(c, -x0, -y0);
-      return { data: o.toDataURL('image/webp', 0.9), ax: r.ax - x0, ay: r.ay - y0, w: o.width, h: o.height, size: r.size };
+      return { data: o.toDataURL('image/webp', 0.9), ax: r.ax - x0, ay: r.ay - y0, w: o.width, h: o.height, size: r.size, at: r.at };
     }, { job, sat });
     fs.writeFileSync(out, Buffer.from(r.data.split(',')[1], 'base64'));
     // three.js x and y are the map's y and x (the game's map is the mirror image of three's world)
-    console.log(JSON.stringify({ out, w: r.w, h: r.h, ax: r.ax, ay: r.ay, k: 1 / job.P, hx: +(r.size[1] / 2).toFixed(2), hy: +(r.size[0] / 2).toFixed(2), height: +r.size[2].toFixed(2) }));
+    console.log(JSON.stringify({ out, w: r.w, h: r.h, ax: r.ax, ay: r.ay, k: 1 / job.P, hx: +(r.size[1] / 2).toFixed(2), hy: +(r.size[0] / 2).toFixed(2), height: +r.size[2].toFixed(2), ...(r.at ? { at: r.at } : {}) }));
   } finally { await b.close(); server.close(); }
 });

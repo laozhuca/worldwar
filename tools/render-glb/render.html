@@ -8,7 +8,7 @@ const L = new THREE.Vector3(-0.38, -0.62, 0.69).normalize(); // the game's sun (
 let model;
 window.load = async (f) => { model = (await new GLTFLoader().loadAsync(f)).scene; window.model = model; return true; };
 // render: yaw (rad), S = tiles per model unit, P = px per tile; returns { url, ax, ay } (ax, ay: where the model's centre on the ground lands)
-window.renderTown = ({ yaw, S, P, marker, ground = 0, tread = null, cut = null, ruin = null, half = false, snow = false, pitch = 0, air = null }) => {
+window.renderTown = ({ yaw, S, P, marker, ground = 0, tread = null, cut = null, ruin = null, half = false, snow = false, pitch = 0, air = null, rings = null, marks = null }) => {
   const scene = new THREE.Scene();
   const root = new THREE.Group(); scene.add(root);
   const m = model.clone(true);
@@ -131,6 +131,20 @@ window.renderTown = ({ yaw, S, P, marker, ground = 0, tread = null, cut = null, 
   };
   // cut: boxes in the model's own coordinates ([[x0, y0, z0], [x1, y1, z1]], ...) whose triangles are left out
   // (stray geometry baked into a model, e.g. a slab of ground stuck to a ship's bow)
+  // rings: parts of the model to leave out by place about an axis along x (the nose's): [{ x: [x0, x1], y, z, r: [r0, r1] }]
+  // - the triangles there whose centres lie between r0 and r1 from the axis through (y, z) (a propeller's blades, to be
+  // drawn spinning in the game instead)
+  if (rings) m.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry = o.geometry.clone(), pos = g.attributes.position;
+    const idx = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i), keep = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      let cx = 0, cy = 0, cz = 0; for (let k = 0; k < 3; k++) { cx += pos.getX(idx[i + k]); cy += pos.getY(idx[i + k]); cz += pos.getZ(idx[i + k]); }
+      cx /= 3; cy /= 3; cz /= 3;
+      if (!rings.some((q) => { const d = Math.hypot(cy - q.y, cz - q.z); return cx >= q.x[0] && cx <= q.x[1] && d >= q.r[0] && d <= q.r[1]; })) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    g.setIndex(keep);
+  });
   if (cut) m.traverse((o) => {
     if (!o.isMesh) return;
     const g = o.geometry = o.geometry.clone(), pos = g.attributes.position;
@@ -145,6 +159,7 @@ window.renderTown = ({ yaw, S, P, marker, ground = 0, tread = null, cut = null, 
   // (the rubble was laid out in the model's outer frame - where its bounding box was measured - so undo the
   // model's own root transform for it: a model whose root is moved or scaled would otherwise carry it off)
   if (rubble) { rubble.applyMatrix4(m.matrix.clone().invert()); m.add(rubble); }
+  m.updateMatrix(); const toModel = m.matrix.clone().invert(); // (the model's own root transform, for marks)
   m.rotation.x = Math.PI / 2; // glTF Y up -> Z up
   // pitch: the nose (the model's forward end, towards -x at yaw 0) tipped down (a falling bomb)
   const tip = new THREE.Group(); tip.add(m); tip.rotation.y = -pitch;
@@ -215,6 +230,19 @@ window.renderTown = ({ yaw, S, P, marker, ground = 0, tread = null, cut = null, 
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/png');
   r.dispose();
-  return { url, W, H, ax: Math.round(-x0 * PXU), ay: Math.round(y1 * PXU), size: [b2.max.x - b2.min.x, b2.max.y - b2.min.y, b2.max.z], right: right.toArray(), up: up.toArray() };
+  // marks: points (and discs about the x axis: { p: [x, y, z], r }) in the model's coordinates, given back where they fall
+  // in the picture, from its anchor (px): the disc as its centre and the two half-axes of its ellipse on screen
+  let at = null;
+  if (marks) {
+    m.updateMatrixWorld(true);
+    const scr = (v) => { const w = v.clone().applyMatrix4(toModel).applyMatrix4(m.matrixWorld); return [(w.dot(right) - x0) * PXU, (y1 - w.dot(up)) * PXU]; };
+    const A0 = [-x0 * PXU, y1 * PXU];
+    at = marks.map((q) => {
+      const c = new THREE.Vector3(...q.p), o = scr(c);
+      const a = scr(c.clone().add(new THREE.Vector3(0, 0, q.r || 0))), b = scr(c.clone().add(new THREE.Vector3(0, q.r || 0, 0)));
+      return [o[0] - A0[0], o[1] - A0[1], a[0] - o[0], a[1] - o[1], b[0] - o[0], b[1] - o[1]].map((v) => +v.toFixed(1));
+    });
+  }
+  return { at, url, W, H, ax: Math.round(-x0 * PXU), ay: Math.round(y1 * PXU), size: [b2.max.x - b2.min.x, b2.max.y - b2.min.y, b2.max.z], right: right.toArray(), up: up.toArray() };
 };
 </script></body></html>
