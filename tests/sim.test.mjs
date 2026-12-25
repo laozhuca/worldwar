@@ -484,16 +484,16 @@ test('targeting respects earlier moves across cells and unit order on ties', () 
   assert.equal(shooter.target.id, first.id);
 });
 
-test('air raid: ready two minutes in, two heavy bombs on the target, then five minutes to wait; never at night or in rain', async () => {
+test('air raid: ready four hours of the day in, two heavy bombs on the target, then four hours to wait; never at night or in rain', async () => {
   const { orderAirRaid, airReady, airWait, grounded, AIR_ALT, AIR_SPEED } = await import('../src/game.js');
   const { airInterval } = await import('../src/game.js');
   const s = createGame({ aiTeams: [], season: 'thaw' });
   s.supplyTimer = 1e9;
   assert.equal(grounded(s), null, 'a clear morning');
-  const { AIR_FIRST } = await import('../src/config.js');
+  const AIR_FIRST = 70; // (four hours of a 7-minute day)
   assert.ok(!airReady(s, PLAYER) && !airReady(s, ENEMY) && Math.abs(airWait(s, PLAYER) - AIR_FIRST) < 0.01, 'the first raids are not ready at the start');
   s.time = AIR_FIRST;
-  assert.ok(airReady(s, PLAYER) && airReady(s, ENEMY), 'both sides have a raid ready two minutes in');
+  assert.ok(airReady(s, PLAYER) && airReady(s, ENEMY), 'both sides have a raid ready four hours into the day');
   const sq = s.units.find((u) => u.team === ENEMY && u.type === 'rifle');
   const men0 = sq.men;
   assert.ok(orderAirRaid(s, PLAYER, sq.x, sq.y));

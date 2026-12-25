@@ -559,12 +559,14 @@ test('The Christmas Truce: the truce on Christmas Day - meet the Saxons, bury th
   assert.deepEqual(L.medalsEarned(s).slice(0, 2), [true, true]);
 });
 
-test('Amiens: the bombers fly two minutes in (the sun up by then), Entente bombers for the Americans', async () => {
+test('Amiens: the bombers fly four hours into the day (08:20), Entente bombers for the Americans', async () => {
   const { airReady, grounded, orderAirRaid } = await import('../src/game.js');
   const s = createLevelGame('amiens');
   s.ais = []; // (the battle's own commander would send his first)
   assert.ok(!airReady(s, PLAYER), 'not at the start, before dawn');
-  run(s, 121);
+  run(s, 4 / 24 * s.dayLength - 1);
+  assert.ok(!airReady(s, PLAYER), 'not quite yet');
+  run(s, 2);
   s.skyRain = 0; // (no passing shower)
   assert.equal(grounded(s), null, 'the sun is up at zero hour');
   assert.ok(airReady(s, PLAYER), 'the first raid is ready');
