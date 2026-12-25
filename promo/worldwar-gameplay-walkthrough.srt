@@ -1,103 +1,127 @@
 1
-00:00:00,000 --> 00:00:02,020
-The Great War, 1914–1918.
+00:00:00,000 --> 00:00:00,960
+Summer, 1916.
 
 2
-00:00:02,020 --> 00:00:05,400
-This is WorldWar: a game of trench warfare
+00:00:00,960 --> 00:00:04,570
+Ten million men will not come home from this war.
 
 3
-00:00:05,400 --> 00:00:08,580
-you play for free, in your browser.
+00:00:04,570 --> 00:00:05,830
+This is WorldWar,
 
 4
-00:00:09,200 --> 00:00:11,710
-From the main menu, start a new game.
+00:00:05,830 --> 00:00:08,980
+and the trenches are yours to command.
 
 5
-00:00:12,130 --> 00:00:13,390
-Choose your nation.
+00:00:09,200 --> 00:00:11,920
+Your orders begin here. A new game.
 
 6
-00:00:13,390 --> 00:00:16,840
-Britain, France, Italy, Russia or the United States,
+00:00:12,130 --> 00:00:14,860
+First, choose whose flag you follow.
 
 7
-00:00:16,840 --> 00:00:20,840
-against Germany, Austria-Hungary or the Ottoman Empire.
+00:00:14,860 --> 00:00:18,030
+Britain, France, Italy, Russia, America...
 
 8
-00:00:21,370 --> 00:00:24,750
-Set the difficulty, then pick one of ten battlefields,
+00:00:18,030 --> 00:00:21,370
+or the Kaiser, the Habsburgs, the Sultan.
 
 9
-00:00:24,750 --> 00:00:26,560
-each drawn from a real front.
+00:00:21,370 --> 00:00:22,850
+Then choose your front.
 
 10
-00:00:26,560 --> 00:00:28,660
-Here, Picardy, on the Somme.
+00:00:22,850 --> 00:00:26,800
+Ten battlefields, each one real ground where real men fought.
 
 11
-00:00:33,230 --> 00:00:36,080
-Your line faces theirs across no man's land:
+00:00:26,800 --> 00:00:29,220
+Today, it is Picardy. The Somme.
 
 12
-00:00:36,080 --> 00:00:37,510
-mud, craters and wire,
+00:00:33,230 --> 00:00:34,490
+Morning on the line.
 
 13
-00:00:37,510 --> 00:00:40,700
-and machine guns covering every metre of it.
+00:00:34,490 --> 00:00:36,260
+Your men wait in the trench.
 
 14
-00:00:43,030 --> 00:00:46,380
-Drag to select your men, and right-click to move them.
+00:00:36,260 --> 00:00:38,650
+Across no man's land, behind the wire,
 
 15
-00:00:48,200 --> 00:00:50,340
-Supplies arrive every 20 seconds.
+00:00:38,650 --> 00:00:40,580
+the enemy waits for them.
 
 16
-00:00:50,340 --> 00:00:52,100
-Spend them on rifle squads,
+00:00:43,030 --> 00:00:44,610
+Bring the reserves forward.
 
 17
-00:00:52,100 --> 00:00:54,910
-machine gun teams and field batteries.
+00:00:44,610 --> 00:00:47,650
+Drag to gather them, right-click to send them.
 
 18
-00:00:57,500 --> 00:00:59,150
-Before you attack, press B,
+00:00:48,200 --> 00:00:51,470
+Every 20 seconds, the convoys come up from the rear.
 
 19
-00:00:59,150 --> 00:01:01,950
-and call down a barrage on their trench.
+00:00:51,470 --> 00:00:53,230
+Spend their supplies wisely:
 
 20
-00:01:06,470 --> 00:01:09,660
-Then press C, and send the infantry over the top.
+00:00:53,230 --> 00:00:55,960
+riflemen, machine gunners, field guns.
 
 21
-00:01:10,100 --> 00:01:11,430
-Cross the open quickly.
+00:00:57,500 --> 00:00:59,860
+No attack goes in without the guns.
 
 22
-00:01:11,430 --> 00:01:15,470
-Their machine guns cut down anyone who lingers in no man's land.
+00:00:59,860 --> 00:01:03,770
+Press B, mark their trench, and let the barrage fall.
 
 23
-00:01:17,800 --> 00:01:19,600
-Take the trench, then dig in.
+00:01:06,470 --> 00:01:09,490
+Now. Press C. Over the top.
 
 24
-00:01:19,600 --> 00:01:23,540
-New trenches and barbed wire hold the ground you have won.
+00:01:10,100 --> 00:01:11,310
+The whistles blow.
 
 25
-00:01:28,000 --> 00:01:28,950
-Ten battlefields,
+00:01:11,310 --> 00:01:13,790
+Every second in the open costs lives,
 
 26
-00:01:28,950 --> 00:01:31,960
-and a campaign from the Yser to the Dardanelles.
+00:01:13,790 --> 00:01:17,100
+so they run, heads down, for the enemy wire.
+
+27
+00:01:17,800 --> 00:01:21,140
+They are in. The trench is taken, yard by yard.
+
+28
+00:01:21,140 --> 00:01:23,410
+Now dig in, and string the wire,
+
+29
+00:01:23,410 --> 00:01:26,030
+before the counter-attack comes.
+
+30
+00:01:28,000 --> 00:01:29,140
+One trench won.
+
+31
+00:01:29,140 --> 00:01:30,720
+The war goes on.
+
+32
+00:01:31,850 --> 00:01:35,620
+WorldWar. Command the trenches. Remember the men.
