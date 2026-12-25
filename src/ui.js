@@ -1,6 +1,6 @@
 // DOM HUD + mouse/keyboard input.
 import { PLAYER, UNIT_TYPES, BUILD, MAP_W, MAP_H } from './config.js';
-import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, grounded } from './game.js';
+import { orderMove, orderBarrage, orderHalt, buyUnit, canAfford, pay, hqThreatened, placeBuild, cancelBuild, territory, pushMessage, RECRUIT_COOLDOWN, orderAirRaid, airReady, airWait, airSpan, grounded } from './game.js';
 import { AIR_INTERVAL } from './config.js';
 import { frontLine, teamDir } from './map.js';
 import { gatherForMatch } from './truce.js';
@@ -150,7 +150,7 @@ export class UI {
     if (b.classList.contains('hidden') !== hide) b.classList.toggle('hidden', hide);
     if (hide) { if (this.mode === 'air') this.setMode(null); return; }
     const w = airWait(s, PLAYER), g = grounded(s), ready = airReady(s, PLAYER);
-    const k = Math.max(0, Math.min(1, 1 - w / AIR_INTERVAL)).toFixed(3), sec = Math.ceil(w);
+    const k = Math.max(0, Math.min(1, 1 - w / airSpan(s))).toFixed(3), sec = Math.ceil(w);
     const key = `${k}|${sec}|${g}|${ready}|${this.mode === 'air'}`;
     if (this._airKey === key) return;
     this._airKey = key;
