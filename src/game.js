@@ -199,7 +199,7 @@ export function orderHalt(state, units) {
 // on beyond, dropping two bombs about it; each bursts over the reach of the warship's heavy shell at Gallipoli (big: AIR_BIG) with half as much force again
 // (AIR_POWER). The bomber comes in from beyond the far edge of the battlefield and flies on out past the other.
 const DAY_LENGTH = 420; // seconds of game time per 24 hours (as atmosphere.js)
-export const AIR_ALT = 190; // the bombers' height over the field (world pixels: about five tiles)
+export const AIR_ALT = 380; // the bombers' height over the field (world pixels: about ten tiles)
 export const AIR_SPEED = 7 * 2 / 3; // tiles a second
 export const AIR_POWER = 1.5; // a bomb's force: half as much again as the warship's heavy shell, over the same reach
 const AIR_MARGIN = 8; // tiles beyond the battlefield's edge where a bomber comes into sight and leaves it
