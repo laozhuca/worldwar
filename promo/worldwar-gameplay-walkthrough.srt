@@ -15,113 +15,153 @@ This is WorldWar,
 and the trenches are yours to command.
 
 5
-00:00:09,200 --> 00:00:11,920
-Your orders begin here. A new game.
+00:00:09,900 --> 00:00:13,220
+Nine armies take the field, each in its own uniform.
 
 6
-00:00:12,130 --> 00:00:14,860
-First, choose whose flag you follow.
+00:00:13,220 --> 00:00:15,900
+Britain, France, America.
 
 7
-00:00:14,860 --> 00:00:18,030
-Britain, France, Italy, Russia, America...
+00:00:15,900 --> 00:00:19,390
+Italy, Russia, and the sailors of the French Navy.
 
 8
-00:00:18,030 --> 00:00:21,370
-or the Kaiser, the Habsburgs, the Sultan.
+00:00:19,390 --> 00:00:23,990
+And facing them: Germany, Austria-Hungary, and the Ottoman Empire.
 
 9
-00:00:21,370 --> 00:00:22,850
-Then choose your front.
+00:00:25,000 --> 00:00:26,130
+The machine gun.
 
 10
-00:00:22,850 --> 00:00:26,800
-Ten battlefields, each one real ground where real men fought.
+00:00:26,130 --> 00:00:29,950
+A Vickers on its tripod, master of no man's land.
 
 11
-00:00:26,800 --> 00:00:29,220
-Today, it is Picardy. The Somme.
+00:00:30,500 --> 00:00:34,330
+The 18-pounder field gun, the workhorse of the artillery.
 
 12
-00:00:33,230 --> 00:00:34,490
-Morning on the line.
+00:00:34,900 --> 00:00:35,860
+The landship.
 
 13
-00:00:34,490 --> 00:00:36,260
-Your men wait in the trench.
+00:00:35,860 --> 00:00:39,460
+The first tanks, built to cross the wire and the trenches.
 
 14
-00:00:36,260 --> 00:00:38,650
-Across no man's land, behind the wire,
+00:00:40,100 --> 00:00:44,700
+And overhead, the bombers of both sides, carrying the war into the sky.
 
 15
-00:00:38,650 --> 00:00:40,580
-the enemy waits for them.
+00:00:46,200 --> 00:00:48,920
+Your orders begin here. A new game.
 
 16
-00:00:43,030 --> 00:00:44,610
-Bring the reserves forward.
+00:00:49,130 --> 00:00:51,860
+First, choose whose flag you follow.
 
 17
-00:00:44,610 --> 00:00:47,650
-Drag to gather them, right-click to send them.
+00:00:51,860 --> 00:00:55,030
+Britain, France, Italy, Russia, America...
 
 18
-00:00:48,200 --> 00:00:51,470
-Every 20 seconds, the convoys come up from the rear.
+00:00:55,030 --> 00:00:58,370
+or the Kaiser, the Habsburgs, the Sultan.
 
 19
-00:00:51,470 --> 00:00:53,230
-Spend their supplies wisely:
+00:00:58,370 --> 00:00:59,850
+Then choose your front.
 
 20
-00:00:53,230 --> 00:00:55,960
-riflemen, machine gunners, field guns.
+00:00:59,850 --> 00:01:03,800
+Ten battlefields, each one real ground where real men fought.
 
 21
-00:00:57,500 --> 00:00:59,860
-No attack goes in without the guns.
+00:01:03,800 --> 00:01:06,220
+Today, it is Picardy. The Somme.
 
 22
-00:00:59,860 --> 00:01:03,770
-Press B, mark their trench, and let the barrage fall.
+00:01:10,230 --> 00:01:11,490
+Morning on the line.
 
 23
-00:01:06,470 --> 00:01:09,490
-Now. Press C. Over the top.
+00:01:11,490 --> 00:01:13,260
+Your men wait in the trench.
 
 24
-00:01:10,100 --> 00:01:11,310
-The whistles blow.
+00:01:13,260 --> 00:01:15,650
+Across no man's land, behind the wire,
 
 25
-00:01:11,310 --> 00:01:13,790
-Every second in the open costs lives,
+00:01:15,650 --> 00:01:17,580
+the enemy waits for them.
 
 26
-00:01:13,790 --> 00:01:17,100
-so they run, heads down, for the enemy wire.
+00:01:20,030 --> 00:01:21,610
+Bring the reserves forward.
 
 27
-00:01:17,800 --> 00:01:21,140
-They are in. The trench is taken, yard by yard.
+00:01:21,610 --> 00:01:24,650
+Drag to gather them, right-click to send them.
 
 28
-00:01:21,140 --> 00:01:23,410
-Now dig in, and string the wire,
+00:01:25,200 --> 00:01:28,470
+Every 20 seconds, the convoys come up from the rear.
 
 29
-00:01:23,410 --> 00:01:26,030
-before the counter-attack comes.
+00:01:28,470 --> 00:01:30,230
+Spend their supplies wisely:
 
 30
-00:01:28,000 --> 00:01:29,140
-One trench won.
+00:01:30,230 --> 00:01:32,960
+riflemen, machine gunners, field guns.
 
 31
-00:01:29,140 --> 00:01:30,720
-The war goes on.
+00:01:34,500 --> 00:01:36,860
+No attack goes in without the guns.
 
 32
-00:01:31,850 --> 00:01:35,620
+00:01:36,860 --> 00:01:40,770
+Press B, mark their trench, and let the barrage fall.
+
+33
+00:01:43,470 --> 00:01:46,490
+Now. Press C. Over the top.
+
+34
+00:01:47,100 --> 00:01:48,310
+The whistles blow.
+
+35
+00:01:48,310 --> 00:01:50,790
+Every second in the open costs lives,
+
+36
+00:01:50,790 --> 00:01:54,100
+so they run, heads down, for the enemy wire.
+
+37
+00:01:54,800 --> 00:01:58,140
+They are in. The trench is taken, yard by yard.
+
+38
+00:01:58,140 --> 00:02:00,410
+Now dig in, and string the wire,
+
+39
+00:02:00,410 --> 00:02:03,030
+before the counter-attack comes.
+
+40
+00:02:05,000 --> 00:02:06,140
+One trench won.
+
+41
+00:02:06,140 --> 00:02:07,720
+The war goes on.
+
+42
+00:02:08,850 --> 00:02:12,620
 WorldWar. Command the trenches. Remember the men.
