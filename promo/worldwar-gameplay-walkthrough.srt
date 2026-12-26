@@ -11,157 +11,145 @@ Ten million men will not come home from this war.
 This is WorldWar,
 
 4
-00:00:05,830 --> 00:00:08,980
+00:00:05,830 --> 00:00:08,950
 and the trenches are yours to command.
 
 5
-00:00:09,900 --> 00:00:13,220
+00:00:09,750 --> 00:00:13,070
 Nine armies take the field, each in its own uniform.
 
 6
-00:00:13,220 --> 00:00:15,900
+00:00:13,070 --> 00:00:15,750
 Britain, France, America.
 
 7
-00:00:15,900 --> 00:00:19,390
+00:00:15,750 --> 00:00:19,240
 Italy, Russia, and the sailors of the French Navy.
 
 8
-00:00:19,390 --> 00:00:23,990
+00:00:19,240 --> 00:00:23,840
 And facing them: Germany, Austria-Hungary, and the Ottoman Empire.
 
 9
-00:00:25,000 --> 00:00:26,130
+00:00:24,850 --> 00:00:25,980
 The machine gun.
 
 10
-00:00:26,130 --> 00:00:29,950
+00:00:25,980 --> 00:00:29,800
 A Vickers on its tripod, master of no man's land.
 
 11
-00:00:30,500 --> 00:00:34,330
+00:00:30,350 --> 00:00:34,180
 The 18-pounder field gun, the workhorse of the artillery.
 
 12
-00:00:34,900 --> 00:00:35,860
+00:00:34,750 --> 00:00:35,710
 The landship.
 
 13
-00:00:35,860 --> 00:00:39,460
+00:00:35,710 --> 00:00:39,310
 The first tanks, built to cross the wire and the trenches.
 
 14
-00:00:40,100 --> 00:00:44,700
+00:00:39,950 --> 00:00:44,550
 And overhead, the bombers of both sides, carrying the war into the sky.
 
 15
-00:00:46,200 --> 00:00:48,920
+00:00:46,030 --> 00:00:48,730
 Your orders begin here. A new game.
 
 16
-00:00:49,130 --> 00:00:51,860
-First, choose whose flag you follow.
-
-17
-00:00:51,860 --> 00:00:55,030
-Britain, France, Italy, Russia, America...
-
-18
-00:00:55,030 --> 00:00:58,370
-or the Kaiser, the Habsburgs, the Sultan.
-
-19
-00:00:58,370 --> 00:00:59,850
+00:00:48,730 --> 00:00:50,220
 Then choose your front.
 
-20
-00:00:59,850 --> 00:01:03,800
+17
+00:00:50,220 --> 00:00:54,160
 Ten battlefields, each one real ground where real men fought.
 
-21
-00:01:03,800 --> 00:01:06,220
+18
+00:00:54,160 --> 00:00:56,580
 Today, it is Picardy. The Somme.
 
-22
-00:01:10,230 --> 00:01:11,490
+19
+00:01:01,200 --> 00:01:02,460
 Morning on the line.
 
-23
-00:01:11,490 --> 00:01:13,260
+20
+00:01:02,460 --> 00:01:04,220
 Your men wait in the trench.
 
-24
-00:01:13,260 --> 00:01:15,650
+21
+00:01:04,220 --> 00:01:06,620
 Across no man's land, behind the wire,
 
-25
-00:01:15,650 --> 00:01:17,580
+22
+00:01:06,620 --> 00:01:08,540
 the enemy waits for them.
 
-26
-00:01:20,030 --> 00:01:21,610
+23
+00:01:10,700 --> 00:01:12,280
 Bring the reserves forward.
 
-27
-00:01:21,610 --> 00:01:24,650
+24
+00:01:12,280 --> 00:01:15,310
 Drag to gather them, right-click to send them.
 
-28
-00:01:25,200 --> 00:01:28,470
+25
+00:01:16,170 --> 00:01:19,430
 Every 20 seconds, the convoys come up from the rear.
 
-29
-00:01:28,470 --> 00:01:30,230
+26
+00:01:19,430 --> 00:01:21,190
 Spend their supplies wisely:
 
-30
-00:01:30,230 --> 00:01:32,960
+27
+00:01:21,190 --> 00:01:23,930
 riflemen, machine gunners, field guns.
 
-31
-00:01:34,500 --> 00:01:36,860
+28
+00:01:25,800 --> 00:01:28,160
 No attack goes in without the guns.
 
-32
-00:01:36,860 --> 00:01:40,770
+29
+00:01:28,160 --> 00:01:32,070
 Press B, mark their trench, and let the barrage fall.
 
-33
-00:01:43,470 --> 00:01:46,490
+30
+00:01:34,770 --> 00:01:37,790
 Now. Press C. Over the top.
 
-34
-00:01:47,100 --> 00:01:48,310
+31
+00:01:38,070 --> 00:01:39,280
 The whistles blow.
 
-35
-00:01:48,310 --> 00:01:50,790
+32
+00:01:39,280 --> 00:01:41,760
 Every second in the open costs lives,
 
-36
-00:01:50,790 --> 00:01:54,100
+33
+00:01:41,760 --> 00:01:45,070
 so they run, heads down, for the enemy wire.
 
-37
-00:01:54,800 --> 00:01:58,140
+34
+00:01:45,770 --> 00:01:49,100
 They are in. The trench is taken, yard by yard.
 
-38
-00:01:58,140 --> 00:02:00,410
+35
+00:01:49,100 --> 00:01:51,370
 Now dig in, and string the wire,
 
-39
-00:02:00,410 --> 00:02:03,030
+36
+00:01:51,370 --> 00:01:53,990
 before the counter-attack comes.
 
-40
-00:02:05,000 --> 00:02:06,140
+37
+00:01:55,970 --> 00:01:57,110
 One trench won.
 
-41
-00:02:06,140 --> 00:02:07,720
+38
+00:01:57,110 --> 00:01:58,680
 The war goes on.
 
-42
-00:02:08,850 --> 00:02:12,620
+39
+00:01:59,170 --> 00:02:02,930
 WorldWar. Command the trenches. Remember the men.
