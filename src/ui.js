@@ -21,6 +21,7 @@ export class UI {
     this.sound = sound;
     this.selected = new Set();
     this.mode = null;
+    this.gate = null; // the tutorial's gate: { units: Set of ids, cmds: Set, why } - only those units can be selected, only those orders given
     this.hover = null;
     this.dragBox = null;
     this.painting = false;
@@ -64,7 +65,22 @@ export class UI {
   playerUnits() { return this.state.units.filter((u) => (u.team === PLAYER || u.pal) && !u.dead && !u.ally && !u.match && !u.split); } // (allied divisions fight on our side under their own command; on Christmas Day the Saxons who have met our men are ours to move too (u.pal); men playing football are the match's; a squad broken up into its men is its men)
   selectedUnits() { return this.playerUnits().filter((u) => this.selected.has(u.id)); }
 
+  /** The tutorial's gate: may this order be given now? (If not, it is refused and says why.) */
+  allows(cmd) {
+    if (!this.gate || this.gate.cmds.has(cmd)) return true;
+    this.refuse(this.gate.why || 'Not now: follow the instruction');
+    return false;
+  }
+  /** The tutorial's gate on the selection: units it does not allow are let go at once (refused if none it allows is left). */
+  gateSelection() {
+    if (!this.gate) return;
+    let out = false;
+    for (const id of [...this.selected]) if (!this.gate.units.has(id)) { this.selected.delete(id); out = true; }
+    if (out && !this.selected.size) this.refuse(this.gate.whySel || 'Not now: follow the instruction');
+  }
+
   setMode(mode) {
+    if (mode && mode !== this.mode && !this.allows(mode)) return;
     this.mode = mode;
     document.querySelectorAll('[data-cmd],[data-build]').forEach((b) => {
       const m = b.dataset.build ? 'build:' + b.dataset.build : b.dataset.cmd;
@@ -133,6 +149,7 @@ export class UI {
   }
   /** The Air raid button (or its key): the target mode, or a word on why not. */
   airButton() {
+    if (!this.allows('air')) return;
     if (this.mode === 'air') { this.setMode(null); return; }
     const why = this.airRefusal();
     if (why) { this.refuse(why); return; }
@@ -250,12 +267,14 @@ export class UI {
   }
 
   halt() {
+    if (!this.allows('halt')) return;
     const units = this.selectedUnits();
     orderHalt(this.state, units);
     this.speak('halt', units);
   }
 
   doRecruit(type) {
+    if (!this.allows('recruit')) return;
     const RECRUIT_QUEUE = 99; // (how many units may wait in the recruiting queue)
     const s = this.state, q = s.recruitQueue || (s.recruitQueue = []);
     // within the cool-down (or behind others already waiting): into the queue, raised in turn (up to RECRUIT_QUEUE waiting)
@@ -370,6 +389,7 @@ export class UI {
   moveSelected(x, y, kind = 'move') {
     const units = this.selectedUnits();
     if (!units.length) return false;
+    if (!this.allows(kind)) return true;
     const mv = kind === 'charge' ? units.filter((u) => u.type === 'rifle') : units;
     if (!mv.length) { this.refuse('Only rifle squads can charge'); return true; }
     orderMove(this.state, mv, x, y, kind);
@@ -662,6 +682,7 @@ export class UI {
   // ------------------------------------------------------------ per frame
 
   update(dt) {
+    this.gateSelection();
     // camera scrolling
     const sp = 700 * dt / this.r.cam.zoom;
     let dx = 0, dy = 0;

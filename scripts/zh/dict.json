@@ -838,6 +838,14 @@
    "选择步枪班进行冲锋"
   ],
   [
+   "Not now: follow the instruction",
+   "现在不行：请按提示操作"
+  ],
+  [
+   "Not now: select the marked unit",
+   "现在不行：请选中标记的部队"
+  ],
+  [
    "${t.supplies} supplies / tile",
    "每格 ${t.supplies} 补给"
   ],
@@ -2676,6 +2684,10 @@
   [
    "${click} the field battery behind your trench to select it.",
    "${click}你战壕后面的野战炮兵连，选中它。"
+  ],
+  [
+   "${click} the field battery to select it again.",
+   "${click}野战炮兵连，重新选中它。"
   ],
   [
    "Press the glowing Bombard button.",

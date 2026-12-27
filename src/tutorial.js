@@ -112,7 +112,6 @@ export function runTutorial(state, ctx) {
   const pair = find('pair'), gun = find('gun'), mg = find('mg');
   let stopped = false, follow = null;
   let dawn = null; // the opening scene's background sound
-  let pin = null; // a unit kept selected while its order is being taught (so a deselect never leaves H or C with nothing)
   const waits = []; // { test, resolve }
   let clock = 0, speech = null; // { done, until }
 
@@ -163,7 +162,7 @@ export function runTutorial(state, ctx) {
   // highlights: a ring on the map (a unit or a place) and a glow on a command button
   const glow = (sel) => { document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow')); if (sel) document.querySelectorAll(sel).forEach((e) => e.classList.add('tut-glow')); };
   const clear = () => { state.marker = null; glow(null); };
-  const stop = () => { if (speech && speech.voice) speech.voice.stop(); if (dawn) { dawn.stop(0.5); dawn = null; } window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
+  const stop = () => { if (speech && speech.voice) speech.voice.stop(); if (dawn) { dawn.stop(0.5); dawn = null; } window.removeEventListener('mousedown', onDown, true); window.removeEventListener('keydown', onKeyDir, true); window.removeEventListener('keyup', onKeyDir, true); illus.classList.add('hidden'); ui.gate = null; stopped = true; holding = false; box.classList.add('hidden'); box.classList.remove('opening'); duo.classList.add('hidden'); duo.onclick = null; clear(); for (const w of waits) w.reject(new Error('stopped')); waits.length = 0; };
   const waitFor = (test) => new Promise((resolve, reject) => { if (stopped) return reject(new Error('stopped')); waits.push({ test, resolve, reject }); });
   // one line of dialogue: shown for a time that suits its length; a click or Space moves on
   // (a recorded line keeps the words up until it has been spoken, and a moment after)
@@ -201,10 +200,46 @@ export function runTutorial(state, ctx) {
 
   const out = { x: pair.x + 7, y: pair.y }; // a shell hole out in no man's land
   const objective = { x: mg.x, y: mg.y };
-  const selectPair = () => step(`${click} Lieutenant Lisle and his two men to select them.`, () => ui.selected.has(pair.id), { kind: 'mouse', button: 0 });
+  // the gate: only the unit being taught can be selected, and only the order being taught given; anything else is refused
+  const only = (units, cmds = [], why = 'Not now: follow the instruction') => { ui.gate = { units: new Set(units.map((u) => u.id)), cmds: new Set(cmds), why, whySel: units.length ? 'Not now: select the marked unit' : why }; };
+  const lock = () => { ui.gate = { units: new Set(ui.selected), cmds: new Set(), why: 'Not now: follow the instruction', whySel: 'Not now: follow the instruction' }; }; // (between the steps: nothing new)
+  /**
+   * One order taught on one unit: select it (the unit ringed), press the order's button (glowing), then click its target
+   * (marked). Whenever the player lets the unit go on the way - deselects it, or cancels the order's mode - it goes back
+   * to the step they left: the unit ringed again to be selected, then the button glowing again.
+   * o: { unit, label, select, view, cmd ('bombard' | 'charge' | 'halt' | 'move'), key, press, target, aimView, aim, art, done }
+   */
+  const teach = async (o) => {
+    while (!stopped && !o.done()) {
+      if (!ui.selected.has(o.unit.id)) {
+        if (ui.mode) ui.setMode(null);
+        only([o.unit], [o.cmd]); // (its order allowed already: given the moment it is selected, it counts)
+        state.marker = { unit: o.unit.id, label: o.label };
+        if (o.view) o.view();
+        await step(o.select, () => ui.selected.has(o.unit.id) || o.done(), { kind: 'mouse', button: 0 });
+        continue;
+      }
+      only([o.unit], [o.cmd]);
+      if (o.cmd === 'halt') { // (an order with no target: the button alone)
+        glow('[data-cmd="halt"]');
+        await step(o.press, () => o.done() || !ui.selected.has(o.unit.id), { kind: 'key', key: o.key });
+        continue;
+      }
+      if (o.cmd !== 'move' && ui.mode !== o.cmd) { // an order with a mode: its button first
+        glow(`[data-cmd="${o.cmd}"]`);
+        await step(o.press, () => ui.mode === o.cmd || !ui.selected.has(o.unit.id) || o.done(), { kind: 'key', key: o.key });
+        continue;
+      }
+      state.marker = { ...o.target };
+      if (o.aimView) o.aimView();
+      await step(o.aim, () => o.done() || !ui.selected.has(o.unit.id) || (o.cmd !== 'move' && ui.mode !== o.cmd), o.art || { kind: 'mouse', button: 0 });
+    }
+    lock();
+  };
 
   async function script() {
     ui.selected.clear();
+    lock();
     look(pair.x + 2, pair.y, 2.4);
     dawn = sound.ambience(DAWN);
     await after(1.2);
@@ -241,14 +276,12 @@ export function runTutorial(state, ctx) {
     await after(0.6);
 
     // 1. the guns first: select the battery, press Bombard, mark the target
-    state.marker = { unit: gun.id, label: 'Field battery' };
     look(gun.x + 3, gun.y, 1.8);
-    await step(`${click} the field battery behind your trench to select it.`, () => ui.selected.has(gun.id), { kind: 'mouse', button: 0 });
-    glow('[data-cmd="bombard"]');
-    await step(touch ? 'Press the glowing Bombard button.' : 'Press B (or the glowing Bombard button).', () => ui.mode === 'bombard', { kind: 'key', key: 'B' });
-    state.marker = { ...objective, label: 'Enemy trench' };
-    look(pair.x + (objective.x - pair.x) * 0.6, objective.y, 1.05); // both our trench and theirs well inside the view
-    await step(`${click} the marked enemy trench to shell it. The other batteries will fire along the rest of the line.`, () => gun.barrage || gun.cooldown > 0, { kind: 'mouse', button: 0 });
+    await teach({ unit: gun, label: 'Field battery', select: `${click} the field battery behind your trench to select it.`, view: () => look(gun.x + 3, gun.y, 1.8),
+      cmd: 'bombard', key: 'B', press: touch ? 'Press the glowing Bombard button.' : 'Press B (or the glowing Bombard button).',
+      target: { ...objective, label: 'Enemy trench' }, aimView: () => look(pair.x + (objective.x - pair.x) * 0.6, objective.y, 1.05), // both our trench and theirs well inside the view
+      aim: `${click} the marked enemy trench to shell it. The other batteries will fire along the rest of the line.`, done: () => !!gun.barrage || gun.cooldown > 0 });
+    if (ui.mode) ui.setMode(null);
     if (gun.barrage) Object.assign(gun.barrage, { x: objective.x, y: objective.y, remaining: 99 }); // (it fires until it is told to stop)
     // the other batteries open up with ours, all along the enemy line
     batteries.forEach((g, i) => {
@@ -265,12 +298,8 @@ export function runTutorial(state, ctx) {
     await say(LT, 'Two minutes. Fix bayonets.');
     // the barrage must be lifted before the men go: the player halts the battery (H), and the rest of the guns with it
     await say(LT, 'Signal the guns. Lift the barrage.');
-    if (gun.barrage) {
-      pin = gun; // (the battery stays selected for the order: H always has something to halt)
-      glow('[data-cmd="halt"]');
-      await step(touch ? 'Press the glowing Halt button to stop the battery firing.' : 'Press H (or the glowing Halt button) to stop the battery firing.', () => !gun.barrage, { kind: 'key', key: 'H' });
-      pin = null;
-    }
+    if (gun.barrage) await teach({ unit: gun, label: 'Field battery', select: `${click} the field battery to select it again.`,
+      cmd: 'halt', key: 'H', press: touch ? 'Press the glowing Halt button to stop the battery firing.' : 'Press H (or the glowing Halt button) to stop the battery firing.', done: () => !gun.barrage });
     // the rest of the guns cease fire with ours: no more shells are fired, and those in the air land
     for (const g of [gun, ...batteries]) if (g.barrage) { g.barrage = null; g.cooldown = 4; }
     await waitFor(() => state.shells.length === 0);
@@ -283,10 +312,9 @@ export function runTutorial(state, ctx) {
     look(pair.x + 2, pair.y, 2.4);
     sound.play('whistle', 1);
     await say('', 'He blows his whistle. Along the line, the others answer.');
-    await selectPair();
-    state.marker = { ...out, label: 'Shell hole' };
-    look(pair.x + 3.5, pair.y, 2.1);
-    await step(`${rclick} the marked shell hole to lead them out into no man's land.`, () => pair.order && pair.order.kind === 'move', { kind: 'mouse', button: 2 });
+    const selectPair = `${click} Lieutenant Lisle and his two men to select them.`;
+    await teach({ unit: pair, label: 'Lisle\'s section', select: selectPair, cmd: 'move', target: { ...out, label: 'Shell hole' }, aimView: () => look(pair.x + 3.5, pair.y, 2.1),
+      aim: `${rclick} the marked shell hole to lead them out into no man's land.`, art: { kind: 'mouse', button: 2 }, done: () => !!(pair.order && pair.order.kind === 'move') });
     orderMove(state, [pair], out.x, out.y); // to the shell hole, wherever the click landed
     for (const u of company) orderMove(state, [u], u.x + 7, u.y);
     follow = pair;
@@ -300,14 +328,12 @@ export function runTutorial(state, ctx) {
 
     // 3. the charge: select the section, press Charge, mark the target
     follow = null;
-    pin = pair; // (the section stays selected for the charge: C and the target click always have them to order)
     await say(LT, 'Now, lads. Follow me.');
-    glow('[data-cmd="charge"]');
-    await step(touch ? 'Press the glowing Charge button.' : 'Press C (or the glowing Charge button).', () => ui.mode === 'charge', { kind: 'key', key: 'C' });
-    state.marker = { ...objective, label: 'Enemy trench' };
-    look(pair.x + (objective.x - pair.x) * 0.6, objective.y, 1.05); // both the men and the trench well inside the view
-    await step(`${click} the marked enemy trench to charge it.`, () => pair.order && pair.order.kind === 'charge', { kind: 'mouse', button: 0 });
-    pin = null;
+    await teach({ unit: pair, label: 'Lisle\'s section', select: selectPair, view: () => look(pair.x + 2, pair.y, 2.1),
+      cmd: 'charge', key: 'C', press: touch ? 'Press the glowing Charge button.' : 'Press C (or the glowing Charge button).',
+      target: { ...objective, label: 'Enemy trench' }, aimView: () => look(pair.x + (objective.x - pair.x) * 0.6, objective.y, 1.05), // both the men and the trench well inside the view
+      aim: `${click} the marked enemy trench to charge it.`, done: () => !!(pair.order && pair.order.kind === 'charge') });
+    if (ui.mode) ui.setMode(null);
     orderMove(state, [pair], objective.x, objective.y, 'charge');
     for (const u of company) { const t = state.map.tiles.find((q) => q.y === u.row && q.trench && q.owner === ENEMY); orderMove(state, [u], t ? t.x + 0.5 : u.x + 20, u.row + 0.5, 'charge'); }
     sound.charge();
@@ -333,7 +359,6 @@ export function runTutorial(state, ctx) {
   const tick = (dt) => {
     if (stopped) return;
     clock += dt;
-    if (pin && !pin.dead && (!ui.selected.has(pin.id) || ui.selected.size > 1)) { ui.selected.clear(); ui.selected.add(pin.id); }
     if (!pair.dead && !pair.invulnerable) {
       exposed = exposed ?? clock;
       if (clock - exposed > 3.5) damageUnit(state, pair, 999, null, { x: mg.x, y: mg.y, kind: 'mg' });
